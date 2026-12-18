@@ -496,14 +496,19 @@ export const syncAuthPayloadToSqliteAndStore = async ({
     };
 
     for (const p of prices) {
+      const priceId = String(p._id || '').trim();
+      const rawItemId = String(p.item_id || '').trim();
+      const itemId =
+        rawItemId || (priceId.startsWith('G') ? priceId.slice(1) : priceId);
+      if (!priceId) continue;
       await db.execute(
         `INSERT OR REPLACE INTO item_prices (
           _id, item_id, business_id, cost_price, selling_price, wholesale_price,
           currency, active, raw_json, createdAt, updatedAt
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [
-          String(p._id || ''),
-          String(p.item_id || ''),
+          priceId,
+          itemId,
           String(p.business_id || ''),
           parseNum(p.wholesale_cost_price ?? p.cost_price),
           parseNum(p.retail_selling_price ?? p.selling_price),

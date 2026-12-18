@@ -58,9 +58,11 @@ const upsertItemsAndPrices = async (
   }
 
   for (const p of prices) {
-    const priceId = String(p._id || '');
-    const itemId = String(p.item_id || '');
-    if (!priceId || !itemId) continue;
+    const priceId = String(p._id || '').trim();
+    const rawItemId = String(p.item_id || '').trim();
+    const itemId =
+      rawItemId || (priceId.startsWith('G') ? priceId.slice(1) : priceId);
+    if (!priceId) continue;
     await db.execute(
       `INSERT OR REPLACE INTO item_prices (
         _id, item_id, business_id, cost_price, selling_price, wholesale_price,

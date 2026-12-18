@@ -78,23 +78,38 @@ export const getPosArticlesFromSqlite = async (
       COALESCE(a.alert_low_stock, 5) AS alert_low_stock,
       COALESCE(a.discount_percentage, 0) AS discount_percentage,
       COALESCE(
-        (SELECT p.selling_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
+        (SELECT p.selling_price FROM item_prices p
+         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
+         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
+         LIMIT 1),
         0
       ) AS selling_price,
       COALESCE(
-        (SELECT p.wholesale_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
-        (SELECT p.selling_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
+        (SELECT p.wholesale_price FROM item_prices p
+         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
+         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
+         LIMIT 1),
+        (SELECT p.selling_price FROM item_prices p
+         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
+         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
+         LIMIT 1),
         0
       ) AS wholesale_price,
       COALESCE(
-        (SELECT p.cost_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
+        (SELECT p.cost_price FROM item_prices p
+         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
+         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
+         LIMIT 1),
         0
       ) AS cost_price,
       COALESCE(
         NULLIF(
           NULLIF(
             TRIM(CAST(
-              (SELECT p.currency FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1)
+              (SELECT p.currency FROM item_prices p
+               WHERE p._id = ('G' || a._id) OR p.item_id = a._id
+               ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
+               LIMIT 1)
             AS TEXT)),
             ''
           ),
