@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "Nhập",
   "wa_stickers_invalid_files_error": "Một số tệp không phải là nhãn dán hợp lệ.",
   "wa_stickers_none_found": "Không tìm thấy nhãn dán (.webp) nào trong thư mục này.",
-  "grouped_receipts": "Hóa đơn gộp"
+  "grouped_receipts": "Hóa đơn gộp",
+  "confirm_sale_without_buyer_title": "Lưu giao dịch không có tên người mua?",
+  "confirm_sale_without_buyer_message": "Bạn sắp lưu biên lai mà không có tên người mua. Thêm tên người mua giúp theo dõi biên lai dễ dàng hơn.",
+  "barcode": "Mã vạch"
 }

@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "आयात",
   "wa_stickers_invalid_files_error": "काही फायली वैध स्टिकर्स नाहीत.",
   "wa_stickers_none_found": "या फोल्डरमध्ये कोणतेही स्टिकर्स (.webp) सापडले नाहीत.",
-  "grouped_receipts": "एकत्रित पावत्या"
+  "grouped_receipts": "एकत्रित पावत्या",
+  "confirm_sale_without_buyer_title": "खरेदीदाराच्या नावाशिवाय विक्री नोंदवायची का?",
+  "confirm_sale_without_buyer_message": "तुम्ही खरेदीदाराच्या नावाशिवाय पावती नोंदवणार आहात. नाव जोडल्याने पावत्यांचा मागोवा घेणे सोपे होते.",
+  "barcode": "बारकोड"
 }

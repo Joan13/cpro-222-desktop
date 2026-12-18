@@ -3,7 +3,7 @@ import { Layers } from 'lucide-react';
 import { getDateFormat, getHourFormat } from '../../config/Constants';
 import type { GroupedReceiptWithItems } from '../../db/repositories/groupedTransactionsRepo';
 import { YambiBadge } from '../ui/YambiCard';
-import { TextSmallYambi, YambiText } from '../ui/YambiText';
+import { TextBigYambi, TextSmallYambi, YambiText } from '../ui/YambiText';
 
 interface GroupedReceiptRowItemProps {
   receipt: GroupedReceiptWithItems;
@@ -45,16 +45,27 @@ export const GroupedReceiptRowItem = memo(function GroupedReceiptRowItem({
 
         <div className="min-w-0 flex flex-col gap-0.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <YambiText
-              size="normal"
+            {receipt.buyer_name && (
+              <TextBigYambi
+                bold
+                text={receipt.buyer_name}
+                numberLines={1}
+              />
+            )}
+            {receipt.buyer_name && (
+              <span
+                className="text-sm font-bold opacity-40"
+                style={{ color: 'var(--yambi-gray)' }}
+              >
+                ·
+              </span>
+            )}
+            <TextBigYambi
               bold
               className="font-mono"
               text={receipt.receipt_number || receipt._id.slice(-8)}
             />
             <YambiBadge tone="primary">{itemCount}</YambiBadge>
-            {receipt.buyer_name && (
-              <TextSmallYambi text={receipt.buyer_name} numberLines={1} />
-            )}
           </div>
           <TextSmallYambi
             text={`${itemsPreview}${moreSuffix}${dateLabel ? ` · ${dateLabel}` : ''}`}

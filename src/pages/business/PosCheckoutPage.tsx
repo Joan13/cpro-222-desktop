@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertTriangle,
   Banknote,
   Barcode,
   CheckCircle2,
@@ -25,6 +26,7 @@ import {
   YambiText,
 } from '../../components/ui/YambiText';
 import { renderCurrency } from '../../config/Constants';
+import { translateItemCategory } from '../../lang/categories';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
@@ -75,6 +77,7 @@ export const PosCheckoutPage = () => {
     'retail'
   );
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const buyerInputRef = useRef<HTMLInputElement | null>(null);
 
   // Checkout controls
   const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>('cash');
@@ -83,6 +86,7 @@ export const PosCheckoutPage = () => {
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [isValidating, setIsValidating] = useState(false);
+  const [confirmNoBuyerOpen, setConfirmNoBuyerOpen] = useState(false);
   const [checkoutToast, setCheckoutToast] = useState<{
     totalsByCurrency: Record<string, number>;
     receiptNumber: string;
@@ -137,13 +141,15 @@ export const PosCheckoutPage = () => {
         return false;
       }
       if (!effectiveQuery) return true;
+      const translatedCat = translateItemCategory(t, a.item_category).toLowerCase();
       return (
         a.item_name.toLowerCase().includes(effectiveQuery) ||
         a.item_barcode.toLowerCase().includes(effectiveQuery) ||
-        a.item_category.toLowerCase().includes(effectiveQuery)
+        a.item_category.toLowerCase().includes(effectiveQuery) ||
+        translatedCat.includes(effectiveQuery)
       );
     });
-  }, [articles, effectiveQuery, selectedCategory]);
+  }, [articles, effectiveQuery, selectedCategory, t]);
 
   const handleAddArticle = useCallback(
     (article: PosArticleWithPrice, mode: 'retail' | 'wholesale' = defaultSaleMode) => {
@@ -245,9 +251,10 @@ export const PosCheckoutPage = () => {
       ? Number((receivedNum - singleCurrencyTotal.total).toFixed(2))
       : 0;
 
-  const handleValidateCheckout = useCallback(async () => {
+  const executeCheckout = useCallback(async () => {
     if (posCart.length === 0 || !activeBusinessId || isValidating) return;
 
+    setConfirmNoBuyerOpen(false);
     setIsValidating(true);
     try {
       const result = await recordPosCheckoutOffline({
@@ -301,17 +308,33 @@ export const PosCheckoutPage = () => {
     user.user_id,
   ]);
 
+  const handleValidateCheckout = useCallback(() => {
+    if (posCart.length === 0 || !activeBusinessId || isValidating) return;
+    if (!buyerName.trim()) {
+      setConfirmNoBuyerOpen(true);
+      return;
+    }
+    void executeCheckout();
+  }, [activeBusinessId, buyerName, executeCheckout, isValidating, posCart.length]);
+
+  const handleCancelNoBuyer = useCallback(() => {
+    setConfirmNoBuyerOpen(false);
+    setTimeout(() => {
+      buyerInputRef.current?.focus();
+    }, 60);
+  }, []);
+
   // POS shortcut: F4 validates active cart
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F4' && posCart.length > 0 && !isValidating) {
+      if (e.key === 'F4' && posCart.length > 0 && !isValidating && !confirmNoBuyerOpen) {
         e.preventDefault();
-        void handleValidateCheckout();
+        handleValidateCheckout();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleValidateCheckout, isValidating, posCart.length]);
+  }, [confirmNoBuyerOpen, handleValidateCheckout, isValidating, posCart.length]);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -405,7 +428,7 @@ export const PosCheckoutPage = () => {
                   variant={selectedCategory === cat ? 'default' : 'secondary'}
                   onClick={() => setSelectedCategory(cat)}
                 >
-                  {cat}
+                  {translateItemCategory(t, cat)}
                 </Button>
               ))}
             </div>
@@ -551,6 +574,7 @@ export const PosCheckoutPage = () => {
                 style={{ color: 'var(--yambi-gray)' }}
               />
               <input
+                ref={buyerInputRef}
                 type="text"
                 value={buyerName}
                 onChange={(e) => setBuyerName(e.target.value)}
@@ -714,7 +738,7 @@ export const PosCheckoutPage = () => {
             size="lg"
             disabled={posCart.length === 0 || !activeBusinessId}
             loading={isValidating}
-            onClick={() => void handleValidateCheckout()}
+            onClick={handleValidateCheckout}
             className="w-full"
           >
             <span>{t('validate')}</span>
@@ -722,6 +746,80 @@ export const PosCheckoutPage = () => {
           </Button>
         </YambiCard>
       </div>
+
+      {/* Confirmation prompt when recording a sale without buyer name */}
+      <AnimatePresence>
+        {confirmNoBuyerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={handleCancelNoBuyer}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl border shadow-2xl p-6 flex flex-col gap-4"
+              style={{
+                backgroundColor: 'var(--yambi-modal-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                    color: '#f59e0b',
+                  }}
+                >
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="flex flex-col gap-1 min-w-0">
+                  <TextBigYambi
+                    bold
+                    text={t('confirm_sale_without_buyer_title')}
+                  />
+                  <YambiText
+                    as="p"
+                    size="small"
+                    color="gray"
+                    text={t('confirm_sale_without_buyer_message')}
+                    className="leading-relaxed"
+                  />
+                </div>
+              </div>
+
+              <div
+                className="flex items-center justify-end gap-2 pt-3 border-t"
+                style={{ borderColor: 'var(--yambi-border)' }}
+              >
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCancelNoBuyer}
+                >
+                  {t('cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  loading={isValidating}
+                  onClick={() => void executeCheckout()}
+                >
+                  {t('continue')}
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

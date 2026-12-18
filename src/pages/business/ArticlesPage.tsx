@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import { TextBigYambi, TextSmallYambi } from '../../components/ui/YambiText';
 import { renderCurrency } from '../../config/Constants';
+import { translateItemCategory } from '../../lang/categories';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
@@ -123,13 +124,15 @@ export const ArticlesPage = () => {
         return false;
       }
       if (!query) return true;
+      const translatedCat = translateItemCategory(t, a.item_category).toLowerCase();
       return (
         a.item_name.toLowerCase().includes(query) ||
         a.item_barcode.toLowerCase().includes(query) ||
-        a.item_category.toLowerCase().includes(query)
+        a.item_category.toLowerCase().includes(query) ||
+        translatedCat.includes(query)
       );
     });
-  }, [articles, query, selectedCategory]);
+  }, [articles, query, selectedCategory, t]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -213,7 +216,7 @@ export const ArticlesPage = () => {
                 variant={selectedCategory === cat ? 'default' : 'secondary'}
                 onClick={() => setSelectedCategory(cat)}
               >
-                {cat}
+                {translateItemCategory(t, cat)}
               </Button>
             ))}
           </div>

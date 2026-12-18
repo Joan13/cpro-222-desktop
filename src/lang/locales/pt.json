@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "Importação",
   "wa_stickers_invalid_files_error": "Alguns arquivos não são figurinhas válidas.",
   "wa_stickers_none_found": "Nenhuma figurinha (.webp) encontrada nesta pasta.",
-  "grouped_receipts": "Recibos agrupados"
+  "grouped_receipts": "Recibos agrupados",
+  "confirm_sale_without_buyer_title": "Registrar venda sem nome do comprador?",
+  "confirm_sale_without_buyer_message": "Você está prestes a registrar um recibo sem o nome do comprador. Adicionar o nome facilita o acompanhamento dos recibos.",
+  "barcode": "Código de barras"
 }

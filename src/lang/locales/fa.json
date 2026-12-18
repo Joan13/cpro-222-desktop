@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "وارد کردن",
   "wa_stickers_invalid_files_error": "برخی فایل‌ها استیکر معتبر نیستند.",
   "wa_stickers_none_found": "هیچ استیکری (.webp) در این پوشه یافت نشد.",
-  "grouped_receipts": "رسیدهای گروهی"
+  "grouped_receipts": "رسیدهای گروهی",
+  "confirm_sale_without_buyer_title": "ثبت فروش بدون نام خریدار؟",
+  "confirm_sale_without_buyer_message": "شما در حال ثبت رسید بدون نام خریدار هستید. افزودن نام خریدار پیگیری رسیدها را آسان‌تر می‌کند.",
+  "barcode": "بارکد"
 }

@@ -17,6 +17,7 @@ import {
   renderCurrency,
   resolveItemImageUrls,
 } from '../../config/Constants';
+import { translateItemCategory } from '../../lang/categories';
 import { deleteArticleOfflineFirst } from '../../db/repositories/businessManagementRepo';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
 import { useAppSelector } from '../../store/app/hooks';
@@ -169,7 +170,7 @@ export const ArticleDetailModal = ({
                   <div className="flex items-center gap-2 flex-wrap">
                     {article.item_category && (
                       <YambiBadge tone="default">
-                        {article.item_category}
+                        {translateItemCategory(t, article.item_category)}
                       </YambiBadge>
                     )}
                     <YambiBadge

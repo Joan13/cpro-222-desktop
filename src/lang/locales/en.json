@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "Import",
   "wa_stickers_invalid_files_error": "Some files are not valid stickers.",
   "wa_stickers_none_found": "No stickers (.webp) found in this folder.",
-  "grouped_receipts": "Grouped receipts"
+  "grouped_receipts": "Grouped receipts",
+  "confirm_sale_without_buyer_title": "Record sale without buyer name?",
+  "confirm_sale_without_buyer_message": "You are about to record a receipt without the buyer name. Adding the buyer name makes tracking receipts easier.",
+  "barcode": "Barcode"
 }

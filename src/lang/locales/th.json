@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "นำเข้า",
   "wa_stickers_invalid_files_error": "บางไฟล์ไม่ใช่สติกเกอร์ที่ถูกต้อง",
   "wa_stickers_none_found": "ไม่พบสติกเกอร์ (.webp) ในโฟลเดอร์นี้",
-  "grouped_receipts": "ใบเสร็จรวม"
+  "grouped_receipts": "ใบเสร็จรวม",
+  "confirm_sale_without_buyer_title": "บันทึกการขายโดยไม่มีชื่อผู้ซื้อหรือไม่?",
+  "confirm_sale_without_buyer_message": "คุณกำลังจะบันทึกใบเสร็จโดยไม่มีชื่อผู้ซื้อ การระบุชื่อผู้ซื้อช่วยให้ติดตามใบเสร็จได้ง่ายขึ้น",
+  "barcode": "บาร์โค้ด"
 }

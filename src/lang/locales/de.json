@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "Import",
   "wa_stickers_invalid_files_error": "Einige Dateien sind keine gültigen Sticker.",
   "wa_stickers_none_found": "Keine Sticker (.webp) in diesem Ordner gefunden.",
-  "grouped_receipts": "Sammelbelege"
+  "grouped_receipts": "Sammelbelege",
+  "confirm_sale_without_buyer_title": "Verkauf ohne Käufernamen speichern?",
+  "confirm_sale_without_buyer_message": "Sie sind dabei, einen Beleg ohne den Namen des Käufers zu speichern. Der Name erleichtert die spätere Nachverfolgung von Belegen.",
+  "barcode": "Barcode"
 }

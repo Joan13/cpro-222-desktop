@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "దిగుమతి",
   "wa_stickers_invalid_files_error": "కొన్ని ఫైళ్లు చెల్లుబాటు అయ్యే స్టిక్కర్లు కావు.",
   "wa_stickers_none_found": "ఈ ఫోల్డర్‌లో స్టిక్కర్లు (.webp) ఏవీ కనుగొనబడలేదు.",
-  "grouped_receipts": "సమూహ రసీదులు"
+  "grouped_receipts": "సమూహ రసీదులు",
+  "confirm_sale_without_buyer_title": "కొనుగోలుదారు పేరు లేకుండా అమ్మకాన్ని నమోదు చేయాలా?",
+  "confirm_sale_without_buyer_message": "మీరు కొనుగోలుదారు పేరు లేకుండా రసీదును నమోదు చేయబోతున్నారు. పేరును జోడించడం రసీదులను ట్రాక్ చేయడానికి సహాయపడుతుంది.",
+  "barcode": "బార్‌కోడ్"
 }

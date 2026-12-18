@@ -3468,5 +3468,8 @@
   "wa_stickers_import_alert_title": "Impor",
   "wa_stickers_invalid_files_error": "Beberapa file bukan stiker yang valid.",
   "wa_stickers_none_found": "Tidak ada stiker (.webp) yang ditemukan di folder ini.",
-  "grouped_receipts": "Struk gabungan"
+  "grouped_receipts": "Struk gabungan",
+  "confirm_sale_without_buyer_title": "Catat penjualan tanpa nama pembeli?",
+  "confirm_sale_without_buyer_message": "Anda akan mencatat struk tanpa nama pembeli. Menambahkan nama pembeli memudahkan pelacakan struk.",
+  "barcode": "Kode batang"
 }

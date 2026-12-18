@@ -191,8 +191,23 @@ export const GroupedReceiptDetailModal = ({
                 >
                   <Layers className="w-5 h-5" />
                 </div>
-                <div className="min-w-0 flex flex-col">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {receipt.buyer_name && (
+                      <>
+                        <TextBigYambi
+                          bold
+                          text={receipt.buyer_name}
+                          numberLines={1}
+                        />
+                        <span
+                          className="text-sm font-bold opacity-40"
+                          style={{ color: 'var(--yambi-gray)' }}
+                        >
+                          ·
+                        </span>
+                      </>
+                    )}
                     <TextBigYambi
                       bold
                       className="font-mono"
