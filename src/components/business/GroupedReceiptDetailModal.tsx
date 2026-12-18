@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Copy, Layers, Package, Printer, Trash2, X } from 'lucide-react';
+import {
+  Banknote,
+  Check,
+  Copy,
+  CreditCard,
+  Layers,
+  Package,
+  Printer,
+  Smartphone,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   copyToClipboard,
@@ -62,6 +73,12 @@ export const GroupedReceiptDetailModal = ({
     Map<string, SalePaymentRow[]>
   >(new Map());
   const [settlingAll, setSettlingAll] = useState(false);
+  const [payModalOpen, setPayModalOpen] = useState(false);
+  const [payMethod, setPayMethod] = useState<'cash' | 'mobile_money' | 'card'>(
+    'cash'
+  );
+  const [payAmounts, setPayAmounts] = useState<Record<string, string>>({});
+  const [payError, setPayError] = useState('');
 
   const loadReceiptPayments = useCallback(async (r: GroupedReceiptWithItems) => {
     const ids = r.sales.map((s) => s._id);
@@ -73,6 +90,8 @@ export const GroupedReceiptDetailModal = ({
     setConfirmingDelete(false);
     setDeleting(false);
     setCopied(false);
+    setPayModalOpen(false);
+    setPayError('');
     if (receipt) {
       void loadReceiptPayments(receipt);
     } else {
@@ -129,25 +148,82 @@ export const GroupedReceiptDetailModal = ({
     };
   }, [paymentsBySale, receipt]);
 
-  const handleSettleAllRemaining = async () => {
+  const openConfirmPaymentModal = () => {
+    if (!receipt || groupedPaymentStats.unpaidSales.length === 0) return;
+    const initialAmounts: Record<string, string> = {};
+    for (const [cur, rem] of Object.entries(
+      groupedPaymentStats.remainingByCurrency
+    )) {
+      if (rem > 0.009) {
+        initialAmounts[cur] = String(rem);
+      }
+    }
+    setPayAmounts(initialAmounts);
+    setPayMethod(
+      receipt.payment_method === 'mobile_money' ||
+        receipt.payment_method === 'card'
+        ? receipt.payment_method
+        : 'cash'
+    );
+    setPayError('');
+    setPayModalOpen(true);
+  };
+
+  const handleConfirmPayment = async () => {
     if (!receipt || groupedPaymentStats.unpaidSales.length === 0 || settlingAll)
       return;
+
+    // Validate editable amounts per currency
+    const remainingPoolByCurrency: Record<string, number> = {};
+    let totalToPay = 0;
+
+    for (const [cur, maxRem] of Object.entries(
+      groupedPaymentStats.remainingByCurrency
+    )) {
+      if (maxRem <= 0.009) continue;
+      const rawStr = (payAmounts[cur] ?? '').trim();
+      const val = rawStr === '' ? 0 : parseFloat(rawStr);
+      if (isNaN(val) || val < 0) {
+        setPayError(t('enter_payment_amount'));
+        return;
+      }
+      if (Math.round(val * 100) > Math.round(maxRem * 100)) {
+        setPayError(t('amount_exceeds_balance'));
+        return;
+      }
+      if (val > 0) {
+        remainingPoolByCurrency[cur] = Number(val.toFixed(2));
+        totalToPay += val;
+      }
+    }
+
+    if (totalToPay <= 0) {
+      setPayError(t('enter_payment_amount'));
+      return;
+    }
+
+    setPayError('');
     setSettlingAll(true);
     try {
-      const method =
-        receipt.payment_method === 'mobile_money' ||
-        receipt.payment_method === 'card'
-          ? receipt.payment_method
-          : 'cash';
       for (const entry of groupedPaymentStats.unpaidSales) {
-        await addSalePaymentOfflineFirst({
-          sale: entry.sale,
-          amount: entry.remaining,
-          paymentMethod: method,
-          operatorPhone: user.phone_number,
-        });
+        const cur = renderCurrency(entry.sale.currency);
+        const available = remainingPoolByCurrency[cur] || 0;
+        if (available <= 0.009) continue;
+        const allocated = Number(Math.min(entry.remaining, available).toFixed(2));
+        remainingPoolByCurrency[cur] = Number(
+          Math.max(0, available - allocated).toFixed(2)
+        );
+        if (allocated > 0) {
+          await addSalePaymentOfflineFirst({
+            sale: entry.sale,
+            amount: allocated,
+            paymentMethod: payMethod,
+            operatorPhone: user.phone_number,
+          });
+        }
       }
       await loadReceiptPayments(receipt);
+      setPayModalOpen(false);
       onDeleted?.();
     } finally {
       setSettlingAll(false);
@@ -422,8 +498,8 @@ export const GroupedReceiptDetailModal = ({
                     type="button"
                     size="sm"
                     variant="outline"
-                    loading={settlingAll}
-                    onClick={() => void handleSettleAllRemaining()}
+                    disabled={settlingAll}
+                    onClick={openConfirmPaymentModal}
                   >
                     {t('mark_invoice_as_paid')}
                   </Button>
@@ -579,6 +655,159 @@ export const GroupedReceiptDetailModal = ({
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{t('print')}</span>
+              </Button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+
+      {/* Confirmation modal with editable payment amount */}
+      {receipt && payModalOpen && (
+        <motion.div
+          key="confirm-grouped-payment"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => !settlingAll && setPayModalOpen(false)}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border shadow-2xl p-6 flex flex-col gap-4"
+            style={{
+              backgroundColor: 'var(--yambi-modal-bg)',
+              borderColor: 'var(--yambi-border)',
+            }}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <TextBigYambi bold text={t('confirm_payment')} />
+                <YambiText
+                  size="small"
+                  color="gray"
+                  text={t('confirm_mark_paid')}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={settlingAll}
+                onClick={() => setPayModalOpen(false)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+
+            {/* Payment Method */}
+            <div className="flex flex-col gap-1.5">
+              <TextSmallYambi
+                uppercase
+                weight="semibold"
+                text={t('payment_method')}
+              />
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'cash', label: t('cash'), icon: Banknote },
+                    {
+                      id: 'mobile_money',
+                      label: t('mobile_money'),
+                      icon: Smartphone,
+                    },
+                    { id: 'card', label: t('card'), icon: CreditCard },
+                  ] as const
+                ).map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <Button
+                      key={opt.id}
+                      type="button"
+                      size="sm"
+                      variant={payMethod === opt.id ? 'default' : 'outline'}
+                      onClick={() => setPayMethod(opt.id)}
+                      className="h-8 px-2 text-xs"
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{opt.label}</span>
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Editable Amount per Currency */}
+            <div className="flex flex-col gap-2">
+              <TextSmallYambi
+                uppercase
+                weight="semibold"
+                text={t('payment_amount')}
+              />
+              {Object.entries(groupedPaymentStats.remainingByCurrency)
+                .filter(([, rem]) => rem > 0.009)
+                .map(([cur, rem]) => (
+                  <div key={`pay-in-${cur}`} className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        max={rem}
+                        step="any"
+                        value={payAmounts[cur] ?? ''}
+                        onChange={(e) => {
+                          setPayAmounts((prev) => ({
+                            ...prev,
+                            [cur]: e.target.value,
+                          }));
+                          setPayError('');
+                        }}
+                        placeholder={`${rem}`}
+                        className="flex-1 px-3 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                        style={{
+                          backgroundColor: 'var(--yambi-bg)',
+                          borderColor: 'var(--yambi-border)',
+                          color: 'var(--yambi-text)',
+                        }}
+                      />
+                      <span
+                        className="text-xs font-mono font-semibold shrink-0"
+                        style={{ color: 'var(--yambi-gray)' }}
+                      >
+                        / {rem.toLocaleString()} {cur}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              {payError && (
+                <YambiText size="small" color="error" text={payError} />
+              )}
+            </div>
+
+            <div
+              className="flex items-center justify-end gap-2 pt-3 border-t"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={settlingAll}
+                onClick={() => setPayModalOpen(false)}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                loading={settlingAll}
+                onClick={() => void handleConfirmPayment()}
+              >
+                {t('confirm_payment')}
               </Button>
             </div>
           </motion.div>

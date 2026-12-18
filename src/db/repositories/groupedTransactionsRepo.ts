@@ -3,11 +3,17 @@ import { flushSyncOutbox, refreshPendingOutboxBadge } from '../../services/syncE
 import type { TGroupedTransaction, TSale } from '../../types/types';
 import { getDb } from '../client';
 import { deleteSaleOfflineFirst } from './businessManagementRepo';
+import { computeSalePaymentSummary, type SalePaymentRow } from './paymentsRepo';
+
+export type ReceiptPaymentStatus = 'paid' | 'partial' | 'debt';
 
 export interface GroupedReceiptWithItems extends TGroupedTransaction {
   transactionIds: string[];
   sales: TSale[];
   totalsMap: Record<string, number>;
+  paymentStatus: ReceiptPaymentStatus;
+  paidByCurrency: Record<string, number>;
+  remainingByCurrency: Record<string, number>;
 }
 
 export const parseTransactionIds = (raw: string): string[] => {
@@ -111,7 +117,7 @@ export const getGroupedTransactionsFromSqlite = async (
     : '';
   const params = salesPointId ? [businessId, salesPointId] : [businessId];
 
-  const [groups, allSales] = await Promise.all([
+  const [groups, allSales, allPayments] = await Promise.all([
     db.select<TGroupedTransaction[]>(
       `SELECT _id, receipt_number, business_id, sales_point_id, transactions, payments,
               totals_by_currency, discount_percentage, payment_method, buyer_name,
@@ -134,11 +140,23 @@ export const getGroupedTransactionsFromSqlite = async (
        WHERE s.business_id = $1`,
       [businessId]
     ),
+    db.select<SalePaymentRow[]>(
+      `SELECT * FROM payments WHERE business_id = $1`,
+      [businessId]
+    ),
   ]);
 
   const saleMap = new Map<string, TSale>();
   for (const s of allSales) {
     saleMap.set(s._id, { ...s, currency: renderCurrency(s.currency) });
+  }
+
+  const paymentsBySaleId = new Map<string, SalePaymentRow[]>();
+  for (const p of allPayments) {
+    if (!p.sale_id) continue;
+    const list = paymentsBySaleId.get(p.sale_id) || [];
+    list.push(p);
+    paymentsBySaleId.set(p.sale_id, list);
   }
 
   return groups.map((g) => {
@@ -156,11 +174,38 @@ export const getGroupedTransactionsFromSqlite = async (
       }
     }
 
+    const paidByCurrency: Record<string, number> = {};
+    const remainingByCurrency: Record<string, number> = {};
+    let hasAnyPaid = false;
+    let hasAnyRemaining = false;
+
+    for (const s of sales) {
+      const cur = renderCurrency(s.currency);
+      const summary = computeSalePaymentSummary(s, paymentsBySaleId.get(s._id) || []);
+      paidByCurrency[cur] = Number(
+        ((paidByCurrency[cur] || 0) + summary.paidAmount).toFixed(2)
+      );
+      remainingByCurrency[cur] = Number(
+        ((remainingByCurrency[cur] || 0) + summary.remainingAmount).toFixed(2)
+      );
+      if (summary.paidAmount > 0.009) hasAnyPaid = true;
+      if (summary.remainingAmount > 0.009) hasAnyRemaining = true;
+    }
+
+    const paymentStatus: ReceiptPaymentStatus = !hasAnyRemaining
+      ? 'paid'
+      : hasAnyPaid
+        ? 'partial'
+        : 'debt';
+
     return {
       ...g,
       transactionIds: txIds,
       sales,
       totalsMap,
+      paymentStatus,
+      paidByCurrency,
+      remainingByCurrency,
     };
   });
 };

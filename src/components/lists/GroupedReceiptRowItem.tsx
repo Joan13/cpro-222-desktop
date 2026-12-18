@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { Layers } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { getDateFormat, getHourFormat } from '../../config/Constants';
 import type { GroupedReceiptWithItems } from '../../db/repositories/groupedTransactionsRepo';
 import { YambiBadge } from '../ui/YambiCard';
@@ -16,6 +17,7 @@ export const GroupedReceiptRowItem = memo(function GroupedReceiptRowItem({
   lang,
   onSelect,
 }: GroupedReceiptRowItemProps) {
+  const { t } = useTranslation();
   const itemCount = receipt.sales.length || receipt.transactionIds.length;
   const itemsPreview = receipt.sales
     .slice(0, 3)
@@ -26,6 +28,11 @@ export const GroupedReceiptRowItem = memo(function GroupedReceiptRowItem({
     ? `${getDateFormat(receipt.createdAt, lang, 1)} ${getHourFormat(receipt.createdAt, lang)}`
     : '';
   const totalsEntries = Object.entries(receipt.totalsMap);
+  const remainingEntries = Object.entries(receipt.remainingByCurrency || {}).filter(
+    ([, amt]) => amt > 0.009
+  );
+  const isPartial = receipt.paymentStatus === 'partial';
+  const isDebt = receipt.paymentStatus === 'debt';
 
   return (
     <div
@@ -66,6 +73,10 @@ export const GroupedReceiptRowItem = memo(function GroupedReceiptRowItem({
               text={receipt.receipt_number || receipt._id.slice(-8)}
             />
             <YambiBadge tone="primary">{itemCount}</YambiBadge>
+            {isPartial && (
+              <YambiBadge tone="warning">{t('partial_payment')}</YambiBadge>
+            )}
+            {isDebt && <YambiBadge tone="error">{t('debt')}</YambiBadge>}
           </div>
           <TextSmallYambi
             text={`${itemsPreview}${moreSuffix}${dateLabel ? ` · ${dateLabel}` : ''}`}
@@ -80,11 +91,22 @@ export const GroupedReceiptRowItem = memo(function GroupedReceiptRowItem({
             key={cur}
             size="normal"
             bold
-            color="success"
+            color={isPartial || isDebt ? 'high' : 'success'}
             className="font-mono"
             text={`${amt.toLocaleString()} ${cur}`}
           />
         ))}
+        {remainingEntries.length > 0 && (
+          <YambiText
+            size="small"
+            color="error"
+            weight="semibold"
+            className="font-mono"
+            text={`${t('remaining_balance')}: ${remainingEntries
+              .map(([cur, amt]) => `${amt.toLocaleString()} ${cur}`)
+              .join(' + ')}`}
+          />
+        )}
       </div>
     </div>
   );
