@@ -8,7 +8,13 @@ import DesktopShell from './layouts/DesktopShell';
 import { BUSINESS_SECTIONS } from './modules/registry';
 import SignInPage from './pages/auth/SignInPage';
 import ArticlesPage from './pages/business/ArticlesPage';
+import BusinessesPage from './pages/business/BusinessesPage';
+import ExpensesPage from './pages/business/ExpensesPage';
+import InventoryMovementsPage from './pages/business/InventoryMovementsPage';
 import PosCheckoutPage from './pages/business/PosCheckoutPage';
+import ReservationsPage from './pages/business/ReservationsPage';
+import SalesHistoryPage from './pages/business/SalesHistoryPage';
+import StaffPage from './pages/business/StaffPage';
 import HomeDashboardPage from './pages/home/HomeDashboardPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store/app/hooks';
@@ -72,11 +78,27 @@ const MainWorkspace = () => {
     ) {
       return <HomeDashboardPage />;
     }
-    if (activeModule === 'business' && activeBusinessSection === 'pos') {
-      return <PosCheckoutPage />;
-    }
-    if (activeModule === 'business' && activeBusinessSection === 'articles') {
-      return <ArticlesPage />;
+    if (activeModule === 'business') {
+      switch (activeBusinessSection) {
+        case 'pos':
+          return <PosCheckoutPage />;
+        case 'articles':
+          return <ArticlesPage />;
+        case 'sales':
+          return <SalesHistoryPage />;
+        case 'reservations':
+          return <ReservationsPage />;
+        case 'inventory':
+          return <InventoryMovementsPage />;
+        case 'expenses':
+          return <ExpensesPage />;
+        case 'staff':
+          return <StaffPage />;
+        case 'businesses':
+          return <BusinessesPage />;
+        default:
+          return <BusinessSectionPlaceholder />;
+      }
     }
     return <BusinessSectionPlaceholder />;
   };
