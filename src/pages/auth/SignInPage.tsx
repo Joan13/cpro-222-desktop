@@ -807,6 +807,34 @@ export const SignInPage = () => {
                   style={{ backgroundColor: 'var(--yambi-btn-bg)' }}
                 />
               </div>
+
+              {errorMessage && (
+                <div className="w-full flex flex-col gap-3 mt-2">
+                  <div
+                    className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-left"
+                    style={{ borderColor: 'var(--yambi-error)' }}
+                  >
+                    <AlertCircle
+                      className="w-4 h-4 shrink-0"
+                      style={{ color: 'var(--yambi-error)' }}
+                    />
+                    <YambiText
+                      size="small"
+                      color="error"
+                      weight="medium"
+                      text={errorMessage}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => goToStep(2)}
+                  >
+                    {t('back')}
+                  </Button>
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

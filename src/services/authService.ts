@@ -352,11 +352,22 @@ export const syncAuthPayloadToSqliteAndStore = async ({
     updatedAt: String(assemble.updatedAt || ''),
   };
 
-  await saveUserToSqlite(userData);
+  try {
+    await saveUserToSqlite(userData);
+  } catch (err) {
+    console.error('[authService] Failed saving user_data to assemble.db:', err);
+  }
   onProgress?.(25);
 
-  const db = await getDb();
+  let db = null;
+  try {
+    db = await getDb();
+  } catch (err) {
+    console.error('[authService] Failed opening assemble.db during hydration:', err);
+  }
+
   if (db) {
+    try {
     // 1. Businesses
     for (const b of businesses) {
       if (parseInt(String(b.business_active ?? 1), 10) === 2) continue;
@@ -565,6 +576,9 @@ export const syncAuthPayloadToSqliteAndStore = async ({
           String(pay.updatedAt || ''),
         ]
       );
+    }
+    } catch (err) {
+      console.error('[authService] SQLite hydration error:', err);
     }
   }
 
