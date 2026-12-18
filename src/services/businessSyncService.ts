@@ -67,7 +67,7 @@ const upsertItemsAndPrices = async (
       `INSERT OR REPLACE INTO item_prices (
         _id, item_id, business_id, cost_price, selling_price, wholesale_price,
         currency, active, raw_json, createdAt, updatedAt
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [
         priceId,
         itemId,

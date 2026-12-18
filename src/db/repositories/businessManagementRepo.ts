@@ -1,0 +1,774 @@
+import { renderCurrency } from '../../config/Constants';
+import apiClient from '../../services/api';
+import { flushSyncOutbox, refreshPendingOutboxBadge } from '../../services/syncEngine';
+import type {
+  TBusiness,
+  TBusinessUser,
+  TExpense,
+  TInventoryMovement,
+  TReservation,
+  TSale,
+  TSellsPoint,
+} from '../../types/types';
+import { getDb } from '../client';
+import { generateObjectId } from '../objectId';
+
+// ============================================================================
+// 1. BUSINESSES & SELLS POINTS
+// ============================================================================
+
+export interface SaveBusinessInput {
+  _id?: string;
+  business_name: string;
+  business_description?: string;
+  business_address?: string;
+  business_phone?: string;
+  business_email?: string;
+  business_currency: string;
+  business_type?: string;
+  ownerPhone: string;
+}
+
+export const saveBusinessOfflineFirst = async (
+  input: SaveBusinessInput
+): Promise<TBusiness> => {
+  const now = new Date().toISOString();
+  const isEdit = Boolean(input._id);
+  const id = input._id || generateObjectId();
+
+  const entity: TBusiness = {
+    _id: id,
+    business_name: input.business_name.trim(),
+    business_description: input.business_description?.trim() || '',
+    business_address: input.business_address?.trim() || '',
+    business_phone: input.business_phone?.trim() || input.ownerPhone,
+    business_email: input.business_email?.trim() || '',
+    business_currency: input.business_currency || '2',
+    business_type: input.business_type?.trim() || '',
+    business_owner: input.ownerPhone,
+    active: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const db = await getDb();
+  if (db) {
+    await db.execute(
+      `INSERT OR REPLACE INTO businesses (
+        _id, business_name, business_description, business_logo, business_phone,
+        business_email, business_address, business_country, business_currency,
+        business_type, business_owner, tax_rate, active, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+      [
+        entity._id,
+        entity.business_name,
+        entity.business_description || '',
+        '',
+        entity.business_phone || '',
+        entity.business_email || '',
+        entity.business_address || '',
+        '',
+        entity.business_currency || '2',
+        entity.business_type || '',
+        entity.business_owner || '',
+        0,
+        1,
+        JSON.stringify(entity),
+        now,
+        now,
+      ]
+    );
+  }
+
+  // Non-blocking remote sync
+  void apiClient
+    .post(isEdit ? '/yambi/API/edit_business' : '/yambi/API/new_business', {
+      _id: entity._id,
+      business_id: entity._id,
+      business_name: entity.business_name,
+      description_service: entity.business_description,
+      business_address: entity.business_address,
+      phone_number: input.ownerPhone,
+      emails: entity.business_email,
+      currency: entity.business_currency,
+      category: entity.business_type,
+    })
+    .catch(() => {});
+
+  return entity;
+};
+
+export interface SaveSellsPointInput {
+  _id?: string;
+  business_id: string;
+  sells_point_name: string;
+  sells_point_address?: string;
+  sells_point_phone?: string;
+  tax_rate?: number;
+  ownerPhone: string;
+}
+
+export const saveSellsPointOfflineFirst = async (
+  input: SaveSellsPointInput
+): Promise<TSellsPoint> => {
+  const now = new Date().toISOString();
+  const isEdit = Boolean(input._id);
+  const id = input._id || generateObjectId();
+
+  const sp: TSellsPoint = {
+    _id: id,
+    business_id: input.business_id,
+    sells_point_name: input.sells_point_name.trim(),
+    sells_point_address: input.sells_point_address?.trim() || '',
+    sells_point_phone: input.sells_point_phone?.trim() || input.ownerPhone,
+    tax_rate: input.tax_rate || 0,
+    active: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const db = await getDb();
+  if (db) {
+    await db.execute(
+      `INSERT OR REPLACE INTO sells_points (
+        _id, business_id, sells_point_name, sells_point_address, sells_point_phone,
+        tax_rate, active, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [
+        sp._id,
+        sp.business_id,
+        sp.sells_point_name,
+        sp.sells_point_address || '',
+        sp.sells_point_phone || '',
+        sp.tax_rate || 0,
+        1,
+        JSON.stringify(sp),
+        now,
+        now,
+      ]
+    );
+  }
+
+  void apiClient
+    .post(isEdit ? '/yambi/API/edit_sales_point' : '/yambi/API/new_sells_point', {
+      _id: sp._id,
+      business_id: sp.business_id,
+      sells_point_name: sp.sells_point_name,
+      sells_point_address: sp.sells_point_address,
+      phone_number: input.ownerPhone,
+      tva: sp.tax_rate,
+    })
+    .catch(() => {});
+
+  return sp;
+};
+
+// ============================================================================
+// 2. ARTICLES & ITEM PRICES (OFFLINE-FIRST + SOCKET.IO SYNC)
+// ============================================================================
+
+export interface SaveArticleInput {
+  _id?: string;
+  business_id: string;
+  sales_point_id?: string | null;
+  operatorPhone: string;
+  item_name: string;
+  item_description?: string;
+  item_category?: string;
+  item_barcode?: string;
+  items_number_stock: number;
+  items_number_warehouse: number;
+  alert_low_stock: number;
+  discount_percentage?: number;
+  expiry_date?: string;
+  cost_price: number;
+  selling_price: number;
+  wholesale_price: number;
+  currencyCode: number; // 1=CDF, 2=USD, 3=EUR, etc.
+}
+
+export const saveArticleWithPriceOfflineFirst = async (
+  input: SaveArticleInput
+): Promise<string> => {
+  const now = new Date().toISOString();
+  const itemId = input._id || generateObjectId();
+  const priceId = `G${itemId}`;
+
+  const itemPayload = {
+    _id: itemId,
+    business_id: input.business_id,
+    sales_point_id: input.sales_point_id || '',
+    phone_number: input.operatorPhone,
+    item_name: input.item_name.trim(),
+    description_item: input.item_description?.trim() || '',
+    category: input.item_category?.trim() || '',
+    barcode: input.item_barcode?.trim() || '',
+    items_number_stock: input.items_number_stock,
+    items_number_warehouse: input.items_number_warehouse,
+    alert_low_stock: input.alert_low_stock,
+    discount_percentage: input.discount_percentage || 0,
+    expiry_date: input.expiry_date || '',
+    item_active: 1,
+    uploaded: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const pricePayload = {
+    _id: priceId,
+    item_id: itemId,
+    business_id: input.business_id,
+    phone_number: input.operatorPhone,
+    wholesale_cost_price: String(input.cost_price || 0),
+    retail_selling_price: String(input.selling_price || 0),
+    wholesale_selling_price: String(input.wholesale_price || input.selling_price || 0),
+    currency: input.currencyCode || 2,
+    uploaded: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const db = await getDb();
+  if (db) {
+    await db.execute(
+      `INSERT OR REPLACE INTO business_articles (
+        _id, business_id, sales_point_id, item_name, item_description, item_category,
+        item_barcode, item_image, items_number_stock, items_number_warehouse,
+        alert_low_stock, discount_percentage, discount_start_date, discount_end_date,
+        expiry_date, variants_json, active, uploaded, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+      [
+        itemId,
+        input.business_id,
+        input.sales_point_id || '',
+        itemPayload.item_name,
+        itemPayload.description_item,
+        itemPayload.category,
+        itemPayload.barcode,
+        '',
+        input.items_number_stock,
+        input.items_number_warehouse,
+        input.alert_low_stock,
+        input.discount_percentage || 0,
+        '',
+        '',
+        input.expiry_date || '',
+        '{}',
+        1,
+        0,
+        JSON.stringify(itemPayload),
+        now,
+        now,
+      ]
+    );
+
+    await db.execute(
+      `INSERT OR REPLACE INTO item_prices (
+        _id, item_id, business_id, cost_price, selling_price, wholesale_price,
+        currency, active, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [
+        priceId,
+        itemId,
+        input.business_id,
+        input.cost_price || 0,
+        input.selling_price || 0,
+        input.wholesale_price || input.selling_price || 0,
+        String(input.currencyCode || 2),
+        1,
+        JSON.stringify(pricePayload),
+        now,
+        now,
+      ]
+    );
+
+    // Enqueue for Socket.IO sync
+    await db.execute(
+      `INSERT INTO sync_outbox (
+        entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        'item',
+        itemId,
+        'newItems',
+        JSON.stringify({
+          phone_number: input.operatorPhone,
+          items: [itemPayload],
+          prices: [pricePayload],
+        }),
+        0,
+        'pending',
+        now,
+        now,
+      ]
+    );
+
+    await refreshPendingOutboxBadge();
+    void flushSyncOutbox();
+  }
+
+  return itemId;
+};
+
+// ============================================================================
+// 3. INVENTORY MOVEMENTS
+// ============================================================================
+
+export interface InventoryMovementWithItem extends TInventoryMovement {
+  item_name?: string;
+}
+
+export const getInventoryMovementsFromSqlite = async (
+  businessId: string | null
+): Promise<InventoryMovementWithItem[]> => {
+  const db = await getDb();
+  if (!db || !businessId) return [];
+
+  return db.select<InventoryMovementWithItem[]>(
+    `SELECT
+      m._id, m.business_id, m.sales_point_id, m.item_id, m.movement_type,
+      m.quantity, m.stock_before, m.stock_after, m.warehouse_before,
+      m.warehouse_after, m.reason, m.operator_id, m.uploaded, m.createdAt,
+      COALESCE(a.item_name, m.item_id) AS item_name
+     FROM inventory_movements m
+     LEFT JOIN business_articles a ON a._id = m.item_id
+     WHERE m.business_id = $1
+     ORDER BY m.createdAt DESC
+     LIMIT 200`,
+    [businessId]
+  );
+};
+
+export type StockMovementAction =
+  | 'restock_store'
+  | 'restock_warehouse'
+  | 'transfer_warehouse_to_store'
+  | 'transfer_store_to_warehouse';
+
+export const recordInventoryMovementOfflineFirst = async (params: {
+  businessId: string;
+  salesPointId?: string | null;
+  itemId: string;
+  action: StockMovementAction;
+  quantity: number;
+  reason?: string;
+  operatorPhone: string;
+}): Promise<void> => {
+  const db = await getDb();
+  if (!db || params.quantity <= 0) return;
+
+  const now = new Date().toISOString();
+  const movementId = generateObjectId();
+
+  const rows = await db.select<
+    Array<{ items_number_stock: number; items_number_warehouse: number }>
+  >(
+    `SELECT items_number_stock, items_number_warehouse
+     FROM business_articles WHERE _id = $1 LIMIT 1`,
+    [params.itemId]
+  );
+  if (!rows.length) return;
+
+  const stockBefore = Number(rows[0].items_number_stock || 0);
+  const warehouseBefore = Number(rows[0].items_number_warehouse || 0);
+
+  let stockAfter = stockBefore;
+  let warehouseAfter = warehouseBefore;
+
+  if (params.action === 'restock_store') {
+    stockAfter = stockBefore + params.quantity;
+  } else if (params.action === 'restock_warehouse') {
+    warehouseAfter = warehouseBefore + params.quantity;
+  } else if (params.action === 'transfer_warehouse_to_store') {
+    const moved = Math.min(params.quantity, warehouseBefore);
+    warehouseAfter = warehouseBefore - moved;
+    stockAfter = stockBefore + moved;
+  } else if (params.action === 'transfer_store_to_warehouse') {
+    const moved = Math.min(params.quantity, stockBefore);
+    stockAfter = stockBefore - moved;
+    warehouseAfter = warehouseBefore + moved;
+  }
+
+  await db.execute(
+    `UPDATE business_articles
+     SET items_number_stock = $1, items_number_warehouse = $2, uploaded = 0, updatedAt = $3
+     WHERE _id = $4`,
+    [stockAfter, warehouseAfter, now, params.itemId]
+  );
+
+  await db.execute(
+    `INSERT INTO inventory_movements (
+      _id, business_id, sales_point_id, item_id, movement_type, quantity,
+      stock_before, stock_after, warehouse_before, warehouse_after, reason,
+      operator_id, uploaded, raw_json, createdAt
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+    [
+      movementId,
+      params.businessId,
+      params.salesPointId || '',
+      params.itemId,
+      params.action,
+      params.quantity,
+      stockBefore,
+      stockAfter,
+      warehouseBefore,
+      warehouseAfter,
+      params.reason?.trim() || '',
+      params.operatorPhone,
+      0,
+      JSON.stringify(params),
+      now,
+    ]
+  );
+
+  void apiClient
+    .post('/yambi/API/add_inventory_movement', {
+      _id: movementId,
+      business_id: params.businessId,
+      sales_point_id: params.salesPointId || '',
+      item_id: params.itemId,
+      movement_type: params.action,
+      quantity: params.quantity,
+      stock_before: stockBefore,
+      stock_after: stockAfter,
+      warehouse_before: warehouseBefore,
+      warehouse_after: warehouseAfter,
+      reason: params.reason?.trim() || '',
+      operator: params.operatorPhone,
+    })
+    .catch(() => {});
+};
+
+// ============================================================================
+// 4. SALES HISTORY
+// ============================================================================
+
+export const getSalesHistoryFromSqlite = async (
+  businessId: string | null,
+  salesPointId?: string | null
+): Promise<TSale[]> => {
+  const db = await getDb();
+  if (!db || !businessId) return [];
+
+  const spClause = salesPointId ? ' AND sales_point_id = $2' : '';
+  const params = salesPointId ? [businessId, salesPointId] : [businessId];
+
+  const rows = await db.select<TSale[]>(
+    `SELECT _id, business_id, sales_point_id, item_id, item_name, quantity,
+            unit_price, total_price, discount, currency, type_sale, sale_operator,
+            buyer_name, buyer_phone, payment_method, status, uploaded, createdAt, updatedAt
+     FROM business_items_sale
+     WHERE business_id = $1 ${spClause} AND status != 2
+     ORDER BY createdAt DESC
+     LIMIT 300`,
+    params
+  );
+
+  return rows.map((s) => ({
+    ...s,
+    currency: renderCurrency(s.currency),
+  }));
+};
+
+// ============================================================================
+// 5. RESERVATIONS
+// ============================================================================
+
+export interface ReservationWithItem extends TReservation {
+  item_name?: string;
+}
+
+export const getReservationsFromSqlite = async (
+  businessId: string | null
+): Promise<ReservationWithItem[]> => {
+  const db = await getDb();
+  if (!db || !businessId) return [];
+
+  const rows = await db.select<ReservationWithItem[]>(
+    `SELECT
+      r._id, r.business_id, r.sales_point_id, r.item_id, r.quantity,
+      r.total_amount, r.deposit_amount, r.remaining_amount, r.currency,
+      r.buyer_name, r.buyer_phone, r.status, r.due_date, r.operator_id,
+      r.uploaded, r.createdAt, r.updatedAt,
+      COALESCE(a.item_name, r.item_id) AS item_name
+     FROM reservations r
+     LEFT JOIN business_articles a ON a._id = r.item_id
+     WHERE r.business_id = $1
+     ORDER BY r.createdAt DESC
+     LIMIT 200`,
+    [businessId]
+  );
+
+  return rows.map((r) => ({
+    ...r,
+    currency: renderCurrency(r.currency),
+  }));
+};
+
+export const createReservationOfflineFirst = async (params: {
+  businessId: string;
+  salesPointId?: string | null;
+  itemId: string;
+  quantity: number;
+  totalAmount: number;
+  depositAmount: number;
+  currency: string;
+  buyerName: string;
+  buyerPhone: string;
+  dueDate?: string;
+  operatorPhone: string;
+}): Promise<string> => {
+  const now = new Date().toISOString();
+  const id = generateObjectId();
+  const remaining = Math.max(0, Number((params.totalAmount - params.depositAmount).toFixed(2)));
+  const status = remaining <= 0 ? 3 : params.depositAmount > 0 ? 2 : 1;
+
+  const payload = {
+    _id: id,
+    business_id: params.businessId,
+    sales_point_id: params.salesPointId || '',
+    item_id: params.itemId,
+    quantity: params.quantity,
+    total_amount: params.totalAmount,
+    deposit_amount: params.depositAmount,
+    remaining_amount: remaining,
+    currency: params.currency,
+    buyer_name: params.buyerName.trim(),
+    buyer_phone: params.buyerPhone.trim(),
+    status,
+    due_date: params.dueDate || '',
+    operator_id: params.operatorPhone,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const db = await getDb();
+  if (db) {
+    await db.execute(
+      `INSERT INTO reservations (
+        _id, business_id, sales_point_id, item_id, quantity, total_amount,
+        deposit_amount, remaining_amount, currency, buyer_name, buyer_phone,
+        status, due_date, operator_id, uploaded, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      [
+        id,
+        params.businessId,
+        params.salesPointId || '',
+        params.itemId,
+        params.quantity,
+        params.totalAmount,
+        params.depositAmount,
+        remaining,
+        params.currency,
+        payload.buyer_name,
+        payload.buyer_phone,
+        status,
+        params.dueDate || '',
+        params.operatorPhone,
+        0,
+        JSON.stringify(payload),
+        now,
+        now,
+      ]
+    );
+
+    await db.execute(
+      `INSERT INTO sync_outbox (
+        entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        'reservation',
+        id,
+        'newReservations',
+        JSON.stringify({ phone_number: params.operatorPhone, items: [payload] }),
+        0,
+        'pending',
+        now,
+        now,
+      ]
+    );
+    await refreshPendingOutboxBadge();
+    void flushSyncOutbox();
+  }
+
+  return id;
+};
+
+export const updateReservationStatusLocal = async (
+  reservationId: string,
+  status: number
+): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+  const now = new Date().toISOString();
+  await db.execute(
+    `UPDATE reservations SET status = $1, uploaded = 0, updatedAt = $2 WHERE _id = $3`,
+    [status, now, reservationId]
+  );
+};
+
+// ============================================================================
+// 6. EXPENSES
+// ============================================================================
+
+export const getExpensesFromSqlite = async (
+  businessId: string | null,
+  salesPointId?: string | null
+): Promise<TExpense[]> => {
+  const db = await getDb();
+  if (!db || !businessId) return [];
+
+  const spClause = salesPointId ? ' AND sales_point_id = $2' : '';
+  const params = salesPointId ? [businessId, salesPointId] : [businessId];
+
+  const rows = await db.select<TExpense[]>(
+    `SELECT _id, business_id, sales_point_id, title, category, amount, currency,
+            notes, operator_id, uploaded, createdAt, updatedAt
+     FROM expenses
+     WHERE business_id = $1 ${spClause}
+     ORDER BY createdAt DESC
+     LIMIT 300`,
+    params
+  );
+
+  return rows.map((e) => ({
+    ...e,
+    currency: renderCurrency(e.currency),
+  }));
+};
+
+export const createExpenseOfflineFirst = async (params: {
+  businessId: string;
+  salesPointId?: string | null;
+  title: string;
+  category?: string;
+  amount: number;
+  currency: string;
+  notes?: string;
+  operatorPhone: string;
+}): Promise<string> => {
+  const now = new Date().toISOString();
+  const id = generateObjectId();
+
+  const payload = {
+    _id: id,
+    business_id: params.businessId,
+    sales_point_id: params.salesPointId || '',
+    title: params.title.trim(),
+    category: params.category?.trim() || '',
+    amount: params.amount,
+    currency: params.currency,
+    notes: params.notes?.trim() || '',
+    operator_id: params.operatorPhone,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const db = await getDb();
+  if (db) {
+    await db.execute(
+      `INSERT INTO expenses (
+        _id, business_id, sales_point_id, title, category, amount, currency,
+        notes, operator_id, uploaded, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [
+        id,
+        params.businessId,
+        params.salesPointId || '',
+        payload.title,
+        payload.category,
+        params.amount,
+        params.currency,
+        payload.notes,
+        params.operatorPhone,
+        0,
+        JSON.stringify(payload),
+        now,
+        now,
+      ]
+    );
+  }
+
+  return id;
+};
+
+export const deleteExpenseLocal = async (expenseId: string): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+  await db.execute(`DELETE FROM expenses WHERE _id = $1`, [expenseId]);
+};
+
+// ============================================================================
+// 7. BUSINESS STAFF / OPERATORS (business_users)
+// ============================================================================
+
+export const getBusinessUsersFromSqlite = async (
+  businessId: string | null
+): Promise<TBusinessUser[]> => {
+  const db = await getDb();
+  if (!db || !businessId) return [];
+
+  return db.select<TBusinessUser[]>(
+    `SELECT _id, business_id, sales_point_id, user_id, user_names, phone_number,
+            level, active, createdAt, updatedAt
+     FROM business_users
+     WHERE business_id = $1 AND active != 2
+     ORDER BY level DESC, user_names ASC`,
+    [businessId]
+  );
+};
+
+export const saveBusinessUserOfflineFirst = async (params: {
+  _id?: string;
+  businessId: string;
+  salesPointId?: string | null;
+  userNames: string;
+  phoneNumber: string;
+  level: number;
+  ownerPhone: string;
+}): Promise<string> => {
+  const now = new Date().toISOString();
+  const isEdit = Boolean(params._id);
+  const id = params._id || generateObjectId();
+
+  const db = await getDb();
+  if (db) {
+    await db.execute(
+      `INSERT OR REPLACE INTO business_users (
+        _id, business_id, sales_point_id, user_id, user_names, phone_number,
+        level, active, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [
+        id,
+        params.businessId,
+        params.salesPointId || '',
+        params.phoneNumber.trim(),
+        params.userNames.trim(),
+        params.phoneNumber.trim(),
+        params.level,
+        1,
+        JSON.stringify(params),
+        now,
+        now,
+      ]
+    );
+  }
+
+  void apiClient
+    .post(
+      isEdit ? '/yambi/API/edit_business_user' : '/yambi/API/new_business_user',
+      {
+        _id: id,
+        business_id: params.businessId,
+        sales_point_id: params.salesPointId || '',
+        user_name: params.userNames.trim(),
+        user: params.phoneNumber.trim(),
+        phone_number: params.ownerPhone,
+        level: params.level,
+        user_active: 1,
+      }
+    )
+    .catch(() => {});
+
+  return id;
+};
