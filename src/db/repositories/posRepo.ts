@@ -51,8 +51,35 @@ const PAYMENT_METHOD_CODE: Record<PosPaymentMethod, number> = {
   credit: 3,
 };
 
+interface RawArticleRow {
+  _id: string;
+  business_id: string;
+  sales_point_id: string;
+  item_name: string;
+  item_description: string;
+  item_category: string;
+  item_barcode: string;
+  item_image: string;
+  items_number_stock: number;
+  items_number_warehouse: number;
+  alert_low_stock: number;
+  discount_percentage: number;
+}
+
+interface RawPriceRow {
+  _id: string;
+  item_id: string;
+  cost_price: number;
+  selling_price: number;
+  wholesale_price: number;
+  currency: string | number;
+  updatedAt: string;
+}
+
 /**
- * Loads all active articles joined with their latest price for the POS screen.
+ * Loads all active articles from `business_articles` and joins them in memory
+ * with `item_prices` (matching Yambi Mobile's `ItemPrices` key `"G" + item._id`
+ * as well as `item_id == item._id`).
  */
 export const getPosArticlesFromSqlite = async (
   businessId: string | null,
@@ -63,73 +90,73 @@ export const getPosArticlesFromSqlite = async (
 
   const normalizedFallbackCurrency = renderCurrency(fallbackCurrency);
 
-  const rows = await db.select<PosArticleWithPrice[]>(
+  const articles = await db.select<RawArticleRow[]>(
     `SELECT
-      a._id,
-      a.business_id,
-      COALESCE(a.sales_point_id, '') AS sales_point_id,
-      a.item_name,
-      COALESCE(a.item_description, '') AS item_description,
-      COALESCE(a.item_category, '') AS item_category,
-      COALESCE(a.item_barcode, '') AS item_barcode,
-      COALESCE(a.item_image, '') AS item_image,
-      COALESCE(a.items_number_stock, 0) AS items_number_stock,
-      COALESCE(a.items_number_warehouse, 0) AS items_number_warehouse,
-      COALESCE(a.alert_low_stock, 5) AS alert_low_stock,
-      COALESCE(a.discount_percentage, 0) AS discount_percentage,
-      COALESCE(
-        (SELECT p.selling_price FROM item_prices p
-         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
-         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
-         LIMIT 1),
-        0
-      ) AS selling_price,
-      COALESCE(
-        (SELECT p.wholesale_price FROM item_prices p
-         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
-         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
-         LIMIT 1),
-        (SELECT p.selling_price FROM item_prices p
-         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
-         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
-         LIMIT 1),
-        0
-      ) AS wholesale_price,
-      COALESCE(
-        (SELECT p.cost_price FROM item_prices p
-         WHERE p._id = ('G' || a._id) OR p.item_id = a._id
-         ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
-         LIMIT 1),
-        0
-      ) AS cost_price,
-      COALESCE(
-        NULLIF(
-          NULLIF(
-            TRIM(CAST(
-              (SELECT p.currency FROM item_prices p
-               WHERE p._id = ('G' || a._id) OR p.item_id = a._id
-               ORDER BY CASE WHEN p._id = ('G' || a._id) THEN 0 ELSE 1 END, p.updatedAt DESC, p.rowid DESC
-               LIMIT 1)
-            AS TEXT)),
-            ''
-          ),
-          '0'
-        ),
-        $2
-      ) AS currency
-     FROM business_articles a
-     WHERE a.business_id = $1 AND a.active != 2
-     ORDER BY a.item_name ASC`,
-    [businessId, normalizedFallbackCurrency]
+      _id,
+      business_id,
+      COALESCE(sales_point_id, '') AS sales_point_id,
+      item_name,
+      COALESCE(item_description, '') AS item_description,
+      COALESCE(item_category, '') AS item_category,
+      COALESCE(item_barcode, '') AS item_barcode,
+      COALESCE(item_image, '') AS item_image,
+      COALESCE(items_number_stock, 0) AS items_number_stock,
+      COALESCE(items_number_warehouse, 0) AS items_number_warehouse,
+      COALESCE(alert_low_stock, 5) AS alert_low_stock,
+      COALESCE(discount_percentage, 0) AS discount_percentage
+     FROM business_articles
+     WHERE business_id = $1 AND active != 2
+     ORDER BY item_name ASC`,
+    [businessId]
   );
 
-  return rows.map((row) => ({
-    ...row,
-    selling_price: Number(row.selling_price) || 0,
-    wholesale_price: Number(row.wholesale_price) || 0,
-    cost_price: Number(row.cost_price) || 0,
-    currency: renderCurrency(row.currency || normalizedFallbackCurrency),
-  }));
+  let prices: RawPriceRow[] = [];
+  try {
+    prices = await db.select<RawPriceRow[]>(
+      `SELECT _id, item_id, cost_price, selling_price, wholesale_price, currency, updatedAt
+       FROM item_prices`
+    );
+  } catch (err) {
+    console.warn('[posRepo] Failed reading item_prices:', err);
+  }
+
+  const priceById = new Map<string, RawPriceRow>();
+  const priceByItemId = new Map<string, RawPriceRow>();
+
+  for (const p of prices) {
+    if (p._id) priceById.set(String(p._id).trim(), p);
+    if (p.item_id) priceByItemId.set(String(p.item_id).trim(), p);
+  }
+
+  return articles.map((a) => {
+    const id = String(a._id).trim();
+    const matchedPrice =
+      priceById.get(`G${id}`) ||
+      priceByItemId.get(id) ||
+      priceById.get(id) ||
+      null;
+
+    const sellingPrice = Number(matchedPrice?.selling_price) || 0;
+    const wholesalePrice =
+      Number(matchedPrice?.wholesale_price) || sellingPrice;
+    const costPrice = Number(matchedPrice?.cost_price) || 0;
+
+    const rawCur = matchedPrice?.currency;
+    const rawCurStr =
+      rawCur !== null && rawCur !== undefined ? String(rawCur).trim() : '';
+    const currency =
+      rawCurStr && rawCurStr !== '0'
+        ? renderCurrency(rawCurStr)
+        : normalizedFallbackCurrency;
+
+    return {
+      ...a,
+      selling_price: sellingPrice,
+      wholesale_price: wholesalePrice,
+      cost_price: costPrice,
+      currency,
+    };
+  });
 };
 
 /**
