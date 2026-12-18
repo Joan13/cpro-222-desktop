@@ -139,7 +139,7 @@ export const SettingsPage = () => {
           <TextBigYambi text={t('notifications')} />
         </div>
 
-        <div className="flex flex-col divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+        <div className="flex flex-col divide-y divide-[var(--yambi-border)]">
           <div className="py-3 flex items-center justify-between gap-4">
             <YambiText size="normal" weight="medium" text={t('low_stock_index')} />
             <Switch

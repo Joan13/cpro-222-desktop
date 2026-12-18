@@ -143,7 +143,7 @@ export const SalesHistoryPage = () => {
             <TextSmallYambi text={t('business_overview')} />
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+          <div className="divide-y divide-[var(--yambi-border)]">
             {filtered.map((sale) => (
               <SaleRowItem key={sale._id} sale={sale} />
             ))}

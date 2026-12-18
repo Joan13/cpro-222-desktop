@@ -347,7 +347,7 @@ export const ReportsPage = () => {
               <TextSmallYambi text={t('articles')} />
             </div>
           ) : (
-            <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+            <div className="divide-y divide-[var(--yambi-border)]">
               {report.topArticles.map((art, i) => (
                 <TopArticleRowItem key={art.item_id} article={art} rank={i + 1} />
               ))}

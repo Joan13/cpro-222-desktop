@@ -232,7 +232,7 @@ export const HomeDashboardPage = () => {
               </Button>
             </div>
           ) : (
-            <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+            <div className="divide-y divide-[var(--yambi-border)]">
               {summary.recentSales.map((sale) => (
                 <SaleRowItem key={sale._id} sale={sale} />
               ))}

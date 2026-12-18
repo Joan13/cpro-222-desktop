@@ -141,7 +141,7 @@ export const ExpensesPage = () => {
             <TextSmallYambi text={t('expenses')} />
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+          <div className="divide-y divide-[var(--yambi-border)]">
             {expenses.map((exp) => (
               <ExpenseRowItem
                 key={exp._id}

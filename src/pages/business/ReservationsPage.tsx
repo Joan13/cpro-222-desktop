@@ -154,7 +154,7 @@ export const ReservationsPage = () => {
             <TextSmallYambi text={t('reservations')} />
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+          <div className="divide-y divide-[var(--yambi-border)]">
             {reservations.map((r) => (
               <ReservationRowItem
                 key={r._id}
