@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Banknote,
   Check,
+  Clock,
   Copy,
+  CreditCard,
+  Plus,
   Printer,
   Receipt,
+  Slash,
+  Smartphone,
   Trash2,
   X,
 } from 'lucide-react';
@@ -17,6 +23,13 @@ import {
   resolveItemImageUrl,
 } from '../../config/Constants';
 import { deleteSaleOfflineFirst } from '../../db/repositories/businessManagementRepo';
+import {
+  addSalePaymentOfflineFirst,
+  computeSalePaymentSummary,
+  getPaymentsForSaleFromSqlite,
+  normalizePaymentMethodCode,
+  type SalePaymentRow,
+} from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
 import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
@@ -59,12 +72,77 @@ export const SaleDetailModal = ({
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  // Payments & installment state
+  const [payments, setPayments] = useState<SalePaymentRow[]>([]);
+  const [paymentAmountInput, setPaymentAmountInput] = useState('');
+  const [installmentMethod, setInstallmentMethod] = useState<
+    'cash' | 'mobile_money' | 'card'
+  >('cash');
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+
+  const loadPayments = useCallback(async (saleId: string) => {
+    const rows = await getPaymentsForSaleFromSqlite(saleId);
+    setPayments(rows);
+  }, []);
+
   useEffect(() => {
     setImgFailed(false);
     setConfirmingDelete(false);
     setDeleting(false);
     setCopied(false);
-  }, [sale?._id]);
+    setPaymentError('');
+    setInstallmentMethod('cash');
+    if (sale?._id) {
+      void loadPayments(sale._id);
+    } else {
+      setPayments([]);
+    }
+  }, [loadPayments, sale?._id]);
+
+  const paymentSummary = useMemo(
+    () => (sale ? computeSalePaymentSummary(sale, payments) : null),
+    [payments, sale]
+  );
+
+  useEffect(() => {
+    if (paymentSummary && paymentSummary.remainingAmount > 0) {
+      setPaymentAmountInput(String(paymentSummary.remainingAmount));
+    } else {
+      setPaymentAmountInput('');
+    }
+  }, [paymentSummary]);
+
+  const handleAddInstallment = async (payFull: boolean) => {
+    if (!sale || !paymentSummary || savingPayment) return;
+    const amt = payFull
+      ? paymentSummary.remainingAmount
+      : parseFloat(paymentAmountInput);
+
+    if (isNaN(amt) || amt <= 0) {
+      setPaymentError(t('enter_payment_amount'));
+      return;
+    }
+    if (Math.round(amt * 100) > Math.round(paymentSummary.remainingAmount * 100)) {
+      setPaymentError(t('amount_exceeds_balance'));
+      return;
+    }
+
+    setPaymentError('');
+    setSavingPayment(true);
+    try {
+      await addSalePaymentOfflineFirst({
+        sale,
+        amount: amt,
+        paymentMethod: installmentMethod,
+        operatorPhone: user.phone_number,
+      });
+      await loadPayments(sale._id);
+      onDeleted?.();
+    } finally {
+      setSavingPayment(false);
+    }
+  };
 
   const handleCopyId = async () => {
     if (!sale) return;
@@ -108,6 +186,12 @@ export const SaleDetailModal = ({
   ${sale.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><span>${sale.buyer_name}</span></div>` : ''}
   ${sale.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${sale.buyer_phone}</span></div>` : ''}
   <div class="row total"><span>${t('total_amount')}</span><span class="mono">${sale.total_price.toLocaleString()} ${currency}</span></div>
+  ${
+    paymentSummary && !paymentSummary.isPaid
+      ? `<div class="row"><span>${t('amount_paid')}</span><span class="mono">${paymentSummary.paidAmount.toLocaleString()} ${currency}</span></div>
+         <div class="row"><span>${t('remaining_balance')}</span><strong class="mono">${paymentSummary.remainingAmount.toLocaleString()} ${currency}</strong></div>`
+      : ''
+  }
   <div class="sub mono" style="margin-top:16px;">${sale._id}</div>
   <script>window.onload = function(){ window.print(); };</script>
 </body>
@@ -159,7 +243,7 @@ export const SaleDetailModal = ({
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border shadow-2xl p-6 flex flex-col gap-5"
+            className="w-full max-w-md max-h-[88vh] overflow-y-auto rounded-2xl border shadow-2xl p-6 flex flex-col gap-5"
             style={{
               backgroundColor: 'var(--yambi-modal-bg)',
               borderColor: 'var(--yambi-border)',
@@ -207,26 +291,242 @@ export const SaleDetailModal = ({
               </Button>
             </div>
 
-            {/* Total Highlight */}
+            {/* Total & Payment Status Highlight */}
             <div
-              className="rounded-2xl p-4 border flex items-center justify-between gap-3"
+              className="rounded-2xl p-4 border flex flex-col gap-3"
               style={{
                 backgroundColor: 'var(--yambi-bg)',
                 borderColor: 'var(--yambi-border)',
               }}
             >
-              <div className="flex flex-col">
-                <TextSmallYambi text={t('total_amount')} />
-                <TextTitleYambi
-                  color="success"
-                  className="font-mono"
-                  text={`${sale.total_price.toLocaleString()} ${currency}`}
-                />
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <TextSmallYambi text={t('total_amount')} />
+                  <TextTitleYambi
+                    color={paymentSummary?.isPaid ? 'success' : 'high'}
+                    className="font-mono"
+                    text={`${sale.total_price.toLocaleString()} ${currency}`}
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  {paymentSummary && (
+                    <YambiBadge
+                      tone={
+                        paymentSummary.isPaid
+                          ? 'success'
+                          : paymentSummary.isPartial
+                            ? 'warning'
+                            : 'error'
+                      }
+                    >
+                      {paymentSummary.isPaid
+                        ? t('paid')
+                        : paymentSummary.isPartial
+                          ? t('partially_paid')
+                          : t('debt')}
+                    </YambiBadge>
+                  )}
+                  <YambiBadge tone={sale.uploaded ? 'success' : 'warning'}>
+                    {sale.uploaded ? t('online') : t('waiting_for_network')}
+                  </YambiBadge>
+                </div>
               </div>
-              <YambiBadge tone={sale.uploaded ? 'success' : 'warning'}>
-                {sale.uploaded ? t('online') : t('waiting_for_network')}
-              </YambiBadge>
+
+              {paymentSummary && !paymentSummary.isPaid && (
+                <div
+                  className="grid grid-cols-2 gap-2 pt-2.5 border-t"
+                  style={{ borderColor: 'var(--yambi-border)' }}
+                >
+                  <div className="flex flex-col">
+                    <TextSmallYambi text={t('amount_paid')} />
+                    <YambiText
+                      size="normal"
+                      bold
+                      color="success"
+                      className="font-mono"
+                      text={`${paymentSummary.paidAmount.toLocaleString()} ${currency}`}
+                    />
+                  </div>
+                  <div className="flex flex-col text-right">
+                    <TextSmallYambi text={t('remaining_balance')} />
+                    <YambiText
+                      size="normal"
+                      bold
+                      color="error"
+                      className="font-mono"
+                      text={`${paymentSummary.remainingAmount.toLocaleString()} ${currency}`}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Record Partial / Full Payment when Debt Remains */}
+            {paymentSummary && !paymentSummary.isPaid && (
+              <div
+                className="rounded-2xl p-3.5 border flex flex-col gap-2.5"
+                style={{
+                  backgroundColor: 'rgba(245, 158, 11, 0.06)',
+                  borderColor: 'rgba(245, 158, 11, 0.35)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('partial_payment')}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={savingPayment}
+                    onClick={() => void handleAddInstallment(true)}
+                    className="h-7 text-xs"
+                  >
+                    {t('full_payment')}
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'cash', label: t('cash'), icon: Banknote },
+                      { id: 'mobile_money', label: t('mobile_money'), icon: Smartphone },
+                      { id: 'card', label: t('card'), icon: CreditCard },
+                    ] as const
+                  ).map((opt) => {
+                    const Icon = opt.icon;
+                    return (
+                      <Button
+                        key={opt.id}
+                        type="button"
+                        size="sm"
+                        variant={installmentMethod === opt.id ? 'default' : 'outline'}
+                        onClick={() => setInstallmentMethod(opt.id)}
+                        className="h-8 px-2 text-xs"
+                      >
+                        <Icon className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{opt.label}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={paymentSummary.remainingAmount}
+                    step="any"
+                    value={paymentAmountInput}
+                    onChange={(e) => {
+                      setPaymentAmountInput(e.target.value);
+                      setPaymentError('');
+                    }}
+                    placeholder={t('enter_payment_amount')}
+                    className="flex-1 px-3 py-2 rounded-xl border text-xs font-mono outline-none"
+                    style={{
+                      backgroundColor: 'var(--yambi-bg)',
+                      borderColor: 'var(--yambi-border)',
+                      color: 'var(--yambi-text)',
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    loading={savingPayment}
+                    onClick={() => void handleAddInstallment(false)}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('add')}</span>
+                  </Button>
+                </div>
+
+                {paymentError && (
+                  <YambiText size="small" color="error" text={paymentError} />
+                )}
+              </div>
+            )}
+
+            {/* Payment History */}
+            {payments.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi
+                  uppercase
+                  weight="semibold"
+                  text={`${t('payment_history')} (${payments.length})`}
+                />
+                <div className="divide-y divide-[var(--yambi-border)]">
+                  {payments.map((pmt) => {
+                    const statusNum = Number(pmt.payment_status);
+                    const isSuccess = statusNum === 2;
+                    const isCancelled = statusNum === 4;
+                    const mCode = normalizePaymentMethodCode(pmt.payment_method);
+                    const methodLabel = isCancelled
+                      ? t('payment_cancelled')
+                      : isSuccess
+                        ? mCode === 2
+                          ? t('paid_mobile_money')
+                          : mCode === 3
+                            ? t('paid_card')
+                            : t('paid_cash')
+                        : t('payment_pending');
+                    const pmtDate = pmt.createdAt
+                      ? `${getDateFormat(pmt.createdAt, lang, 1)} ${getHourFormat(pmt.createdAt, lang)}`
+                      : '';
+                    return (
+                      <div
+                        key={pmt._id}
+                        className="py-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: isCancelled
+                                ? 'var(--yambi-bg)'
+                                : isSuccess
+                                  ? 'rgba(34, 197, 94, 0.14)'
+                                  : 'rgba(245, 158, 11, 0.14)',
+                              color: isCancelled
+                                ? 'var(--yambi-gray)'
+                                : isSuccess
+                                  ? 'var(--yambi-success)'
+                                  : '#f59e0b',
+                            }}
+                          >
+                            {isCancelled ? (
+                              <Slash className="w-3 h-3" />
+                            ) : isSuccess ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Clock className="w-3 h-3" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex flex-col">
+                            <YambiText
+                              size="small"
+                              weight="semibold"
+                              text={methodLabel}
+                              numberLines={1}
+                            />
+                            {pmtDate && <TextSmallYambi text={pmtDate} numberLines={1} />}
+                          </div>
+                        </div>
+                        <YambiText
+                          size="small"
+                          bold
+                          color={isCancelled ? 'gray' : isSuccess ? 'success' : 'high'}
+                          className="font-mono shrink-0"
+                          text={`${Number(pmt.amount || 0).toLocaleString()} ${renderCurrency(pmt.currency)}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Details rows */}
             <div className="divide-y divide-[var(--yambi-border)] text-sm">
@@ -236,7 +536,7 @@ export const SaleDetailModal = ({
                   size="small"
                   bold
                   className="font-mono"
-                  text={`x${sale.quantity} (${sale.type_sale === 1 ? t('wholesale_quantity') : t('retail')})`}
+                  text={`x${sale.quantity}`}
                 />
               </div>
               <div className="py-2.5 flex items-center justify-between gap-2">

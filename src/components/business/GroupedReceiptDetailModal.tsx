@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Copy, Layers, Package, Printer, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,12 @@ import {
   deleteGroupedTransactionOfflineFirst,
   type GroupedReceiptWithItems,
 } from '../../db/repositories/groupedTransactionsRepo';
+import {
+  addSalePaymentOfflineFirst,
+  computeSalePaymentSummary,
+  getPaymentsBySaleIdsFromSqlite,
+  type SalePaymentRow,
+} from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
 import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
@@ -52,12 +58,101 @@ export const GroupedReceiptDetailModal = ({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [paymentsBySale, setPaymentsBySale] = useState<
+    Map<string, SalePaymentRow[]>
+  >(new Map());
+  const [settlingAll, setSettlingAll] = useState(false);
+
+  const loadReceiptPayments = useCallback(async (r: GroupedReceiptWithItems) => {
+    const ids = r.sales.map((s) => s._id);
+    const map = await getPaymentsBySaleIdsFromSqlite(ids);
+    setPaymentsBySale(map);
+  }, []);
 
   useEffect(() => {
     setConfirmingDelete(false);
     setDeleting(false);
     setCopied(false);
-  }, [receipt?._id]);
+    if (receipt) {
+      void loadReceiptPayments(receipt);
+    } else {
+      setPaymentsBySale(new Map());
+    }
+  }, [loadReceiptPayments, receipt]);
+
+  const groupedPaymentStats = useMemo(() => {
+    if (!receipt || receipt.sales.length === 0) {
+      return {
+        isFullyPaid: true,
+        hasAnyPaid: false,
+        paidByCurrency: {} as Record<string, number>,
+        remainingByCurrency: {} as Record<string, number>,
+        unpaidSales: [] as Array<{
+          sale: GroupedReceiptWithItems['sales'][number];
+          remaining: number;
+        }>,
+      };
+    }
+
+    const paidByCurrency: Record<string, number> = {};
+    const remainingByCurrency: Record<string, number> = {};
+    const unpaidSales: Array<{
+      sale: GroupedReceiptWithItems['sales'][number];
+      remaining: number;
+    }> = [];
+    let hasAnyPaid = false;
+
+    for (const s of receipt.sales) {
+      const cur = renderCurrency(s.currency);
+      const summary = computeSalePaymentSummary(
+        s,
+        paymentsBySale.get(s._id) || []
+      );
+      paidByCurrency[cur] = Number(
+        ((paidByCurrency[cur] || 0) + summary.paidAmount).toFixed(2)
+      );
+      remainingByCurrency[cur] = Number(
+        ((remainingByCurrency[cur] || 0) + summary.remainingAmount).toFixed(2)
+      );
+      if (summary.paidAmount > 0) hasAnyPaid = true;
+      if (summary.remainingAmount > 0.009) {
+        unpaidSales.push({ sale: s, remaining: summary.remainingAmount });
+      }
+    }
+
+    return {
+      isFullyPaid: unpaidSales.length === 0,
+      hasAnyPaid,
+      paidByCurrency,
+      remainingByCurrency,
+      unpaidSales,
+    };
+  }, [paymentsBySale, receipt]);
+
+  const handleSettleAllRemaining = async () => {
+    if (!receipt || groupedPaymentStats.unpaidSales.length === 0 || settlingAll)
+      return;
+    setSettlingAll(true);
+    try {
+      const method =
+        receipt.payment_method === 'mobile_money' ||
+        receipt.payment_method === 'card'
+          ? receipt.payment_method
+          : 'cash';
+      for (const entry of groupedPaymentStats.unpaidSales) {
+        await addSalePaymentOfflineFirst({
+          sale: entry.sale,
+          amount: entry.remaining,
+          paymentMethod: method,
+          operatorPhone: user.phone_number,
+        });
+      }
+      await loadReceiptPayments(receipt);
+      onDeleted?.();
+    } finally {
+      setSettlingAll(false);
+    }
+  };
 
   const handleCopyNumber = async () => {
     if (!receipt) return;
@@ -244,28 +339,96 @@ export const GroupedReceiptDetailModal = ({
               </Button>
             </div>
 
-            {/* Totals by currency */}
+            {/* Totals by currency & Payment Status */}
             <div
-              className="rounded-2xl p-4 border flex items-center justify-between gap-3 flex-wrap"
+              className="rounded-2xl p-4 border flex flex-col gap-3"
               style={{
                 backgroundColor: 'var(--yambi-bg)',
                 borderColor: 'var(--yambi-border)',
               }}
             >
-              <div className="flex flex-col gap-0.5">
-                <TextSmallYambi text={t('total_amount')} />
-                {totalsEntries.map(([cur, amt]) => (
-                  <TextTitleYambi
-                    key={cur}
-                    color="success"
-                    className="font-mono"
-                    text={`${amt.toLocaleString()} ${cur}`}
-                  />
-                ))}
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex flex-col gap-0.5">
+                  <TextSmallYambi text={t('total_amount')} />
+                  {totalsEntries.map(([cur, amt]) => (
+                    <TextTitleYambi
+                      key={cur}
+                      color={groupedPaymentStats.isFullyPaid ? 'success' : 'high'}
+                      className="font-mono"
+                      text={`${amt.toLocaleString()} ${cur}`}
+                    />
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <YambiBadge
+                    tone={
+                      groupedPaymentStats.isFullyPaid
+                        ? 'success'
+                        : groupedPaymentStats.hasAnyPaid
+                          ? 'warning'
+                          : 'error'
+                    }
+                  >
+                    {groupedPaymentStats.isFullyPaid
+                      ? t('paid')
+                      : groupedPaymentStats.hasAnyPaid
+                        ? t('partially_paid')
+                        : t('debt')}
+                  </YambiBadge>
+                  <YambiBadge tone={receipt.uploaded ? 'success' : 'warning'}>
+                    {receipt.uploaded ? t('online') : t('waiting_for_network')}
+                  </YambiBadge>
+                </div>
               </div>
-              <YambiBadge tone={receipt.uploaded ? 'success' : 'warning'}>
-                {receipt.uploaded ? t('online') : t('waiting_for_network')}
-              </YambiBadge>
+
+              {!groupedPaymentStats.isFullyPaid && (
+                <div
+                  className="pt-2.5 border-t flex items-center justify-between gap-3 flex-wrap"
+                  style={{ borderColor: 'var(--yambi-border)' }}
+                >
+                  <div className="flex items-center gap-4 flex-wrap">
+                    <div className="flex flex-col">
+                      <TextSmallYambi text={t('amount_paid')} />
+                      {Object.entries(groupedPaymentStats.paidByCurrency).map(
+                        ([cur, amt]) => (
+                          <YambiText
+                            key={`gp-${cur}`}
+                            size="small"
+                            bold
+                            color="success"
+                            className="font-mono"
+                            text={`${amt.toLocaleString()} ${cur}`}
+                          />
+                        )
+                      )}
+                    </div>
+                    <div className="flex flex-col">
+                      <TextSmallYambi text={t('remaining_balance')} />
+                      {Object.entries(groupedPaymentStats.remainingByCurrency)
+                        .filter(([, amt]) => amt > 0)
+                        .map(([cur, amt]) => (
+                          <YambiText
+                            key={`gr-${cur}`}
+                            size="small"
+                            bold
+                            color="error"
+                            className="font-mono"
+                            text={`${amt.toLocaleString()} ${cur}`}
+                          />
+                        ))}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    loading={settlingAll}
+                    onClick={() => void handleSettleAllRemaining()}
+                  >
+                    {t('mark_invoice_as_paid')}
+                  </Button>
+                </div>
+              )}
             </div>
 
             {/* Itemized Articles List */}

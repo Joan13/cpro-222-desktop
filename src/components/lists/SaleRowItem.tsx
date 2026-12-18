@@ -1,7 +1,9 @@
 import { memo, useState } from 'react';
 import { Package } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { renderCurrency, resolveItemImageUrl } from '../../config/Constants';
 import type { TSale } from '../../types/types';
+import { YambiBadge } from '../ui/YambiCard';
 import { TextSmallYambi, YambiText } from '../ui/YambiText';
 
 interface SaleRowItemProps {
@@ -13,9 +15,13 @@ export const SaleRowItem = memo(function SaleRowItem({
   sale,
   onSelect,
 }: SaleRowItemProps) {
+  const { t } = useTranslation();
   const [imgFailed, setImgFailed] = useState(false);
   const currencyLabel = renderCurrency(sale.currency);
   const imgUrl = resolveItemImageUrl(sale.item_image);
+  const isDebt =
+    Number(sale.type_sale) === 1 ||
+    String(sale.payment_method || '').toLowerCase() === 'credit';
 
   return (
     <div
@@ -63,10 +69,11 @@ export const SaleRowItem = memo(function SaleRowItem({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        {isDebt && <YambiBadge tone="warning">{t('debt')}</YambiBadge>}
         <YambiText
           size="normal"
           bold
-          color="success"
+          color={isDebt ? 'high' : 'success'}
           className="font-mono"
           text={`${sale.total_price.toLocaleString()} ${currencyLabel}`}
         />

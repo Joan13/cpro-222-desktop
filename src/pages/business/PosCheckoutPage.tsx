@@ -32,7 +32,6 @@ import {
   getPosArticlesFromSqlite,
   recordPosCheckoutOffline,
   type PosArticleWithPrice,
-  type PosPaymentMethod,
 } from '../../db/repositories/posRepo';
 import { syncBusinessCatalogFromServer } from '../../services/businessSyncService';
 import { flushSyncOutbox, refreshPendingOutboxBadge } from '../../services/syncEngine';
@@ -48,14 +47,13 @@ import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 
 const PAYMENT_OPTIONS: Array<{
-  id: PosPaymentMethod;
+  id: 'cash' | 'mobile_money' | 'card';
   labelKey: string;
   icon: typeof Banknote;
 }> = [
   { id: 'cash', labelKey: 'cash', icon: Banknote },
   { id: 'mobile_money', labelKey: 'mobile_money', icon: Smartphone },
   { id: 'card', labelKey: 'card', icon: CreditCard },
-  { id: 'credit', labelKey: 'reservations', icon: ShoppingBag },
 ];
 
 export const PosCheckoutPage = () => {
@@ -80,7 +78,9 @@ export const PosCheckoutPage = () => {
   const buyerInputRef = useRef<HTMLInputElement | null>(null);
 
   // Checkout controls
-  const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>('cash');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mobile_money' | 'card'>('cash');
+  const [isDebt, setIsDebt] = useState(false);
+  const [depositInputs, setDepositInputs] = useState<Record<string, string>>({});
   const [globalDiscount, setGlobalDiscount] = useState<string>('0');
   const [cashReceived, setCashReceived] = useState<string>('');
   const [buyerName, setBuyerName] = useState('');
@@ -245,14 +245,33 @@ export const PosCheckoutPage = () => {
     currencyTotals.length === 1 ? currencyTotals[0] : null;
   const receivedNum = parseFloat(cashReceived) || 0;
   const changeDue =
+    !isDebt &&
     paymentMethod === 'cash' &&
     singleCurrencyTotal &&
     receivedNum > singleCurrencyTotal.total
       ? Number((receivedNum - singleCurrencyTotal.total).toFixed(2))
       : 0;
 
+  // Debt / partial payment breakdown per currency
+  const debtBreakdown = useMemo(() => {
+    if (!isDebt) return [];
+    return currencyTotals.map((ct) => {
+      const raw = parseFloat(depositInputs[ct.currency] || '') || 0;
+      const paid = Number(Math.max(0, Math.min(ct.total, raw)).toFixed(2));
+      const remaining = Number(Math.max(0, ct.total - paid).toFixed(2));
+      return { currency: ct.currency, total: ct.total, paid, remaining };
+    });
+  }, [currencyTotals, depositInputs, isDebt]);
+
   const executeCheckout = useCallback(async () => {
     if (posCart.length === 0 || !activeBusinessId || isValidating) return;
+
+    const depositByCurrency: Record<string, number> = {};
+    if (isDebt) {
+      for (const row of debtBreakdown) {
+        if (row.paid > 0) depositByCurrency[row.currency] = row.paid;
+      }
+    }
 
     setConfirmNoBuyerOpen(false);
     setIsValidating(true);
@@ -264,6 +283,8 @@ export const PosCheckoutPage = () => {
         operatorId: user.user_id,
         items: posCart,
         paymentMethod,
+        isDebt,
+        depositByCurrency,
         globalDiscountPercent: discountPct,
         buyerName,
         buyerPhone,
@@ -273,6 +294,8 @@ export const PosCheckoutPage = () => {
       dispatch(clearPosCart());
       setGlobalDiscount('0');
       setCashReceived('');
+      setIsDebt(false);
+      setDepositInputs({});
       setBuyerName('');
       setBuyerPhone('');
 
@@ -298,8 +321,10 @@ export const PosCheckoutPage = () => {
     businessCurrency,
     buyerName,
     buyerPhone,
+    debtBreakdown,
     discountPct,
     dispatch,
+    isDebt,
     isValidating,
     loadCatalog,
     paymentMethod,
@@ -597,10 +622,37 @@ export const PosCheckoutPage = () => {
             />
           </div>
 
+          {/* Payment Status: Full Payment vs Debt / Partial Payment */}
+          <div className="flex flex-col gap-1.5">
+            <TextSmallYambi uppercase weight="semibold" text={t('payment_status')} />
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={!isDebt ? 'default' : 'outline'}
+                onClick={() => setIsDebt(false)}
+                className="justify-center"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t('full_payment')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={isDebt ? 'destructive' : 'outline'}
+                onClick={() => setIsDebt(true)}
+                className="justify-center"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t('debt')}</span>
+              </Button>
+            </div>
+          </div>
+
           {/* Payment Method Selector */}
           <div className="flex flex-col gap-1.5">
             <TextSmallYambi uppercase weight="semibold" text={t('payment_type')} />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {PAYMENT_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
                 const selected = paymentMethod === opt.id;
@@ -611,7 +663,7 @@ export const PosCheckoutPage = () => {
                     size="sm"
                     variant={selected ? 'default' : 'outline'}
                     onClick={() => setPaymentMethod(opt.id)}
-                    className="justify-start"
+                    className="justify-start px-2.5"
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{t(opt.labelKey)}</span>
@@ -620,6 +672,53 @@ export const PosCheckoutPage = () => {
               })}
             </div>
           </div>
+
+          {/* Deposit / Partial Payment Inputs when Debt is selected */}
+          {isDebt && currencyTotals.length > 0 && (
+            <div
+              className="rounded-xl p-3 border flex flex-col gap-2"
+              style={{
+                backgroundColor: 'rgba(245, 158, 11, 0.06)',
+                borderColor: 'rgba(245, 158, 11, 0.35)',
+              }}
+            >
+              <TextSmallYambi
+                uppercase
+                weight="semibold"
+                text={t('deposit_amount')}
+              />
+              {currencyTotals.map((ct) => (
+                <div key={`dep-${ct.currency}`} className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={ct.total}
+                    step="any"
+                    value={depositInputs[ct.currency] ?? ''}
+                    onChange={(e) =>
+                      setDepositInputs((prev) => ({
+                        ...prev,
+                        [ct.currency]: e.target.value,
+                      }))
+                    }
+                    placeholder={`0 / ${ct.total.toLocaleString()} ${ct.currency}`}
+                    className="flex-1 px-3 py-2 rounded-xl border text-xs font-mono outline-none"
+                    style={{
+                      backgroundColor: 'var(--yambi-bg)',
+                      borderColor: 'var(--yambi-border)',
+                      color: 'var(--yambi-text)',
+                    }}
+                  />
+                  <span
+                    className="text-xs font-mono font-semibold shrink-0"
+                    style={{ color: 'var(--yambi-gray)' }}
+                  >
+                    {ct.currency}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Discount & Cash Received */}
           <div className="grid grid-cols-2 gap-2">
@@ -639,7 +738,7 @@ export const PosCheckoutPage = () => {
                 }}
               />
             </div>
-            {paymentMethod === 'cash' && (
+            {!isDebt && paymentMethod === 'cash' && (
               <div className="flex flex-col gap-1">
                 <TextSmallYambi text={t('payed_cash')} />
                 <input
@@ -730,6 +829,43 @@ export const PosCheckoutPage = () => {
                 )}
               </div>
             </div>
+            {isDebt && debtBreakdown.length > 0 && (
+              <div
+                className="flex flex-col gap-1 pt-2 mt-1 border-t"
+                style={{ borderColor: 'var(--yambi-border)' }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <TextSmallYambi text={t('amount_paid')} />
+                  <div className="flex flex-col items-end">
+                    {debtBreakdown.map((row) => (
+                      <YambiText
+                        key={`paid-${row.currency}`}
+                        size="small"
+                        color="success"
+                        weight="semibold"
+                        className="font-mono"
+                        text={`${row.paid.toLocaleString()} ${row.currency}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <TextSmallYambi text={t('remaining_balance')} />
+                  <div className="flex flex-col items-end">
+                    {debtBreakdown.map((row) => (
+                      <YambiText
+                        key={`rem-${row.currency}`}
+                        size="small"
+                        color="error"
+                        bold
+                        className="font-mono"
+                        text={`${row.remaining.toLocaleString()} ${row.currency}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Primary Validate CTA */}
