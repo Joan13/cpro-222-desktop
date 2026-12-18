@@ -8,16 +8,46 @@ import {
   PERSIST,
   PURGE,
   REGISTER,
+  type WebStorage,
 } from 'redux-persist';
-import storage from 'redux-persist/lib/storage';
 import appReducer from '../reducers/appSlice';
 import userReducer from '../reducers/userSlice';
 import themeReducer from '../reducers/themeSlice';
 import persistedAppReducer from '../reducers/persistedAppSlice';
 
+/**
+ * Native ESM-safe WebStorage adapter for redux-persist (avoids CJS interop bugs
+ * with `redux-persist/lib/storage` in Vite 8 / Rolldown).
+ */
+const safeLocalStorage: WebStorage = {
+  getItem: (key: string): Promise<string | null> => {
+    try {
+      return Promise.resolve(window.localStorage.getItem(key));
+    } catch {
+      return Promise.resolve(null);
+    }
+  },
+  setItem: (key: string, value: string): Promise<void> => {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // Ignore quota / private mode errors
+    }
+    return Promise.resolve();
+  },
+  removeItem: (key: string): Promise<void> => {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Ignore errors
+    }
+    return Promise.resolve();
+  },
+};
+
 const persistConfig = {
   key: 'yambi_desktop_root',
-  storage,
+  storage: safeLocalStorage,
   whitelist: ['app_theme', 'user_data', 'persisted_app'],
 };
 

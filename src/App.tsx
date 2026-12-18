@@ -1,12 +1,21 @@
+import { useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Globe, Palette, Wifi, WifiOff } from 'lucide-react';
+import { Globe, LogOut, Palette, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import yambiLogo from './assets/logo_icon.png';
+import LogoutConfirmModal from './components/auth/LogoutConfirmModal';
+import SignInPage from './pages/auth/SignInPage';
 import { SUPPORTED_LANGUAGES, resolveLanguageCode } from './lang/languages';
 import { useAppDispatch, useAppSelector } from './store/app/hooks';
 import { selectApp } from './store/reducers/appSlice';
-import { selectPersistedApp, setLanguageApp, setThemeSet } from './store/reducers/persistedAppSlice';
+import {
+  selectPersistedApp,
+  setLanguageApp,
+  setThemeSet,
+} from './store/reducers/persistedAppSlice';
 import { selectTheme, setTheme } from './store/reducers/themeSlice';
+import { selectIsAuthenticated, selectUser } from './store/reducers/userSlice';
 import { BASE_THEMES } from './theme/themes';
 
 const THEME_LABEL_KEYS: Record<string, string> = {
@@ -16,12 +25,14 @@ const THEME_LABEL_KEYS: Record<string, string> = {
   black: 'black_t',
 };
 
-export function App() {
+const AuthenticatedPlaceholder = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
+  const user = useAppSelector(selectUser);
   const { connected } = useAppSelector(selectApp);
   const { langApp } = useAppSelector(selectPersistedApp);
   const currentTheme = useAppSelector(selectTheme);
+  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const activeLang = resolveLanguageCode(langApp || undefined);
 
@@ -34,33 +45,30 @@ export function App() {
       }}
     >
       <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.35, ease: 'easeOut' }}
-        className="w-full max-w-md rounded-2xl p-8 shadow-lg border flex flex-col items-center gap-6"
+        transition={{ duration: 0.3 }}
+        className="w-full max-w-md rounded-3xl p-8 shadow-xl border flex flex-col items-center gap-6"
         style={{
           backgroundColor: 'var(--yambi-card)',
           borderColor: 'var(--yambi-border)',
         }}
       >
-        <motion.div
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ delay: 0.08, type: 'spring', stiffness: 260, damping: 22 }}
-          className="flex flex-col items-center gap-3"
-        >
-          <img
-            src={yambiLogo}
-            alt="Yambi"
-            className="w-20 h-20 rounded-2xl object-contain shadow-md"
-          />
-          <h1 className="text-2xl font-bold tracking-tight">Yambi</h1>
-          <p className="text-sm text-center" style={{ color: 'var(--yambi-gray)' }}>
-            {t('welcome')} — {t('signin')}
-          </p>
-        </motion.div>
+        <img
+          src={yambiLogo}
+          alt="Yambi"
+          className="w-16 h-16 rounded-2xl object-contain shadow-md"
+        />
 
-        {/* Connection status */}
+        <div className="text-center flex flex-col gap-1">
+          <h1 className="text-xl font-bold">
+            {t('welcome')}, {user.user_names}
+          </h1>
+          <p className="text-xs font-mono" style={{ color: 'var(--yambi-gray)' }}>
+            {user.username || user.phone_number}
+          </p>
+        </div>
+
         <div
           className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border"
           style={{
@@ -68,14 +76,18 @@ export function App() {
             color: connected ? 'var(--yambi-success)' : 'var(--yambi-error)',
           }}
         >
-          {connected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+          {connected ? (
+            <Wifi className="w-3.5 h-3.5" />
+          ) : (
+            <WifiOff className="w-3.5 h-3.5" />
+          )}
           <span>{connected ? t('online') : t('waiting_for_network')}</span>
         </div>
 
-        {/* Language selector (all 23 locales) */}
-        <div className="w-full flex flex-col gap-2">
+        {/* Language */}
+        <div className="w-full flex flex-col gap-1.5">
           <label
-            htmlFor="yambi-lang-select"
+            htmlFor="auth-lang-select"
             className="text-xs font-semibold uppercase tracking-wide flex items-center gap-1.5"
             style={{ color: 'var(--yambi-gray)' }}
           >
@@ -83,7 +95,7 @@ export function App() {
             <span>{t('language')}</span>
           </label>
           <select
-            id="yambi-lang-select"
+            id="auth-lang-select"
             value={activeLang}
             onChange={(e) => dispatch(setLanguageApp(e.target.value))}
             className="w-full rounded-xl px-3.5 py-2.5 text-sm border outline-none cursor-pointer"
@@ -101,8 +113,8 @@ export function App() {
           </select>
         </div>
 
-        {/* Theme switcher (prepared for Yambi Theme System) */}
-        <div className="w-full flex flex-col gap-2">
+        {/* Themes */}
+        <div className="w-full flex flex-col gap-1.5">
           <div
             className="text-xs font-semibold uppercase tracking-wide flex items-center gap-1.5"
             style={{ color: 'var(--yambi-gray)' }}
@@ -140,8 +152,49 @@ export function App() {
             })}
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setLogoutOpen(true)}
+          className="w-full py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 border hover:opacity-85 transition-opacity cursor-pointer"
+          style={{
+            borderColor: 'var(--yambi-error)',
+            color: 'var(--yambi-error)',
+          }}
+        >
+          <LogOut className="w-4 h-4" />
+          <span>{t('signout')}</span>
+        </button>
       </motion.div>
+
+      <LogoutConfirmModal
+        open={logoutOpen}
+        onClose={() => setLogoutOpen(false)}
+      />
     </div>
+  );
+};
+
+export function App() {
+  const isAuthenticated = useAppSelector(selectIsAuthenticated);
+
+  return (
+    <Routes>
+      <Route
+        path="/signin"
+        element={isAuthenticated ? <Navigate to="/" replace /> : <SignInPage />}
+      />
+      <Route
+        path="/*"
+        element={
+          isAuthenticated ? (
+            <AuthenticatedPlaceholder />
+          ) : (
+            <Navigate to="/signin" replace />
+          )
+        }
+      />
+    </Routes>
   );
 }
 

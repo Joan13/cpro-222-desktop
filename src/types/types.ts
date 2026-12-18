@@ -4,6 +4,25 @@
 
 export type TDesktopModuleId = 'home' | 'business' | 'chat' | 'events' | 'marketplace' | 'calls' | 'settings';
 
+export interface TCountry {
+  name: string;
+  code: string;
+  capital?: string;
+  region?: string;
+  currency?: {
+    code: string;
+    name: string;
+    symbol?: string | null;
+  };
+  language?: {
+    code?: string | null;
+    name?: string;
+  };
+  flag?: string;
+  dialling_code: string;
+  isoCode?: string;
+}
+
 export interface TUser {
   user_id: string;
   user_names: string;
