@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import SaleDetailModal from '../../components/business/SaleDetailModal';
 import { LowStockRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
@@ -37,6 +38,7 @@ import {
 } from '../../store/reducers/appSlice';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
+import type { TSale } from '../../types/types';
 
 export const HomeDashboardPage = () => {
   const { t } = useTranslation();
@@ -46,8 +48,13 @@ export const HomeDashboardPage = () => {
     useAppSelector(selectPersistedApp);
 
   const [summary, setSummary] = useState<DashboardSummary>(EMPTY_DASHBOARD_SUMMARY);
+  const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
   const [businessName, setBusinessName] = useState<string>('');
   const [loading, setLoading] = useState(false);
+
+  const handleSelectSale = useCallback((sale: TSale) => {
+    setSelectedSale(sale);
+  }, []);
 
   const activeLangCode = resolveLanguageCode(langApp || undefined);
   const intlLocale =
@@ -234,7 +241,11 @@ export const HomeDashboardPage = () => {
           ) : (
             <div className="divide-y divide-[var(--yambi-border)]">
               {summary.recentSales.map((sale) => (
-                <SaleRowItem key={sale._id} sale={sale} />
+                <SaleRowItem
+                  key={sale._id}
+                  sale={sale}
+                  onSelect={handleSelectSale}
+                />
               ))}
             </div>
           )}
@@ -299,6 +310,11 @@ export const HomeDashboardPage = () => {
           </YambiCard>
         </div>
       </div>
+      <SaleDetailModal
+        sale={selectedSale}
+        onClose={() => setSelectedSale(null)}
+        onDeleted={() => void loadDashboard()}
+      />
     </div>
   );
 };

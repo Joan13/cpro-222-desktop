@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Receipt, RefreshCw, Search, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import SaleDetailModal from '../../components/business/SaleDetailModal';
 import { SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
@@ -30,8 +31,13 @@ export const SalesHistoryPage = () => {
     useAppSelector(selectPersistedApp);
 
   const [sales, setSales] = useState<TSale[]>([]);
+  const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const handleSelectSale = useCallback((sale: TSale) => {
+    setSelectedSale(sale);
+  }, []);
 
   const loadSales = useCallback(async () => {
     setLoading(true);
@@ -145,7 +151,11 @@ export const SalesHistoryPage = () => {
         ) : (
           <div className="divide-y divide-[var(--yambi-border)]">
             {filtered.map((sale) => (
-              <SaleRowItem key={sale._id} sale={sale} />
+              <SaleRowItem
+                key={sale._id}
+                sale={sale}
+                onSelect={handleSelectSale}
+              />
             ))}
           </div>
         )}
@@ -160,6 +170,12 @@ export const SalesHistoryPage = () => {
           />
         </div>
       )}
+
+      <SaleDetailModal
+        sale={selectedSale}
+        onClose={() => setSelectedSale(null)}
+        onDeleted={() => void loadSales()}
+      />
     </div>
   );
 };

@@ -475,6 +475,103 @@ export const getSalesHistoryFromSqlite = async (
   }));
 };
 
+/**
+ * Soft-deletes (cancels) a sale offline-first:
+ * - Sets status = 2 in `business_items_sale`
+ * - Restores stock in `business_articles` & logs an inventory movement
+ * - Enqueues the cancelled sale in `sync_outbox` (`newSales` with `sale_active: 2`)
+ */
+export const deleteSaleOfflineFirst = async (
+  sale: TSale,
+  operatorPhone: string
+): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+
+  const now = new Date().toISOString();
+
+  await db.execute(
+    `UPDATE business_items_sale SET status = 2, uploaded = 0, updatedAt = $1 WHERE _id = $2`,
+    [now, sale._id]
+  );
+
+  // Restore article stock
+  const artRows = await db.select<Array<{ items_number_stock: number }>>(
+    `SELECT items_number_stock FROM business_articles WHERE _id = $1 LIMIT 1`,
+    [sale.item_id]
+  );
+  if (artRows.length > 0) {
+    const stockBefore = Number(artRows[0].items_number_stock || 0);
+    const stockAfter = stockBefore + (Number(sale.quantity) || 0);
+    await db.execute(
+      `UPDATE business_articles SET items_number_stock = $1, uploaded = 0, updatedAt = $2 WHERE _id = $3`,
+      [stockAfter, now, sale.item_id]
+    );
+
+    const movId = generateObjectId();
+    await db.execute(
+      `INSERT INTO inventory_movements (
+        _id, business_id, sales_point_id, item_id, movement_type, quantity,
+        stock_before, stock_after, warehouse_before, warehouse_after, reason,
+        operator_id, uploaded, raw_json, createdAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      [
+        movId,
+        sale.business_id,
+        sale.sales_point_id || '',
+        sale.item_id,
+        'sale_cancel',
+        sale.quantity,
+        stockBefore,
+        stockAfter,
+        0,
+        0,
+        `Cancelled sale ${sale._id}`,
+        operatorPhone,
+        0,
+        JSON.stringify({ cancelledSaleId: sale._id }),
+        now,
+      ]
+    );
+  }
+
+  // Enqueue cancellation over Socket.IO (`newSales` with `sale_active: 2`)
+  const cancelPayload = {
+    phone_number: operatorPhone,
+    items: [
+      {
+        _id: sale._id,
+        item_id: sale.item_id,
+        business_id: sale.business_id,
+        sales_point_id: sale.sales_point_id || '',
+        number: sale.quantity,
+        selling_price: sale.unit_price,
+        sale_active: 2,
+        updatedAt: now,
+      },
+    ],
+  };
+
+  await db.execute(
+    `INSERT INTO sync_outbox (
+      entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      'sale',
+      sale._id,
+      'newSales',
+      JSON.stringify(cancelPayload),
+      0,
+      'pending',
+      now,
+      now,
+    ]
+  );
+
+  await refreshPendingOutboxBadge();
+  void flushSyncOutbox();
+};
+
 // ============================================================================
 // 5. RESERVATIONS
 // ============================================================================
