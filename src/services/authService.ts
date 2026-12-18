@@ -488,6 +488,13 @@ export const syncAuthPayloadToSqliteAndStore = async ({
     onProgress?.(76);
 
     // 5. Prices
+    const parseNum = (val: unknown): number => {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      if (val === null || val === undefined) return 0;
+      const n = parseFloat(String(val).trim().replace(/\s+/g, '').replace(',', '.'));
+      return Number.isFinite(n) ? n : 0;
+    };
+
     for (const p of prices) {
       await db.execute(
         `INSERT OR REPLACE INTO item_prices (
@@ -498,10 +505,10 @@ export const syncAuthPayloadToSqliteAndStore = async ({
           String(p._id || ''),
           String(p.item_id || ''),
           String(p.business_id || ''),
-          parseFloat(String(p.wholesale_cost_price ?? 0)) || 0,
-          parseFloat(String(p.retail_selling_price ?? 0)) || 0,
-          parseFloat(String(p.wholesale_selling_price ?? 0)) || 0,
-          String(p.currency ?? '0'),
+          parseNum(p.wholesale_cost_price ?? p.cost_price),
+          parseNum(p.retail_selling_price ?? p.selling_price),
+          parseNum(p.wholesale_selling_price ?? p.wholesale_price),
+          String(p.currency ?? ''),
           1,
           JSON.stringify(p),
           String(p.createdAt || ''),

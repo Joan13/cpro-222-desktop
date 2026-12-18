@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Package, RefreshCw, Search, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ArticleCardItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
-import {
-  TextBigYambi,
-  TextSmallYambi,
-  YambiText,
-} from '../../components/ui/YambiText';
-import { resolveItemImageUrl } from '../../config/Constants';
+import { TextBigYambi, TextSmallYambi } from '../../components/ui/YambiText';
+import { renderCurrency } from '../../config/Constants';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
@@ -34,35 +31,34 @@ export const ArticlesPage = () => {
   const [selectedCategory, setSelectedCategory] = useState('__all__');
   const [loading, setLoading] = useState(false);
 
-  const loadArticles = useCallback(
-    async (forceServerSync = false) => {
-      setLoading(true);
-      try {
-        const businesses = await getBusinessesFromSqlite();
-        const biz =
-          businesses.find((b) => b._id === activeBusinessId) || businesses[0];
-        const targetBizId = biz?._id || activeBusinessId;
-        const currency = biz?.business_currency || 'USD';
+  const loadArticles = useCallback(async () => {
+    setLoading(true);
+    try {
+      const businesses = await getBusinessesFromSqlite();
+      const biz =
+        businesses.find((b) => b._id === activeBusinessId) || businesses[0];
+      const targetBizId = biz?._id || activeBusinessId;
+      const currency = renderCurrency(biz?.business_currency || 'USD');
 
-        const localList = await getPosArticlesFromSqlite(targetBizId, currency);
-        setArticles(localList);
+      // 1. Instant offline read from assemble.db
+      const localList = await getPosArticlesFromSqlite(targetBizId, currency);
+      setArticles(localList);
 
-        if (connected && targetBizId && (forceServerSync || localList.length === 0)) {
-          const synced = await syncBusinessCatalogFromServer(targetBizId);
-          if (synced) {
-            const updated = await getPosArticlesFromSqlite(targetBizId, currency);
-            setArticles(updated);
-          }
+      // 2. Refresh latest items & item_prices from server when online
+      if (connected && targetBizId) {
+        const synced = await syncBusinessCatalogFromServer(targetBizId);
+        if (synced) {
+          const updated = await getPosArticlesFromSqlite(targetBizId, currency);
+          setArticles(updated);
         }
-      } finally {
-        setLoading(false);
       }
-    },
-    [activeBusinessId, connected]
-  );
+    } finally {
+      setLoading(false);
+    }
+  }, [activeBusinessId, connected]);
 
   useEffect(() => {
-    void loadArticles(false);
+    void loadArticles();
   }, [loadArticles]);
 
   const categories = useMemo(() => {
@@ -127,7 +123,7 @@ export const ArticlesPage = () => {
               variant="outline"
               size="sm"
               loading={loading}
-              onClick={() => void loadArticles(true)}
+              onClick={() => void loadArticles()}
             >
               {!loading && <RefreshCw className="w-3.5 h-3.5" />}
               <span>{t('refresh')}</span>
@@ -171,7 +167,7 @@ export const ArticlesPage = () => {
         )}
       </YambiCard>
 
-      {/* Catalog Grid */}
+      {/* Memoized Catalog Grid */}
       {filtered.length === 0 ? (
         <YambiCard
           padding="lg"
@@ -188,7 +184,7 @@ export const ArticlesPage = () => {
             variant="outline"
             size="sm"
             loading={loading}
-            onClick={() => void loadArticles(true)}
+            onClick={() => void loadArticles()}
           >
             {!loading && <RefreshCw className="w-3.5 h-3.5" />}
             <span>{t('refresh')}</span>
@@ -196,90 +192,9 @@ export const ArticlesPage = () => {
         </YambiCard>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filtered.map((article) => {
-            const imgUrl = resolveItemImageUrl(article.item_image);
-            const outOfStock = article.items_number_stock <= 0;
-            const lowStock =
-              !outOfStock &&
-              article.items_number_stock <= article.alert_low_stock;
-
-            return (
-              <YambiCard key={article._id} padding="sm" className="flex flex-col gap-3">
-                <div
-                  className="w-full h-32 rounded-xl overflow-hidden flex items-center justify-center relative"
-                  style={{ backgroundColor: 'var(--yambi-bg)' }}
-                >
-                  {imgUrl ? (
-                    <img
-                      src={imgUrl}
-                      alt={article.item_name}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  ) : (
-                    <Package
-                      className="w-8 h-8 opacity-40"
-                      style={{ color: 'var(--yambi-gray)' }}
-                    />
-                  )}
-                  <div className="absolute top-2 right-2">
-                    <YambiBadge
-                      tone={
-                        outOfStock
-                          ? 'error'
-                          : lowStock
-                          ? 'warning'
-                          : 'success'
-                      }
-                    >
-                      {outOfStock
-                        ? t('out_of_stock')
-                        : `${article.items_number_stock}`}
-                    </YambiBadge>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <YambiText
-                    size="normal"
-                    bold
-                    text={article.item_name}
-                    numberLines={2}
-                  />
-                  {article.item_category && (
-                    <TextSmallYambi text={article.item_category} numberLines={1} />
-                  )}
-                </div>
-
-                <div
-                  className="flex items-center justify-between pt-2 border-t"
-                  style={{ borderColor: 'var(--yambi-border)' }}
-                >
-                  <div className="flex flex-col">
-                    <TextSmallYambi text={t('retail')} />
-                    <YambiText
-                      size="normal"
-                      bold
-                      color="high"
-                      text={`${article.selling_price.toLocaleString()} ${article.currency}`}
-                    />
-                  </div>
-                  {article.wholesale_price > 0 && (
-                    <div className="flex flex-col text-right">
-                      <TextSmallYambi text={t('wholesale_quantity')} />
-                      <YambiText
-                        size="small"
-                        weight="semibold"
-                        text={`${article.wholesale_price.toLocaleString()} ${article.currency}`}
-                      />
-                    </div>
-                  )}
-                </div>
-              </YambiCard>
-            );
-          })}
+          {filtered.map((article) => (
+            <ArticleCardItem key={article._id} article={article} />
+          ))}
         </div>
       )}
     </div>

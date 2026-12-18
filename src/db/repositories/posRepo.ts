@@ -61,6 +61,8 @@ export const getPosArticlesFromSqlite = async (
   const db = await getDb();
   if (!db || !businessId) return [];
 
+  const normalizedFallbackCurrency = renderCurrency(fallbackCurrency);
+
   const rows = await db.select<PosArticleWithPrice[]>(
     `SELECT
       a._id,
@@ -75,22 +77,43 @@ export const getPosArticlesFromSqlite = async (
       COALESCE(a.items_number_warehouse, 0) AS items_number_warehouse,
       COALESCE(a.alert_low_stock, 5) AS alert_low_stock,
       COALESCE(a.discount_percentage, 0) AS discount_percentage,
-      COALESCE(p.selling_price, 0) AS selling_price,
-      COALESCE(p.wholesale_price, p.selling_price, 0) AS wholesale_price,
-      COALESCE(p.cost_price, 0) AS cost_price,
-      COALESCE(NULLIF(p.currency, ''), $2) AS currency
+      COALESCE(
+        (SELECT p.selling_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
+        0
+      ) AS selling_price,
+      COALESCE(
+        (SELECT p.wholesale_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
+        (SELECT p.selling_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
+        0
+      ) AS wholesale_price,
+      COALESCE(
+        (SELECT p.cost_price FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1),
+        0
+      ) AS cost_price,
+      COALESCE(
+        NULLIF(
+          NULLIF(
+            TRIM(CAST(
+              (SELECT p.currency FROM item_prices p WHERE p.item_id = a._id ORDER BY p.updatedAt DESC, p.rowid DESC LIMIT 1)
+            AS TEXT)),
+            ''
+          ),
+          '0'
+        ),
+        $2
+      ) AS currency
      FROM business_articles a
-     LEFT JOIN item_prices p
-       ON p.item_id = a._id
      WHERE a.business_id = $1 AND a.active != 2
-     GROUP BY a._id
      ORDER BY a.item_name ASC`,
-    [businessId, fallbackCurrency]
+    [businessId, normalizedFallbackCurrency]
   );
 
   return rows.map((row) => ({
     ...row,
-    currency: renderCurrency(row.currency || fallbackCurrency),
+    selling_price: Number(row.selling_price) || 0,
+    wholesale_price: Number(row.wholesale_price) || 0,
+    cost_price: Number(row.cost_price) || 0,
+    currency: renderCurrency(row.currency || normalizedFallbackCurrency),
   }));
 };
 

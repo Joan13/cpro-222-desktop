@@ -1,6 +1,14 @@
 import apiClient from './api';
 import { getDb } from '../db/client';
 
+const parseNumericPrice = (val: unknown): number => {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (val === null || val === undefined) return 0;
+  const cleaned = String(val).trim().replace(/\s+/g, '').replace(',', '.');
+  const num = parseFloat(cleaned);
+  return Number.isFinite(num) ? num : 0;
+};
+
 const upsertItemsAndPrices = async (
   items: Record<string, unknown>[],
   prices: Record<string, unknown>[],
@@ -51,7 +59,8 @@ const upsertItemsAndPrices = async (
 
   for (const p of prices) {
     const priceId = String(p._id || '');
-    if (!priceId) continue;
+    const itemId = String(p.item_id || '');
+    if (!priceId || !itemId) continue;
     await db.execute(
       `INSERT OR REPLACE INTO item_prices (
         _id, item_id, business_id, cost_price, selling_price, wholesale_price,
@@ -59,12 +68,12 @@ const upsertItemsAndPrices = async (
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
       [
         priceId,
-        String(p.item_id || ''),
+        itemId,
         String(p.business_id || fallbackBusinessId || ''),
-        parseFloat(String(p.wholesale_cost_price ?? 0)) || 0,
-        parseFloat(String(p.retail_selling_price ?? 0)) || 0,
-        parseFloat(String(p.wholesale_selling_price ?? 0)) || 0,
-        String(p.currency ?? '2'),
+        parseNumericPrice(p.wholesale_cost_price ?? p.cost_price),
+        parseNumericPrice(p.retail_selling_price ?? p.selling_price),
+        parseNumericPrice(p.wholesale_selling_price ?? p.wholesale_price),
+        String(p.currency ?? ''),
         1,
         JSON.stringify(p),
         String(p.createdAt || ''),

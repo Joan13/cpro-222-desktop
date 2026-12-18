@@ -5,9 +5,7 @@ import {
   Barcode,
   CheckCircle2,
   CreditCard,
-  Minus,
   Package,
-  Plus,
   RefreshCw,
   Search,
   ShoppingBag,
@@ -17,6 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { PosArticleCardItem, PosCartRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
@@ -25,7 +24,7 @@ import {
   TextTitleYambi,
   YambiText,
 } from '../../components/ui/YambiText';
-import { resolveItemImageUrl } from '../../config/Constants';
+import { renderCurrency } from '../../config/Constants';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
@@ -90,36 +89,33 @@ export const PosCheckoutPage = () => {
     count: number;
   } | null>(null);
 
-  const loadCatalog = useCallback(
-    async (forceServerSync = false) => {
-      setLoadingArticles(true);
-      try {
-        const businesses = await getBusinessesFromSqlite();
-        const biz =
-          businesses.find((b) => b._id === activeBusinessId) || businesses[0];
-        const targetBizId = biz?._id || activeBusinessId;
-        const currency = biz?.business_currency || 'USD';
-        setBusinessCurrency(currency);
+  const loadCatalog = useCallback(async () => {
+    setLoadingArticles(true);
+    try {
+      const businesses = await getBusinessesFromSqlite();
+      const biz =
+        businesses.find((b) => b._id === activeBusinessId) || businesses[0];
+      const targetBizId = biz?._id || activeBusinessId;
+      const currency = renderCurrency(biz?.business_currency || 'USD');
+      setBusinessCurrency(currency);
 
-        const list = await getPosArticlesFromSqlite(targetBizId, currency);
-        setArticles(list);
+      const list = await getPosArticlesFromSqlite(targetBizId, currency);
+      setArticles(list);
 
-        if (connected && targetBizId && (forceServerSync || list.length === 0)) {
-          const synced = await syncBusinessCatalogFromServer(targetBizId);
-          if (synced) {
-            const refreshed = await getPosArticlesFromSqlite(targetBizId, currency);
-            setArticles(refreshed);
-          }
+      if (connected && targetBizId) {
+        const synced = await syncBusinessCatalogFromServer(targetBizId);
+        if (synced) {
+          const refreshed = await getPosArticlesFromSqlite(targetBizId, currency);
+          setArticles(refreshed);
         }
-      } finally {
-        setLoadingArticles(false);
       }
-    },
-    [activeBusinessId, connected]
-  );
+    } finally {
+      setLoadingArticles(false);
+    }
+  }, [activeBusinessId, connected]);
 
   useEffect(() => {
-    void loadCatalog(false);
+    void loadCatalog();
   }, [loadCatalog]);
 
   const categories = useMemo(() => {
@@ -197,6 +193,22 @@ export const PosCheckoutPage = () => {
       setLocalSearch('');
     }
   };
+
+  const handleUpdateCartQty = useCallback(
+    (itemId: string, saleMode: 'retail' | 'wholesale', quantity: number) => {
+      dispatch(
+        updatePosCartQuantity({ item_id: itemId, sale_mode: saleMode, quantity })
+      );
+    },
+    [dispatch]
+  );
+
+  const handleRemoveCartItem = useCallback(
+    (itemId: string, saleMode: 'retail' | 'wholesale') => {
+      dispatch(removeFromPosCart({ item_id: itemId, sale_mode: saleMode }));
+    },
+    [dispatch]
+  );
 
   // Cart totals
   const subtotal = useMemo(() => {
@@ -350,7 +362,7 @@ export const PosCheckoutPage = () => {
               type="button"
               variant="outline"
               size="icon"
-              onClick={() => void loadCatalog(true)}
+              onClick={() => void loadCatalog()}
               loading={loadingArticles}
               title={t('refresh')}
             >
@@ -399,98 +411,15 @@ export const PosCheckoutPage = () => {
           </YambiCard>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3.5">
-            {filteredArticles.map((article) => {
-              const outOfStock = article.items_number_stock <= 0;
-              const lowStock =
-                !outOfStock &&
-                article.items_number_stock <= article.alert_low_stock;
-              const displayPrice =
-                defaultSaleMode === 'wholesale' && article.wholesale_price > 0
-                  ? article.wholesale_price
-                  : article.selling_price;
-
-              return (
-                <motion.div
-                  key={article._id}
-                  whileTap={outOfStock ? undefined : { scale: 0.97 }}
-                >
-                  <YambiCard
-                    padding="sm"
-                    interactive={!outOfStock}
-                    onClick={() => !outOfStock && handleAddArticle(article)}
-                    className={`flex flex-col justify-between gap-3 h-full ${
-                      outOfStock ? 'opacity-55 cursor-not-allowed' : ''
-                    }`}
-                  >
-                    <div className="flex flex-col gap-2">
-                      {/* Image or fallback icon */}
-                      <div
-                        className="w-full h-24 rounded-xl overflow-hidden flex items-center justify-center relative"
-                        style={{ backgroundColor: 'var(--yambi-bg)' }}
-                      >
-                        {resolveItemImageUrl(article.item_image) ? (
-                          <img
-                            src={resolveItemImageUrl(article.item_image)}
-                            alt={article.item_name}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              (e.currentTarget as HTMLImageElement).style.display = 'none';
-                            }}
-                          />
-                        ) : (
-                          <Package
-                            className="w-7 h-7 opacity-40"
-                            style={{ color: 'var(--yambi-gray)' }}
-                          />
-                        )}
-                        <div className="absolute top-1.5 right-1.5">
-                          <YambiBadge
-                            tone={
-                              outOfStock
-                                ? 'error'
-                                : lowStock
-                                ? 'warning'
-                                : 'success'
-                            }
-                          >
-                            {outOfStock
-                              ? t('out_of_stock')
-                              : article.items_number_stock}
-                          </YambiBadge>
-                        </div>
-                      </div>
-
-                      <YambiText
-                        size="normal"
-                        weight="semibold"
-                        text={article.item_name}
-                        numberLines={2}
-                      />
-                    </div>
-
-                    <div className="flex items-center justify-between gap-1 pt-1 border-t" style={{ borderColor: 'var(--yambi-border)' }}>
-                      <YambiText
-                        size="normal"
-                        bold
-                        color="high"
-                        text={`${displayPrice.toLocaleString()} ${article.currency || businessCurrency}`}
-                      />
-                      {!outOfStock && (
-                        <span
-                          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                          style={{
-                            backgroundColor: 'var(--yambi-btn-bg)',
-                            color: 'var(--yambi-btn-fg)',
-                          }}
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                        </span>
-                      )}
-                    </div>
-                  </YambiCard>
-                </motion.div>
-              );
-            })}
+            {filteredArticles.map((article) => (
+              <PosArticleCardItem
+                key={article._id}
+                article={article}
+                saleMode={defaultSaleMode}
+                fallbackCurrency={businessCurrency}
+                onAdd={handleAddArticle}
+              />
+            ))}
           </div>
         )}
       </div>
@@ -576,116 +505,14 @@ export const PosCheckoutPage = () => {
           ) : (
             <div className="flex flex-col gap-2.5 max-h-[280px] overflow-y-auto pr-1">
               <AnimatePresence initial={false}>
-                {posCart.map((item) => {
-                  const lineTotal =
-                    item.unit_price *
-                    item.quantity *
-                    (1 - Math.max(0, Math.min(100, item.discount || 0)) / 100);
-                  return (
-                    <motion.div
-                      key={`${item.item_id}-${item.sale_mode}`}
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.16 }}
-                      className="rounded-xl p-2.5 border flex items-center justify-between gap-2.5"
-                      style={{
-                        backgroundColor: 'var(--yambi-bg)',
-                        borderColor: 'var(--yambi-border)',
-                      }}
-                    >
-                      <div className="min-w-0 flex-1 flex flex-col">
-                        <YambiText
-                          size="small"
-                          weight="semibold"
-                          text={item.item_name}
-                          numberLines={1}
-                        />
-                        <TextSmallYambi
-                          text={`${item.unit_price.toLocaleString()} ${item.currency} · ${
-                            item.sale_mode === 'wholesale'
-                              ? t('wholesale_quantity')
-                              : t('retail')
-                          }`}
-                          numberLines={1}
-                        />
-                      </div>
-
-                      {/* Quantity stepper */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7 rounded-lg"
-                          onClick={() =>
-                            dispatch(
-                              updatePosCartQuantity({
-                                item_id: item.item_id,
-                                sale_mode: item.sale_mode,
-                                quantity: item.quantity - 1,
-                              })
-                            )
-                          }
-                        >
-                          <Minus className="w-3 h-3" />
-                        </Button>
-                        <YambiText
-                          size="small"
-                          bold
-                          text={item.quantity}
-                          className="w-7 text-center font-mono"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          className="h-7 w-7 rounded-lg"
-                          disabled={item.quantity >= item.max_stock}
-                          onClick={() =>
-                            dispatch(
-                              updatePosCartQuantity({
-                                item_id: item.item_id,
-                                sale_mode: item.sale_mode,
-                                quantity: item.quantity + 1,
-                              })
-                            )
-                          }
-                        >
-                          <Plus className="w-3 h-3" />
-                        </Button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <YambiText
-                          size="small"
-                          bold
-                          text={`${lineTotal.toLocaleString()}`}
-                          className="font-mono"
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 rounded-lg"
-                          onClick={() =>
-                            dispatch(
-                              removeFromPosCart({
-                                item_id: item.item_id,
-                                sale_mode: item.sale_mode,
-                              })
-                            )
-                          }
-                        >
-                          <Trash2
-                            className="w-3.5 h-3.5"
-                            style={{ color: 'var(--yambi-error)' }}
-                          />
-                        </Button>
-                      </div>
-                    </motion.div>
-                  );
-                })}
+                {posCart.map((item) => (
+                  <PosCartRowItem
+                    key={`${item.item_id}-${item.sale_mode}`}
+                    item={item}
+                    onUpdateQty={handleUpdateCartQty}
+                    onRemove={handleRemoveCartItem}
+                  />
+                ))}
               </AnimatePresence>
             </div>
           )}
