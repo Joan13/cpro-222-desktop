@@ -286,21 +286,11 @@ export const SaleDetailModal = ({
               </div>
             </div>
 
-            {/* Action Buttons: Print & Delete (with 2-step confirm) */}
+            {/* Action Buttons: Print (primary) & Delete (outline with 2-step confirm) */}
             <div
               className="flex items-center justify-between gap-2 pt-3 border-t"
               style={{ borderColor: 'var(--yambi-border)' }}
             >
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handlePrintReceipt}
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>{t('print')}</span>
-              </Button>
-
               {confirmingDelete ? (
                 <div className="flex items-center gap-2">
                   <Button
@@ -325,14 +315,25 @@ export const SaleDetailModal = ({
               ) : (
                 <Button
                   type="button"
-                  variant="destructive"
+                  variant="outline"
                   size="sm"
                   onClick={() => setConfirmingDelete(true)}
+                  className="border-[var(--yambi-error)]/40 text-[var(--yambi-error)] hover:bg-[var(--yambi-error)]/10"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{t('delete')}</span>
                 </Button>
               )}
+
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={handlePrintReceipt}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>{t('print')}</span>
+              </Button>
             </div>
           </motion.div>
         </motion.div>

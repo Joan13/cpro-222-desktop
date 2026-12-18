@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import ArticleDetailModal from '../../components/business/ArticleDetailModal';
 import { ArticleCardItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import {
@@ -30,6 +31,7 @@ import {
 import { syncBusinessCatalogFromServer } from '../../services/businessSyncService';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
 import {
+  addToPosCart,
   selectApp,
   setActiveBusinessSection,
   setActiveModule,
@@ -48,6 +50,8 @@ export const ArticlesPage = () => {
     useAppSelector(selectPersistedApp);
 
   const [articles, setArticles] = useState<PosArticleWithPrice[]>([]);
+  const [selectedArticle, setSelectedArticle] =
+    useState<PosArticleWithPrice | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('__all__');
   const [loading, setLoading] = useState(false);
@@ -110,6 +114,32 @@ export const ArticlesPage = () => {
     setDiscountPct('0');
     setModalOpen(true);
   };
+
+  const handleSelectArticle = useCallback((article: PosArticleWithPrice) => {
+    setSelectedArticle(article);
+  }, []);
+
+  const handleQuickSellFromDetail = useCallback(
+    (article: PosArticleWithPrice) => {
+      dispatch(
+        addToPosCart({
+          item_id: article._id,
+          item_name: article.item_name,
+          item_image: article.item_image,
+          quantity: 1,
+          unit_price: article.selling_price,
+          cost_price: article.cost_price,
+          currency: article.currency,
+          sale_mode: 'retail',
+          discount: article.discount_percentage || 0,
+          max_stock: article.items_number_stock,
+        })
+      );
+      dispatch(setActiveModule('business'));
+      dispatch(setActiveBusinessSection('pos'));
+    },
+    [dispatch]
+  );
 
   const openEditModal = useCallback((article: PosArticleWithPrice) => {
     setEditingArticle(article);
@@ -307,11 +337,19 @@ export const ArticlesPage = () => {
             <ArticleCardItem
               key={article._id}
               article={article}
-              onSelect={openEditModal}
+              onSelect={handleSelectArticle}
             />
           ))}
         </div>
       )}
+
+      <ArticleDetailModal
+        article={selectedArticle}
+        onClose={() => setSelectedArticle(null)}
+        onEdit={openEditModal}
+        onSell={handleQuickSellFromDetail}
+        onDeleted={() => void loadArticles()}
+      />
 
       {/* Add / Edit Article Modal */}
       <AnimatePresence>

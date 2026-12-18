@@ -310,6 +310,43 @@ export const saveArticleWithPriceOfflineFirst = async (
   return itemId;
 };
 
+export const deleteArticleOfflineFirst = async (
+  articleId: string,
+  businessId: string,
+  operatorPhone: string
+): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+
+  const now = new Date().toISOString();
+  await db.execute(
+    `UPDATE business_articles SET active = 2, uploaded = 0, updatedAt = $1 WHERE _id = $2`,
+    [now, articleId]
+  );
+
+  await db.execute(
+    `INSERT INTO sync_outbox (
+      entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      'item',
+      articleId,
+      'newItems',
+      JSON.stringify({
+        phone_number: operatorPhone,
+        items: [{ _id: articleId, business_id: businessId, item_active: 2, updatedAt: now }],
+      }),
+      0,
+      'pending',
+      now,
+      now,
+    ]
+  );
+
+  await refreshPendingOutboxBadge();
+  void flushSyncOutbox();
+};
+
 // ============================================================================
 // 3. INVENTORY MOVEMENTS
 // ============================================================================
