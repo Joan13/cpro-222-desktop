@@ -1,3 +1,4 @@
+import { renderCurrency } from '../../config/Constants';
 import { getDb } from '../client';
 import { generateObjectId } from '../objectId';
 import type { TCartItem } from '../../types/types';
@@ -80,13 +81,17 @@ export const getPosArticlesFromSqlite = async (
       COALESCE(NULLIF(p.currency, ''), $2) AS currency
      FROM business_articles a
      LEFT JOIN item_prices p
-       ON p.item_id = a._id AND p.business_id = a.business_id
+       ON p.item_id = a._id
      WHERE a.business_id = $1 AND a.active != 2
+     GROUP BY a._id
      ORDER BY a.item_name ASC`,
     [businessId, fallbackCurrency]
   );
 
-  return rows;
+  return rows.map((row) => ({
+    ...row,
+    currency: renderCurrency(row.currency || fallbackCurrency),
+  }));
 };
 
 /**

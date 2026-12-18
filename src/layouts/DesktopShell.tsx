@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Building2,
+  Check,
+  ChevronDown,
   Loader2,
   LogOut,
   MapPin,
@@ -18,6 +20,14 @@ import { useTranslation } from 'react-i18next';
 import yambiLogo from '../assets/logo_icon.png';
 import LogoutConfirmModal from '../components/auth/LogoutConfirmModal';
 import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { YambiAvatar, YambiBadge } from '../components/ui/YambiCard';
 import { YambiText } from '../components/ui/YambiText';
 import {
@@ -423,13 +433,10 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                 </div>
               ) : (
                 <>
-                  {/* Business & Sales Point Selectors */}
-                  <div className="flex flex-col gap-2">
+                  {/* Business & Sales Point Selectors (shadcn DropdownMenu) */}
+                  <div className="flex flex-col gap-2.5">
                     <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor="shell-business-select"
-                        className="px-1 flex items-center gap-1.5"
-                      >
+                      <div className="px-1 flex items-center gap-1.5">
                         <Building2
                           className="w-3.5 h-3.5"
                           style={{ color: 'var(--yambi-gray)' }}
@@ -441,38 +448,69 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                           weight="semibold"
                           text={t('business')}
                         />
-                      </label>
-                      <select
-                        id="shell-business-select"
-                        value={activeBusinessId || ''}
-                        onChange={(e) =>
-                          dispatch(setActiveBusinessId(e.target.value || null))
-                        }
-                        className="w-full rounded-xl px-3 py-2 text-xs font-semibold border outline-none cursor-pointer"
-                        style={{
-                          backgroundColor: 'var(--yambi-bg)',
-                          color: 'var(--yambi-text)',
-                          borderColor: 'var(--yambi-border)',
-                        }}
-                      >
-                        {businesses.length === 0 ? (
-                          <option value="">{t('businesses')}</option>
-                        ) : (
-                          businesses.map((biz) => (
-                            <option key={biz._id} value={biz._id}>
-                              {biz.business_name}
-                            </option>
-                          ))
-                        )}
-                      </select>
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-full justify-between h-9 px-3"
+                          >
+                            <YambiText
+                              size="small"
+                              weight="semibold"
+                              text={
+                                businesses.find((b) => b._id === activeBusinessId)
+                                  ?.business_name || t('businesses')
+                              }
+                              numberLines={1}
+                            />
+                            <ChevronDown
+                              className="w-3.5 h-3.5 shrink-0 opacity-70"
+                              style={{ color: 'var(--yambi-gray)' }}
+                            />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-56 max-h-72 overflow-y-auto">
+                          <DropdownMenuLabel>{t('businesses')}</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          {businesses.length === 0 ? (
+                            <DropdownMenuItem disabled>
+                              <YambiText size="small" color="gray" text={t('businesses')} />
+                            </DropdownMenuItem>
+                          ) : (
+                            businesses.map((biz) => {
+                              const isSelected = biz._id === activeBusinessId;
+                              return (
+                                <DropdownMenuItem
+                                  key={biz._id}
+                                  onSelect={() => dispatch(setActiveBusinessId(biz._id))}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <YambiText
+                                    size="small"
+                                    weight={isSelected ? 'semibold' : 'normal'}
+                                    text={biz.business_name}
+                                    numberLines={1}
+                                  />
+                                  {isSelected && (
+                                    <Check
+                                      className="w-4 h-4 shrink-0"
+                                      style={{ color: 'var(--yambi-btn-bg)' }}
+                                    />
+                                  )}
+                                </DropdownMenuItem>
+                              );
+                            })
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
 
                     {sellsPoints.length > 0 && (
                       <div className="flex flex-col gap-1">
-                        <label
-                          htmlFor="shell-sp-select"
-                          className="px-1 flex items-center gap-1.5"
-                        >
+                        <div className="px-1 flex items-center gap-1.5">
                           <MapPin
                             className="w-3.5 h-3.5"
                             style={{ color: 'var(--yambi-gray)' }}
@@ -484,28 +522,61 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                             weight="semibold"
                             text={t('sales_point')}
                           />
-                        </label>
-                        <select
-                          id="shell-sp-select"
-                          value={activeSalesPointId || ''}
-                          onChange={(e) =>
-                            dispatch(
-                              setActiveSalesPointId(e.target.value || null)
-                            )
-                          }
-                          className="w-full rounded-xl px-3 py-2 text-xs font-medium border outline-none cursor-pointer"
-                          style={{
-                            backgroundColor: 'var(--yambi-bg)',
-                            color: 'var(--yambi-text)',
-                            borderColor: 'var(--yambi-border)',
-                          }}
-                        >
-                          {sellsPoints.map((sp) => (
-                            <option key={sp._id} value={sp._id}>
-                              {sp.sells_point_name}
-                            </option>
-                          ))}
-                        </select>
+                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="w-full justify-between h-9 px-3"
+                            >
+                              <YambiText
+                                size="small"
+                                weight="medium"
+                                text={
+                                  sellsPoints.find(
+                                    (sp) => sp._id === activeSalesPointId
+                                  )?.sells_point_name || t('sales_point')
+                                }
+                                numberLines={1}
+                              />
+                              <ChevronDown
+                                className="w-3.5 h-3.5 shrink-0 opacity-70"
+                                style={{ color: 'var(--yambi-gray)' }}
+                              />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-56 max-h-72 overflow-y-auto">
+                            <DropdownMenuLabel>{t('sells_points')}</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {sellsPoints.map((sp) => {
+                              const isSelected = sp._id === activeSalesPointId;
+                              return (
+                                <DropdownMenuItem
+                                  key={sp._id}
+                                  onSelect={() =>
+                                    dispatch(setActiveSalesPointId(sp._id))
+                                  }
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <YambiText
+                                    size="small"
+                                    weight={isSelected ? 'semibold' : 'normal'}
+                                    text={sp.sells_point_name}
+                                    numberLines={1}
+                                  />
+                                  {isSelected && (
+                                    <Check
+                                      className="w-4 h-4 shrink-0"
+                                      style={{ color: 'var(--yambi-btn-bg)' }}
+                                    />
+                                  )}
+                                </DropdownMenuItem>
+                              );
+                            })}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     )}
                   </div>

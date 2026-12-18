@@ -25,6 +25,7 @@ import {
   TextTitleYambi,
   YambiText,
 } from '../../components/ui/YambiText';
+import { resolveItemImageUrl } from '../../config/Constants';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
@@ -32,6 +33,7 @@ import {
   type PosArticleWithPrice,
   type PosPaymentMethod,
 } from '../../db/repositories/posRepo';
+import { syncBusinessCatalogFromServer } from '../../services/businessSyncService';
 import { flushSyncOutbox, refreshPendingOutboxBadge } from '../../services/syncEngine';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
 import {
@@ -59,7 +61,7 @@ export const PosCheckoutPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectUser);
-  const { posCart, text_business_search } = useAppSelector(selectApp);
+  const { posCart, text_business_search, connected } = useAppSelector(selectApp);
   const { activeBusinessId, activeSalesPointId } =
     useAppSelector(selectPersistedApp);
 
@@ -88,27 +90,36 @@ export const PosCheckoutPage = () => {
     count: number;
   } | null>(null);
 
-  const loadCatalog = useCallback(async () => {
-    setLoadingArticles(true);
-    try {
-      const businesses = await getBusinessesFromSqlite();
-      const biz =
-        businesses.find((b) => b._id === activeBusinessId) || businesses[0];
-      const currency = biz?.business_currency || 'USD';
-      setBusinessCurrency(currency);
+  const loadCatalog = useCallback(
+    async (forceServerSync = false) => {
+      setLoadingArticles(true);
+      try {
+        const businesses = await getBusinessesFromSqlite();
+        const biz =
+          businesses.find((b) => b._id === activeBusinessId) || businesses[0];
+        const targetBizId = biz?._id || activeBusinessId;
+        const currency = biz?.business_currency || 'USD';
+        setBusinessCurrency(currency);
 
-      const list = await getPosArticlesFromSqlite(
-        biz?._id || activeBusinessId,
-        currency
-      );
-      setArticles(list);
-    } finally {
-      setLoadingArticles(false);
-    }
-  }, [activeBusinessId]);
+        const list = await getPosArticlesFromSqlite(targetBizId, currency);
+        setArticles(list);
+
+        if (connected && targetBizId && (forceServerSync || list.length === 0)) {
+          const synced = await syncBusinessCatalogFromServer(targetBizId);
+          if (synced) {
+            const refreshed = await getPosArticlesFromSqlite(targetBizId, currency);
+            setArticles(refreshed);
+          }
+        }
+      } finally {
+        setLoadingArticles(false);
+      }
+    },
+    [activeBusinessId, connected]
+  );
 
   useEffect(() => {
-    void loadCatalog();
+    void loadCatalog(false);
   }, [loadCatalog]);
 
   const categories = useMemo(() => {
@@ -339,7 +350,7 @@ export const PosCheckoutPage = () => {
               type="button"
               variant="outline"
               size="icon"
-              onClick={() => void loadCatalog()}
+              onClick={() => void loadCatalog(true)}
               loading={loadingArticles}
               title={t('refresh')}
             >
@@ -417,11 +428,14 @@ export const PosCheckoutPage = () => {
                         className="w-full h-24 rounded-xl overflow-hidden flex items-center justify-center relative"
                         style={{ backgroundColor: 'var(--yambi-bg)' }}
                       >
-                        {article.item_image ? (
+                        {resolveItemImageUrl(article.item_image) ? (
                           <img
-                            src={article.item_image}
+                            src={resolveItemImageUrl(article.item_image)}
                             alt={article.item_name}
                             className="w-full h-full object-cover"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).style.display = 'none';
+                            }}
                           />
                         ) : (
                           <Package

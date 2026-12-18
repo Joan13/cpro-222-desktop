@@ -153,6 +153,70 @@ export const resolveMediaUrl = (path?: string | null): string => {
   return `${cleanBase}/${cleanPath}`;
 };
 
+/**
+ * Resolves a user's profile picture filename into the full Yambi media URL
+ * (mirrors mobile: `${media_url}/profile_pictures/${user_profile}`).
+ */
+export const resolveProfileImageUrl = (userProfile?: string | null): string => {
+  if (!userProfile) return '';
+  const trimmed = userProfile.trim();
+  if (!trimmed || trimmed === '0' || trimmed === 'null' || trimmed === 'undefined') {
+    return '';
+  }
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:')
+  ) {
+    return trimmed;
+  }
+  if (trimmed.includes('/')) {
+    return resolveMediaUrl(trimmed);
+  }
+  const cleanBase = media_url.replace(/\/+$/, '');
+  return `${cleanBase}/profile_pictures/${trimmed}`;
+};
+
+/**
+ * Resolves an article's `images` field (single filename, comma-separated, or JSON array)
+ * into the full Yambi item image URL (mirrors mobile: `${media_url}/items_images/${firstImg}`).
+ */
+export const resolveItemImageUrl = (rawImages?: string | null): string => {
+  if (!rawImages) return '';
+  let trimmed = rawImages.trim();
+  if (!trimmed || trimmed === '[]' || trimmed === 'null') return '';
+
+  // Handle JSON array string e.g. '["img1.jpg","img2.jpg"]'
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
+        trimmed = parsed[0].trim();
+      } else {
+        return '';
+      }
+    } catch {
+      // Fall through to string handling
+    }
+  } else if (trimmed.includes(',')) {
+    trimmed = trimmed.split(',')[0].trim();
+  }
+
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:')
+  ) {
+    return trimmed;
+  }
+  if (trimmed.includes('/')) {
+    return resolveMediaUrl(trimmed);
+  }
+  const cleanBase = media_url.replace(/\/+$/, '');
+  return `${cleanBase}/items_images/${trimmed}`;
+};
+
 const CURRENCY_CODES: Record<number, string> = {
   1: 'CDF',
   2: 'USD',
