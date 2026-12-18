@@ -13,6 +13,7 @@ import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 import { Button } from '../ui/button';
+import { DatePicker } from '../ui/DatePicker';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -526,43 +527,35 @@ export const EditArticleModal = ({
               </div>
               <div className="flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('discount_start_date')} />
-                <input
-                  type="date"
+                <DatePicker
                   value={discountStartDate}
-                  onChange={(e) => setDiscountStartDate(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                  style={inputStyle}
+                  onChange={setDiscountStartDate}
+                  placeholder={t('discount_start_date')}
                 />
               </div>
               <div className="flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('discount_end_date')} />
-                <input
-                  type="date"
+                <DatePicker
                   value={discountEndDate}
-                  onChange={(e) => setDiscountEndDate(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                  style={inputStyle}
+                  onChange={setDiscountEndDate}
+                  placeholder={t('discount_end_date')}
                 />
               </div>
 
               <div className="flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('manufacture_date')} />
-                <input
-                  type="date"
+                <DatePicker
                   value={manufactureDate}
-                  onChange={(e) => setManufactureDate(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                  style={inputStyle}
+                  onChange={setManufactureDate}
+                  placeholder={t('manufacture_date')}
                 />
               </div>
               <div className="flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('expiry_date')} />
-                <input
-                  type="date"
+                <DatePicker
                   value={expiryDate}
-                  onChange={(e) => setExpiryDate(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
-                  style={inputStyle}
+                  onChange={setExpiryDate}
+                  placeholder={t('expiry_date')}
                 />
               </div>
               <div className="flex items-end pb-2 justify-between gap-2">
