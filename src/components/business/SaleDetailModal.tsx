@@ -14,6 +14,7 @@ import {
   getDateFormat,
   getHourFormat,
   renderCurrency,
+  resolveItemImageUrl,
 } from '../../config/Constants';
 import { deleteSaleOfflineFirst } from '../../db/repositories/businessManagementRepo';
 import { resolveLanguageCode } from '../../lang/languages';
@@ -53,11 +54,13 @@ export const SaleDetailModal = ({
   const { langApp } = useAppSelector(selectPersistedApp);
   const lang = resolveLanguageCode(langApp || undefined);
 
+  const [imgFailed, setImgFailed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    setImgFailed(false);
     setConfirmingDelete(false);
     setDeleting(false);
     setCopied(false);
@@ -133,6 +136,7 @@ export const SaleDetailModal = ({
   };
 
   const currency = sale ? renderCurrency(sale.currency) : 'USD';
+  const itemImgUrl = sale ? resolveItemImageUrl(sale.item_image) : '';
   const payKey =
     PAYMENT_LABEL_KEY[(sale?.payment_method || 'cash').toLowerCase()] || 'cash';
   const dateLabel = sale?.createdAt
@@ -165,13 +169,23 @@ export const SaleDetailModal = ({
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  className="w-12 h-12 rounded-xl overflow-hidden border flex items-center justify-center shrink-0"
                   style={{
                     backgroundColor: 'var(--yambi-like-border)',
+                    borderColor: 'var(--yambi-border)',
                     color: 'var(--yambi-accent)',
                   }}
                 >
-                  <Receipt className="w-5 h-5" />
+                  {itemImgUrl && !imgFailed ? (
+                    <img
+                      src={itemImgUrl}
+                      alt={sale.item_name || ''}
+                      onError={() => setImgFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Receipt className="w-5 h-5" />
+                  )}
                 </div>
                 <div className="min-w-0 flex flex-col">
                   <TextBigYambi

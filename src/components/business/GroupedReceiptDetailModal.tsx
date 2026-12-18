@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Copy, Layers, Printer, Trash2, X } from 'lucide-react';
+import { Check, Copy, Layers, Package, Printer, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   copyToClipboard,
   getDateFormat,
   getHourFormat,
   renderCurrency,
+  resolveItemImageUrl,
 } from '../../config/Constants';
 import {
   deleteGroupedTransactionOfflineFirst,
@@ -260,31 +261,59 @@ export const GroupedReceiptDetailModal = ({
                 text={`${t('articles')} (${receipt.sales.length})`}
               />
               <div className="divide-y divide-[var(--yambi-border)]">
-                {receipt.sales.map((s) => (
-                  <div
-                    key={s._id}
-                    className="py-2.5 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0 flex flex-col">
+                {receipt.sales.map((s) => {
+                  const thumbUrl = resolveItemImageUrl(s.item_image);
+                  return (
+                    <div
+                      key={s._id}
+                      className="py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className="w-9 h-9 rounded-lg overflow-hidden border flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: 'var(--yambi-bg)',
+                            borderColor: 'var(--yambi-border)',
+                          }}
+                        >
+                          {thumbUrl ? (
+                            <img
+                              src={thumbUrl}
+                              alt={s.item_name || ''}
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = 'none';
+                              }}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Package
+                              className="w-4 h-4 opacity-45"
+                              style={{ color: 'var(--yambi-gray)' }}
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex flex-col">
+                          <YambiText
+                            size="small"
+                            weight="semibold"
+                            text={s.item_name || s.item_id}
+                            numberLines={1}
+                          />
+                          <TextSmallYambi
+                            className="font-mono"
+                            text={`${s.quantity} x ${s.unit_price.toLocaleString()} ${renderCurrency(s.currency)}`}
+                          />
+                        </div>
+                      </div>
                       <YambiText
                         size="small"
-                        weight="semibold"
-                        text={s.item_name || s.item_id}
-                        numberLines={1}
-                      />
-                      <TextSmallYambi
-                        className="font-mono"
-                        text={`${s.quantity} x ${s.unit_price.toLocaleString()} ${renderCurrency(s.currency)}`}
+                        bold
+                        className="font-mono shrink-0"
+                        text={`${s.total_price.toLocaleString()} ${renderCurrency(s.currency)}`}
                       />
                     </div>
-                    <YambiText
-                      size="small"
-                      bold
-                      className="font-mono shrink-0"
-                      text={`${s.total_price.toLocaleString()} ${renderCurrency(s.currency)}`}
-                    />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

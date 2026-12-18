@@ -125,6 +125,7 @@ export const getGroupedTransactionsFromSqlite = async (
     db.select<TSale[]>(
       `SELECT s._id, s.business_id, s.sales_point_id, s.item_id,
               COALESCE(NULLIF(s.item_name, ''), a.item_name, s.item_id) AS item_name,
+              COALESCE(a.item_image, '') AS item_image,
               s.quantity, s.unit_price, s.total_price, s.discount, s.currency,
               s.type_sale, s.sale_operator, s.buyer_name, s.buyer_phone,
               s.payment_method, s.status, s.uploaded, s.createdAt, s.updatedAt
