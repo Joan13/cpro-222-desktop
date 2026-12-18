@@ -96,6 +96,13 @@ export const BusinessesPage = () => {
     setBizModalOpen(true);
   };
 
+  const handleActivateBusiness = useCallback(
+    (id: string) => {
+      dispatch(setActiveBusinessId(id));
+    },
+    [dispatch]
+  );
+
   const openEditBusinessModal = useCallback((b: TBusiness) => {
     setEditingBiz(b);
     setBizName(b.business_name || '');
@@ -182,7 +189,7 @@ export const BusinessesPage = () => {
             business={biz}
             isActive={biz._id === activeBusinessId}
             sellsPointsCount={spCounts[biz._id] || 0}
-            onActivate={(id) => dispatch(setActiveBusinessId(id))}
+            onActivate={handleActivateBusiness}
             onEdit={openEditBusinessModal}
           />
         ))}

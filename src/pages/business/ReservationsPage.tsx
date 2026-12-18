@@ -160,8 +160,8 @@ export const ReservationsPage = () => {
                 key={r._id}
                 reservation={r}
                 lang={lang}
-                onComplete={(id) => void handleComplete(id)}
-                onCancel={(id) => void handleCancel(id)}
+                onComplete={handleComplete}
+                onCancel={handleCancel}
               />
             ))}
           </div>

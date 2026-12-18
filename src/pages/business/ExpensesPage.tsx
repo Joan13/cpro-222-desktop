@@ -147,7 +147,7 @@ export const ExpensesPage = () => {
                 key={exp._id}
                 expense={exp}
                 lang={lang}
-                onDelete={(id) => void handleDelete(id)}
+                onDelete={handleDelete}
               />
             ))}
           </div>
