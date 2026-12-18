@@ -103,6 +103,12 @@ export const persistedAppSlice = createSlice({
     setCloseSaleBoardAfterOperation: (state, action: PayloadAction<number>) => {
       state.app_description.close_sale_board_after_operation = action.payload;
     },
+    updateAppDescription: (state, action: PayloadAction<Partial<TAppDescription>>) => {
+      state.app_description = {
+        ...state.app_description,
+        ...action.payload,
+      };
+    },
     setBusinessBadges: (state, action: PayloadAction<TBusinessBadge[]>) => {
       state.business_badge = action.payload;
     },
@@ -135,6 +141,7 @@ export const {
   setAfterSale,
   setTypeSaleBoard,
   setCloseSaleBoardAfterOperation,
+  updateAppDescription,
   setBusinessBadges,
   setBusinessSubscriptions,
   setChatDraft,

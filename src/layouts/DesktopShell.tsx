@@ -1,0 +1,718 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Building2,
+  LogOut,
+  MapPin,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Sun,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import yambiLogo from '../assets/logo_icon.png';
+import LogoutConfirmModal from '../components/auth/LogoutConfirmModal';
+import { Button } from '../components/ui/button';
+import { YambiAvatar, YambiBadge } from '../components/ui/YambiCard';
+import { YambiText } from '../components/ui/YambiText';
+import {
+  getBusinessesFromSqlite,
+  getSellsPointsFromSqlite,
+} from '../db/repositories/businessRepo';
+import {
+  BUSINESS_SECTIONS,
+  YAMBI_MODULES,
+  type BusinessSectionId,
+} from '../modules/registry';
+import { useAppDispatch, useAppSelector } from '../store/app/hooks';
+import {
+  selectApp,
+  setActiveBusinessSection,
+  setActiveModule,
+  setTextBusinessSearch,
+} from '../store/reducers/appSlice';
+import {
+  selectPersistedApp,
+  setActiveBusinessId,
+  setActiveSalesPointId,
+  setThemeSet,
+  toggleSidebarCollapsed,
+} from '../store/reducers/persistedAppSlice';
+import { selectTheme, setTheme } from '../store/reducers/themeSlice';
+import { selectUser } from '../store/reducers/userSlice';
+import { darkTheme, whiteTheme } from '../theme/themes';
+import type { TBusiness, TDesktopModuleId, TSellsPoint } from '../types/types';
+
+interface DesktopShellProps {
+  children: ReactNode;
+}
+
+export const DesktopShell = ({ children }: DesktopShellProps) => {
+  const { t } = useTranslation();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector(selectUser);
+  const currentTheme = useAppSelector(selectTheme);
+  const {
+    activeModule,
+    activeBusinessSection,
+    connected,
+    syncPendingCount,
+    text_business_search,
+  } = useAppSelector(selectApp);
+  const { activeBusinessId, activeSalesPointId, sidebarCollapsed } =
+    useAppSelector(selectPersistedApp);
+
+  const [businesses, setBusinesses] = useState<TBusiness[]>([]);
+  const [sellsPoints, setSellsPoints] = useState<TSellsPoint[]>([]);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Load businesses from local assemble.db
+  useEffect(() => {
+    let active = true;
+    void getBusinessesFromSqlite().then((list) => {
+      if (!active) return;
+      setBusinesses(list);
+      if (list.length > 0 && (!activeBusinessId || !list.some((b) => b._id === activeBusinessId))) {
+        dispatch(setActiveBusinessId(list[0]._id));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeBusinessId, dispatch]);
+
+  // Load sells points for selected business
+  useEffect(() => {
+    let active = true;
+    if (!activeBusinessId) {
+      setSellsPoints([]);
+      return;
+    }
+    void getSellsPointsFromSqlite(activeBusinessId).then((list) => {
+      if (!active) return;
+      setSellsPoints(list);
+      if (
+        list.length > 0 &&
+        (!activeSalesPointId || !list.some((sp) => sp._id === activeSalesPointId))
+      ) {
+        dispatch(setActiveSalesPointId(list[0]._id));
+      } else if (list.length === 0 && activeSalesPointId) {
+        dispatch(setActiveSalesPointId(null));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeBusinessId, activeSalesPointId, dispatch]);
+
+  // Global desktop keyboard shortcuts (Cmd/Ctrl+K, F1, F2, Esc)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (e.key === 'F1') {
+        e.preventDefault();
+        dispatch(setActiveModule('business'));
+        dispatch(setActiveBusinessSection('pos'));
+        return;
+      }
+      if (e.key === 'F2') {
+        e.preventDefault();
+        dispatch(setActiveModule('business'));
+        dispatch(setActiveBusinessSection('articles'));
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (document.activeElement === searchInputRef.current) {
+          searchInputRef.current?.blur();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dispatch]);
+
+  const primaryModules = YAMBI_MODULES.filter(
+    (m) => m.placement === 'primary' && m.enabled
+  );
+  const utilityModules = YAMBI_MODULES.filter(
+    (m) => m.placement === 'utility' && m.enabled
+  );
+
+  const handleSelectModule = (id: TDesktopModuleId) => {
+    dispatch(setActiveModule(id));
+  };
+
+  const handleSelectBusinessSection = (sectionId: BusinessSectionId) => {
+    dispatch(setActiveModule('business'));
+    dispatch(setActiveBusinessSection(sectionId));
+  };
+
+  const handleQuickThemeToggle = () => {
+    const next = currentTheme.dark ? whiteTheme : darkTheme;
+    dispatch(setTheme(next));
+    dispatch(setThemeSet(true));
+  };
+
+  const activeSectionMeta = BUSINESS_SECTIONS.find(
+    (s) => s.id === activeBusinessSection
+  );
+
+  const headerTitle =
+    activeModule === 'home'
+      ? t('home')
+      : activeModule === 'settings'
+      ? t('settings')
+      : activeSectionMeta
+      ? t(activeSectionMeta.labelKey)
+      : t('business');
+
+  return (
+    <div
+      className="h-screen w-screen flex overflow-hidden select-none transition-colors duration-200"
+      style={{
+        backgroundColor: 'var(--yambi-bg)',
+        color: 'var(--yambi-text)',
+      }}
+    >
+      {/* ==================== 1. FAR-LEFT NAVIGATION RAIL ==================== */}
+      <aside
+        className="w-[68px] shrink-0 h-full border-r flex flex-col items-center justify-between py-4 z-20"
+        style={{
+          backgroundColor: 'var(--yambi-card)',
+          borderColor: 'var(--yambi-border)',
+        }}
+      >
+        {/* Top: Logo + Primary Modules */}
+        <div className="flex flex-col items-center gap-4 w-full">
+          <button
+            type="button"
+            onClick={() => handleSelectModule('home')}
+            title="Yambi"
+            className="w-11 h-11 rounded-2xl overflow-hidden shadow-xs hover:scale-105 transition-transform cursor-pointer flex items-center justify-center"
+          >
+            <img
+              src={yambiLogo}
+              alt="Yambi"
+              className="w-10 h-10 rounded-xl object-contain"
+            />
+          </button>
+
+          <div
+            className="w-8 h-px"
+            style={{ backgroundColor: 'var(--yambi-border)' }}
+          />
+
+          <nav className="flex flex-col items-center gap-2 w-full px-2">
+            {primaryModules.map((mod) => {
+              const Icon = mod.icon;
+              const isActive = activeModule === mod.id;
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => handleSelectModule(mod.id)}
+                  title={t(mod.labelKey)}
+                  className="relative w-11 h-11 rounded-2xl flex items-center justify-center transition-colors cursor-pointer"
+                  style={{
+                    color: isActive
+                      ? 'var(--yambi-btn-fg)'
+                      : 'var(--yambi-nav-inactive)',
+                  }}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="yambi-rail-active-indicator"
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      className="absolute inset-0 rounded-2xl"
+                      style={{ backgroundColor: 'var(--yambi-btn-bg)' }}
+                    />
+                  )}
+                  <Icon className="w-5 h-5 relative z-10" />
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom: Sync status, Theme toggle, Settings, Profile */}
+        <div className="flex flex-col items-center gap-2.5 w-full px-2">
+          {/* Online/Offline indicator */}
+          <div
+            title={connected ? t('online') : t('waiting_for_network')}
+            className="relative w-9 h-9 rounded-xl flex items-center justify-center border"
+            style={{
+              borderColor: 'var(--yambi-border)',
+              color: connected ? 'var(--yambi-success)' : 'var(--yambi-error)',
+            }}
+          >
+            {connected ? (
+              <Wifi className="w-4 h-4" />
+            ) : (
+              <WifiOff className="w-4 h-4" />
+            )}
+            {syncPendingCount > 0 && (
+              <span
+                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center"
+                style={{
+                  backgroundColor: 'var(--yambi-home-badge-bg)',
+                  color: 'var(--yambi-home-badge-fg)',
+                }}
+              >
+                {syncPendingCount}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleQuickThemeToggle}
+            title={t('themes')}
+            className="w-10 h-10 rounded-xl flex items-center justify-center hover:opacity-80 transition-opacity cursor-pointer"
+            style={{ color: 'var(--yambi-nav-inactive)' }}
+          >
+            {currentTheme.dark ? (
+              <Sun className="w-4 h-4" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
+
+          {utilityModules.map((mod) => {
+            const Icon = mod.icon;
+            const isActive = activeModule === mod.id;
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() => handleSelectModule(mod.id)}
+                title={t(mod.labelKey)}
+                className="relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
+                style={{
+                  color: isActive
+                    ? 'var(--yambi-btn-fg)'
+                    : 'var(--yambi-nav-inactive)',
+                }}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="yambi-rail-active-indicator"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-xl"
+                    style={{ backgroundColor: 'var(--yambi-btn-bg)' }}
+                  />
+                )}
+                <Icon className="w-4 h-4 relative z-10" />
+              </button>
+            );
+          })}
+
+          <div
+            className="w-8 h-px my-0.5"
+            style={{ backgroundColor: 'var(--yambi-border)' }}
+          />
+
+          <button
+            type="button"
+            onClick={() => setLogoutOpen(true)}
+            title={`${user.user_names || 'Yambi'} — ${t('signout')}`}
+            className="cursor-pointer hover:opacity-85 transition-opacity"
+          >
+            <YambiAvatar
+              src={user.user_profile}
+              name={user.user_names}
+              size="sm"
+            />
+          </button>
+        </div>
+      </aside>
+
+      {/* ==================== 2. CONTEXTUAL LEFT PANEL ==================== */}
+      <AnimatePresence initial={false}>
+        {!sidebarCollapsed && (
+          <motion.aside
+            key="yambi-left-context-panel"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 256, opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeInOut' }}
+            className="h-full shrink-0 border-r flex flex-col overflow-hidden"
+            style={{
+              backgroundColor: 'var(--yambi-card)',
+              borderColor: 'var(--yambi-border)',
+            }}
+          >
+            {/* Panel Header */}
+            <div
+              className="h-[60px] px-4 border-b flex items-center justify-between shrink-0"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <YambiText
+                  size="big"
+                  bold
+                  text={
+                    activeModule === 'settings'
+                      ? t('settings')
+                      : t('business')
+                  }
+                  className="truncate"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => dispatch(toggleSidebarCollapsed())}
+                aria-label="Collapse panel"
+              >
+                <PanelLeftClose className="w-4 h-4" />
+              </Button>
+            </div>
+
+            {/* Contextual Body */}
+            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-4">
+              {activeModule === 'settings' ? (
+                <div className="flex flex-col gap-1">
+                  <YambiText
+                    size="xsmall"
+                    color="gray"
+                    uppercase
+                    weight="semibold"
+                    className="px-2.5 pb-1"
+                    text={t('general')}
+                  />
+                  <div
+                    className="px-3 py-2.5 rounded-xl flex items-center gap-2.5"
+                    style={{ backgroundColor: 'var(--yambi-like-border)' }}
+                  >
+                    <YambiAvatar
+                      src={user.user_profile}
+                      name={user.user_names}
+                      size="sm"
+                    />
+                    <div className="min-w-0 flex flex-col">
+                      <YambiText
+                        size="small"
+                        bold
+                        text={user.user_names || 'Yambi'}
+                        numberLines={1}
+                      />
+                      <YambiText
+                        size="xsmall"
+                        color="gray"
+                        text={user.username || user.phone_number}
+                        numberLines={1}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Business & Sales Point Selectors */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="shell-business-select"
+                        className="px-1 flex items-center gap-1.5"
+                      >
+                        <Building2
+                          className="w-3.5 h-3.5"
+                          style={{ color: 'var(--yambi-gray)' }}
+                        />
+                        <YambiText
+                          size="xsmall"
+                          color="gray"
+                          uppercase
+                          weight="semibold"
+                          text={t('business')}
+                        />
+                      </label>
+                      <select
+                        id="shell-business-select"
+                        value={activeBusinessId || ''}
+                        onChange={(e) =>
+                          dispatch(setActiveBusinessId(e.target.value || null))
+                        }
+                        className="w-full rounded-xl px-3 py-2 text-xs font-semibold border outline-none cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--yambi-bg)',
+                          color: 'var(--yambi-text)',
+                          borderColor: 'var(--yambi-border)',
+                        }}
+                      >
+                        {businesses.length === 0 ? (
+                          <option value="">{t('businesses')}</option>
+                        ) : (
+                          businesses.map((biz) => (
+                            <option key={biz._id} value={biz._id}>
+                              {biz.business_name}
+                            </option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+
+                    {sellsPoints.length > 0 && (
+                      <div className="flex flex-col gap-1">
+                        <label
+                          htmlFor="shell-sp-select"
+                          className="px-1 flex items-center gap-1.5"
+                        >
+                          <MapPin
+                            className="w-3.5 h-3.5"
+                            style={{ color: 'var(--yambi-gray)' }}
+                          />
+                          <YambiText
+                            size="xsmall"
+                            color="gray"
+                            uppercase
+                            weight="semibold"
+                            text={t('sales_point')}
+                          />
+                        </label>
+                        <select
+                          id="shell-sp-select"
+                          value={activeSalesPointId || ''}
+                          onChange={(e) =>
+                            dispatch(
+                              setActiveSalesPointId(e.target.value || null)
+                            )
+                          }
+                          className="w-full rounded-xl px-3 py-2 text-xs font-medium border outline-none cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--yambi-bg)',
+                            color: 'var(--yambi-text)',
+                            borderColor: 'var(--yambi-border)',
+                          }}
+                        >
+                          {sellsPoints.map((sp) => (
+                            <option key={sp._id} value={sp._id}>
+                              {sp.sells_point_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Business Navigation List */}
+                  <nav className="flex flex-col gap-1">
+                    <YambiText
+                      size="xsmall"
+                      color="gray"
+                      uppercase
+                      weight="semibold"
+                      className="px-2.5 pb-1"
+                      text={t('business_services')}
+                    />
+                    {BUSINESS_SECTIONS.map((sec) => {
+                      const Icon = sec.icon;
+                      const isSelected =
+                        activeModule === 'business' &&
+                        activeBusinessSection === sec.id;
+                      return (
+                        <button
+                          key={sec.id}
+                          type="button"
+                          onClick={() => handleSelectBusinessSection(sec.id)}
+                          className="relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer"
+                          style={{
+                            color: isSelected
+                              ? 'var(--yambi-btn-fg)'
+                              : 'var(--yambi-text)',
+                          }}
+                        >
+                          {isSelected && (
+                            <motion.span
+                              layoutId="yambi-left-panel-active"
+                              transition={{
+                                type: 'spring',
+                                stiffness: 380,
+                                damping: 32,
+                              }}
+                              className="absolute inset-0 rounded-xl"
+                              style={{ backgroundColor: 'var(--yambi-btn-bg)' }}
+                            />
+                          )}
+                          <span className="relative z-10 flex items-center gap-2.5 min-w-0">
+                            <Icon className="w-4 h-4 shrink-0" />
+                            <YambiText
+                              size="small"
+                              weight={isSelected ? 'semibold' : 'medium'}
+                              color={isSelected ? 'button_foreground_color' : 'default'}
+                              text={t(sec.labelKey)}
+                              numberLines={1}
+                            />
+                          </span>
+                          {sec.shortcut && (
+                            <span
+                              className="relative z-10 text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
+                              style={{
+                                backgroundColor: isSelected
+                                  ? 'rgba(255,255,255,0.2)'
+                                  : 'var(--yambi-like-border)',
+                              }}
+                            >
+                              {sec.shortcut}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </nav>
+                </>
+              )}
+            </div>
+
+            {/* Panel Footer: User quick sign-out */}
+            <div
+              className="p-3 border-t flex items-center justify-between gap-2 shrink-0"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <YambiAvatar
+                  src={user.user_profile}
+                  name={user.user_names}
+                  size="sm"
+                />
+                <div className="min-w-0 flex flex-col">
+                  <YambiText
+                    size="small"
+                    weight="semibold"
+                    text={user.user_names || 'Yambi'}
+                    numberLines={1}
+                  />
+                  <YambiText
+                    size="xsmall"
+                    color="gray"
+                    text={user.username || user.phone_number}
+                    numberLines={1}
+                  />
+                </div>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setLogoutOpen(true)}
+                title={t('signout')}
+              >
+                <LogOut className="w-4 h-4" style={{ color: 'var(--yambi-error)' }} />
+              </Button>
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* ==================== 3. MAIN WORKSPACE (RIGHT) ==================== */}
+      <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
+        {/* Contextual Top Header */}
+        <header
+          className="h-[60px] px-5 border-b flex items-center justify-between gap-4 shrink-0"
+          style={{
+            backgroundColor: 'var(--yambi-card)',
+            borderColor: 'var(--yambi-border)',
+          }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {sidebarCollapsed && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => dispatch(toggleSidebarCollapsed())}
+                aria-label="Expand panel"
+              >
+                <PanelLeftOpen className="w-4 h-4" />
+              </Button>
+            )}
+            <YambiText
+              as="h1"
+              size="big"
+              bold
+              text={headerTitle}
+              numberLines={1}
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            {/* Global quick search */}
+            <div
+              className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl border w-64"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <Search
+                className="w-3.5 h-3.5 shrink-0"
+                style={{ color: 'var(--yambi-gray)' }}
+              />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={text_business_search}
+                onChange={(e) => dispatch(setTextBusinessSearch(e.target.value))}
+                placeholder={t('search')}
+                className="w-full bg-transparent text-xs outline-none"
+                style={{ color: 'var(--yambi-text)' }}
+              />
+              <span
+                className="text-[10px] font-mono px-1.5 py-0.5 rounded-md shrink-0"
+                style={{
+                  backgroundColor: 'var(--yambi-like-border)',
+                  color: 'var(--yambi-gray)',
+                }}
+              >
+                ⌘K
+              </span>
+            </div>
+
+            <YambiBadge tone={connected ? 'success' : 'error'}>
+              {connected ? t('online') : t('waiting_for_network')}
+            </YambiBadge>
+
+            {activeModule !== 'settings' && (
+              <Button
+                size="sm"
+                onClick={() => handleSelectBusinessSection('pos')}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('new_sale')}</span>
+              </Button>
+            )}
+          </div>
+        </header>
+
+        {/* Main Content Canvas */}
+        <main className="flex-1 overflow-y-auto p-5 sm:p-6">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={`${activeModule}-${activeBusinessSection}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="w-full max-w-7xl mx-auto"
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      <LogoutConfirmModal
+        open={logoutOpen}
+        onClose={() => setLogoutOpen(false)}
+      />
+    </div>
+  );
+};
+
+export default DesktopShell;
