@@ -175,16 +175,26 @@ export interface SaveArticleInput {
   item_name: string;
   item_description?: string;
   item_category?: string;
+  item_subcategory?: string;
   item_barcode?: string;
+  supplier?: string;
+  wholesale_content_number?: number;
+  wholesale_and_retail?: boolean;
   items_number_stock: number;
   items_number_warehouse: number;
   alert_low_stock: number;
   discount_percentage?: number;
+  discount_start_date?: string;
+  discount_end_date?: string;
+  manufacture_date?: string;
   expiry_date?: string;
+  marketplace_visibility?: number;
+  colors?: string[];
+  sizes?: string[];
   cost_price: number;
   selling_price: number;
   wholesale_price: number;
-  currencyCode: number; // 1=CDF, 2=USD, 3=EUR, etc.
+  currencyCode: number; // 1..50 (GLOBAL_CURRENCIES)
 }
 
 export const saveArticleWithPriceOfflineFirst = async (
@@ -202,12 +212,22 @@ export const saveArticleWithPriceOfflineFirst = async (
     item_name: input.item_name.trim(),
     description_item: input.item_description?.trim() || '',
     category: input.item_category?.trim() || '',
+    subcategory: input.item_subcategory?.trim() || '',
     barcode: input.item_barcode?.trim() || '',
+    supplier: input.supplier?.trim() || '',
+    wholesale_content_number: input.wholesale_content_number || 1,
+    item_type: input.wholesale_and_retail === false ? 0 : 1,
     items_number_stock: input.items_number_stock,
     items_number_warehouse: input.items_number_warehouse,
     alert_low_stock: input.alert_low_stock,
     discount_percentage: input.discount_percentage || 0,
+    discount_start_date: input.discount_start_date || '',
+    discount_end_date: input.discount_end_date || '',
+    manufacture_date: input.manufacture_date || '',
     expiry_date: input.expiry_date || '',
+    marketplace_visibility: input.marketplace_visibility ?? 0,
+    colors: JSON.stringify(input.colors || []),
+    sizes: JSON.stringify(input.sizes || []),
     item_active: 1,
     uploaded: 0,
     createdAt: now,
@@ -250,10 +270,18 @@ export const saveArticleWithPriceOfflineFirst = async (
         input.items_number_warehouse,
         input.alert_low_stock,
         input.discount_percentage || 0,
-        '',
-        '',
+        input.discount_start_date || '',
+        input.discount_end_date || '',
         input.expiry_date || '',
-        '{}',
+        JSON.stringify({
+          colors: input.colors || [],
+          sizes: input.sizes || [],
+          subcategory: input.item_subcategory || '',
+          supplier: input.supplier || '',
+          manufacture_date: input.manufacture_date || '',
+          wholesale_content_number: input.wholesale_content_number || 1,
+          marketplace_visibility: input.marketplace_visibility ?? 0,
+        }),
         1,
         0,
         JSON.stringify(itemPayload),
@@ -308,6 +336,43 @@ export const saveArticleWithPriceOfflineFirst = async (
   }
 
   return itemId;
+};
+
+export const deleteArticleOfflineFirst = async (
+  articleId: string,
+  businessId: string,
+  operatorPhone: string
+): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+
+  const now = new Date().toISOString();
+  await db.execute(
+    `UPDATE business_articles SET active = 2, uploaded = 0, updatedAt = $1 WHERE _id = $2`,
+    [now, articleId]
+  );
+
+  await db.execute(
+    `INSERT INTO sync_outbox (
+      entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      'item',
+      articleId,
+      'newItems',
+      JSON.stringify({
+        phone_number: operatorPhone,
+        items: [{ _id: articleId, business_id: businessId, item_active: 2, updatedAt: now }],
+      }),
+      0,
+      'pending',
+      now,
+      now,
+    ]
+  );
+
+  await refreshPendingOutboxBadge();
+  void flushSyncOutbox();
 };
 
 // ============================================================================
@@ -450,16 +515,21 @@ export const getSalesHistoryFromSqlite = async (
   const db = await getDb();
   if (!db || !businessId) return [];
 
-  const spClause = salesPointId ? ' AND sales_point_id = $2' : '';
+  const spClause = salesPointId
+    ? " AND (s.sales_point_id = $2 OR s.sales_point_id = '' OR s.sales_point_id IS NULL)"
+    : '';
   const params = salesPointId ? [businessId, salesPointId] : [businessId];
 
   const rows = await db.select<TSale[]>(
-    `SELECT _id, business_id, sales_point_id, item_id, item_name, quantity,
-            unit_price, total_price, discount, currency, type_sale, sale_operator,
-            buyer_name, buyer_phone, payment_method, status, uploaded, createdAt, updatedAt
-     FROM business_items_sale
-     WHERE business_id = $1 ${spClause} AND status != 2
-     ORDER BY createdAt DESC
+    `SELECT s._id, s.business_id, s.sales_point_id, s.item_id,
+            COALESCE(NULLIF(s.item_name, ''), a.item_name, s.item_id) AS item_name,
+            s.quantity, s.unit_price, s.total_price, s.discount, s.currency,
+            s.type_sale, s.sale_operator, s.buyer_name, s.buyer_phone,
+            s.payment_method, s.status, s.uploaded, s.createdAt, s.updatedAt
+     FROM business_items_sale s
+     LEFT JOIN business_articles a ON a._id = s.item_id
+     WHERE s.business_id = $1 ${spClause} AND s.status != 2
+     ORDER BY s.createdAt DESC
      LIMIT 300`,
     params
   );
@@ -468,6 +538,103 @@ export const getSalesHistoryFromSqlite = async (
     ...s,
     currency: renderCurrency(s.currency),
   }));
+};
+
+/**
+ * Soft-deletes (cancels) a sale offline-first:
+ * - Sets status = 2 in `business_items_sale`
+ * - Restores stock in `business_articles` & logs an inventory movement
+ * - Enqueues the cancelled sale in `sync_outbox` (`newSales` with `sale_active: 2`)
+ */
+export const deleteSaleOfflineFirst = async (
+  sale: TSale,
+  operatorPhone: string
+): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+
+  const now = new Date().toISOString();
+
+  await db.execute(
+    `UPDATE business_items_sale SET status = 2, uploaded = 0, updatedAt = $1 WHERE _id = $2`,
+    [now, sale._id]
+  );
+
+  // Restore article stock
+  const artRows = await db.select<Array<{ items_number_stock: number }>>(
+    `SELECT items_number_stock FROM business_articles WHERE _id = $1 LIMIT 1`,
+    [sale.item_id]
+  );
+  if (artRows.length > 0) {
+    const stockBefore = Number(artRows[0].items_number_stock || 0);
+    const stockAfter = stockBefore + (Number(sale.quantity) || 0);
+    await db.execute(
+      `UPDATE business_articles SET items_number_stock = $1, uploaded = 0, updatedAt = $2 WHERE _id = $3`,
+      [stockAfter, now, sale.item_id]
+    );
+
+    const movId = generateObjectId();
+    await db.execute(
+      `INSERT INTO inventory_movements (
+        _id, business_id, sales_point_id, item_id, movement_type, quantity,
+        stock_before, stock_after, warehouse_before, warehouse_after, reason,
+        operator_id, uploaded, raw_json, createdAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      [
+        movId,
+        sale.business_id,
+        sale.sales_point_id || '',
+        sale.item_id,
+        'sale_cancel',
+        sale.quantity,
+        stockBefore,
+        stockAfter,
+        0,
+        0,
+        `Cancelled sale ${sale._id}`,
+        operatorPhone,
+        0,
+        JSON.stringify({ cancelledSaleId: sale._id }),
+        now,
+      ]
+    );
+  }
+
+  // Enqueue cancellation over Socket.IO (`newSales` with `sale_active: 2`)
+  const cancelPayload = {
+    phone_number: operatorPhone,
+    items: [
+      {
+        _id: sale._id,
+        item_id: sale.item_id,
+        business_id: sale.business_id,
+        sales_point_id: sale.sales_point_id || '',
+        number: sale.quantity,
+        selling_price: sale.unit_price,
+        sale_active: 2,
+        updatedAt: now,
+      },
+    ],
+  };
+
+  await db.execute(
+    `INSERT INTO sync_outbox (
+      entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      'sale',
+      sale._id,
+      'newSales',
+      JSON.stringify(cancelPayload),
+      0,
+      'pending',
+      now,
+      now,
+    ]
+  );
+
+  await refreshPendingOutboxBadge();
+  void flushSyncOutbox();
 };
 
 // ============================================================================

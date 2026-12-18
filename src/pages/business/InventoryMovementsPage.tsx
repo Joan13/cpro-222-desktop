@@ -136,7 +136,7 @@ export const InventoryMovementsPage = () => {
             <TextSmallYambi text={t('inventory_movement_history')} />
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+          <div className="divide-y divide-[var(--yambi-border)]">
             {movements.map((m) => (
               <InventoryMovementRowItem key={m._id} movement={m} lang={lang} />
             ))}

@@ -16,7 +16,7 @@ import {
   TextSmallYambi,
   YambiText,
 } from '../../components/ui/YambiText';
-import { renderCurrency } from '../../config/Constants';
+import { GLOBAL_CURRENCIES, renderCurrency } from '../../config/Constants';
 import {
   saveBusinessOfflineFirst,
   saveSellsPointOfflineFirst,
@@ -33,8 +33,6 @@ import {
 } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TBusiness, TSellsPoint } from '../../types/types';
-
-const CURRENCY_OPTIONS = [1, 2, 3, 4, 5, 6];
 
 export const BusinessesPage = () => {
   const { t } = useTranslation();
@@ -95,6 +93,13 @@ export const BusinessesPage = () => {
     setBizCurrency(2);
     setBizModalOpen(true);
   };
+
+  const handleActivateBusiness = useCallback(
+    (id: string) => {
+      dispatch(setActiveBusinessId(id));
+    },
+    [dispatch]
+  );
 
   const openEditBusinessModal = useCallback((b: TBusiness) => {
     setEditingBiz(b);
@@ -182,7 +187,7 @@ export const BusinessesPage = () => {
             business={biz}
             isActive={biz._id === activeBusinessId}
             sellsPointsCount={spCounts[biz._id] || 0}
-            onActivate={(id) => dispatch(setActiveBusinessId(id))}
+            onActivate={handleActivateBusiness}
             onEdit={openEditBusinessModal}
           />
         ))}
@@ -346,8 +351,8 @@ export const BusinessesPage = () => {
                           <ChevronDown className="w-3.5 h-3.5 opacity-70" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        {CURRENCY_OPTIONS.map((code) => (
+                      <DropdownMenuContent align="start" className="max-h-64 overflow-y-auto">
+                        {GLOBAL_CURRENCIES.map((code) => (
                           <DropdownMenuItem
                             key={code}
                             onSelect={() => setBizCurrency(code)}

@@ -127,7 +127,7 @@ export const StaffPage = () => {
             <TextSmallYambi text={t('users')} />
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+          <div className="divide-y divide-[var(--yambi-border)]">
             {staff.map((m) => (
               <StaffRowItem key={m._id} member={m} onSelect={openEdit} />
             ))}

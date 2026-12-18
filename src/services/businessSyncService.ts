@@ -159,6 +159,15 @@ export const syncAllBusinessDataFromServer = async (
     const prices: Record<string, unknown>[] = Array.isArray(res.data.prices)
       ? res.data.prices
       : [];
+    const sales: Record<string, unknown>[] = Array.isArray(res.data.sales)
+      ? res.data.sales
+      : [];
+    const payments: Record<string, unknown>[] = Array.isArray(res.data.payments)
+      ? res.data.payments
+      : [];
+    const businessUsers: Record<string, unknown>[] = Array.isArray(res.data.users)
+      ? res.data.users
+      : [];
 
     for (const b of businesses) {
       if (parseInt(String(b.business_active ?? 1), 10) === 2) continue;
@@ -212,6 +221,103 @@ export const syncAllBusinessDataFromServer = async (
     }
 
     await upsertItemsAndPrices(items, prices);
+
+    for (const bu of businessUsers) {
+      const buId = String(bu._id || '');
+      if (!buId) continue;
+      await db.execute(
+        `INSERT OR REPLACE INTO business_users (
+          _id, business_id, sales_point_id, user_id, user_names, phone_number,
+          level, active, raw_json, createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [
+          buId,
+          String(bu.business_id || ''),
+          String(bu.sales_point_id || ''),
+          String(bu.user || bu.phone_number || ''),
+          String(bu.user_name || ''),
+          String(bu.phone_number || ''),
+          parseInt(String(bu.level ?? 0), 10) || 0,
+          parseInt(String(bu.user_active ?? 1), 10) || 1,
+          JSON.stringify(bu),
+          String(bu.createdAt || ''),
+          String(bu.updatedAt || ''),
+        ]
+      );
+    }
+
+    for (const s of sales) {
+      const saleId = String(s._id || '');
+      if (!saleId) continue;
+      const qty = parseNumericPrice(s.number ?? s.quantity ?? 1) || 1;
+      const unitPrice = parseNumericPrice(s.selling_price ?? s.unit_price ?? 0);
+      const totalPrice =
+        s.total_price !== undefined
+          ? parseNumericPrice(s.total_price)
+          : Number((qty * unitPrice).toFixed(2));
+      await db.execute(
+        `INSERT OR REPLACE INTO business_items_sale (
+          _id, business_id, sales_point_id, item_id, item_name, quantity,
+          unit_price, total_price, discount, currency, type_sale, sale_operator,
+          buyer_name, buyer_phone, payment_method, status, uploaded, raw_json,
+          createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+        [
+          saleId,
+          String(s.business_id || ''),
+          String(s.sales_point_id || ''),
+          String(s.item_id || ''),
+          String(s.item_name || ''),
+          qty,
+          unitPrice,
+          totalPrice,
+          parseNumericPrice(s.discount_price ?? s.discount ?? 0),
+          String(s.currency ?? '2'),
+          parseInt(String(s.type_sale ?? 0), 10) || 0,
+          String(s.sale_operator || ''),
+          String(s.buyer_name || ''),
+          String(s.buyer_phone || ''),
+          String(s.payment_method || 'cash'),
+          parseInt(String(s.sale_active ?? 1), 10) || 1,
+          1,
+          JSON.stringify(s),
+          String(s.createdAt || ''),
+          String(s.updatedAt || ''),
+        ]
+      );
+    }
+
+    for (const pay of payments) {
+      const payId = String(pay._id || '');
+      if (!payId) continue;
+      await db.execute(
+        `INSERT OR REPLACE INTO payments (
+          _id, business_id, sales_point_id, sale_id, reservation_id, amount,
+          currency, payment_method, payment_status, operator_id, notes,
+          uploaded, raw_json, createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [
+          payId,
+          String(pay.business_id || ''),
+          String(pay.sales_point_id || ''),
+          String(pay.sale_id || ''),
+          String(pay.reservation_id || ''),
+          parseNumericPrice(pay.amount ?? 0),
+          String(pay.currency ?? '2'),
+          String(pay.payment_method ?? 'cash'),
+          parseInt(String(pay.payment_status ?? 1), 10) || 1,
+          String(pay.agent_paid || ''),
+          typeof pay.payment_details === 'string'
+            ? pay.payment_details
+            : JSON.stringify(pay.payment_details || {}),
+          1,
+          JSON.stringify(pay),
+          String(pay.createdAt || ''),
+          String(pay.updatedAt || ''),
+        ]
+      );
+    }
+
     return true;
   } catch (err) {
     console.warn('[businessSyncService] check_data failed:', err);

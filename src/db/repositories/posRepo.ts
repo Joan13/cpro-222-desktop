@@ -16,6 +16,11 @@ export interface PosArticleWithPrice {
   items_number_warehouse: number;
   alert_low_stock: number;
   discount_percentage: number;
+  discount_start_date?: string;
+  discount_end_date?: string;
+  expiry_date?: string;
+  variants_json?: string;
+  raw_json?: string;
   selling_price: number;
   wholesale_price: number;
   cost_price: number;
@@ -64,6 +69,11 @@ interface RawArticleRow {
   items_number_warehouse: number;
   alert_low_stock: number;
   discount_percentage: number;
+  discount_start_date: string;
+  discount_end_date: string;
+  expiry_date: string;
+  variants_json: string;
+  raw_json: string;
 }
 
 interface RawPriceRow {
@@ -103,7 +113,12 @@ export const getPosArticlesFromSqlite = async (
       COALESCE(items_number_stock, 0) AS items_number_stock,
       COALESCE(items_number_warehouse, 0) AS items_number_warehouse,
       COALESCE(alert_low_stock, 5) AS alert_low_stock,
-      COALESCE(discount_percentage, 0) AS discount_percentage
+      COALESCE(discount_percentage, 0) AS discount_percentage,
+      COALESCE(discount_start_date, '') AS discount_start_date,
+      COALESCE(discount_end_date, '') AS discount_end_date,
+      COALESCE(expiry_date, '') AS expiry_date,
+      COALESCE(variants_json, '{}') AS variants_json,
+      COALESCE(raw_json, '{}') AS raw_json
      FROM business_articles
      WHERE business_id = $1 AND active != 2
      ORDER BY item_name ASC`,

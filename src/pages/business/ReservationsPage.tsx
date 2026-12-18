@@ -4,6 +4,7 @@ import { ChevronDown, Plus, RefreshCw, ShoppingBag, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ReservationRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
+import { DatePicker } from '../../components/ui/DatePicker';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +45,7 @@ export const ReservationsPage = () => {
   const [deposit, setDeposit] = useState('0');
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [saving, setSaving] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -88,10 +90,12 @@ export const ReservationsPage = () => {
         currency: selectedArticle.currency,
         buyerName,
         buyerPhone,
+        dueDate,
         operatorPhone: user.phone_number,
       });
       setBuyerName('');
       setBuyerPhone('');
+      setDueDate('');
       setQuantity('1');
       setDeposit('0');
       setModalOpen(false);
@@ -154,14 +158,14 @@ export const ReservationsPage = () => {
             <TextSmallYambi text={t('reservations')} />
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
+          <div className="divide-y divide-[var(--yambi-border)]">
             {reservations.map((r) => (
               <ReservationRowItem
                 key={r._id}
                 reservation={r}
                 lang={lang}
-                onComplete={(id) => void handleComplete(id)}
-                onCancel={(id) => void handleCancel(id)}
+                onComplete={handleComplete}
+                onCancel={handleCancel}
               />
             ))}
           </div>
@@ -283,6 +287,14 @@ export const ReservationsPage = () => {
                     color: 'var(--yambi-text)',
                   }}
                 />
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi uppercase weight="semibold" text={t('expiry_date')} />
+                  <DatePicker
+                    value={dueDate}
+                    onChange={setDueDate}
+                    placeholder={t('expiry_date')}
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

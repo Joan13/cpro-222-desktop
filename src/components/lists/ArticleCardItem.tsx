@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
-import { Package } from 'lucide-react';
+import { Images, Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { renderCurrency, resolveItemImageUrl } from '../../config/Constants';
+import { renderCurrency, resolveItemImageUrls } from '../../config/Constants';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
 import { YambiBadge, YambiCard } from '../ui/YambiCard';
 import { TextSmallYambi, YambiText } from '../ui/YambiText';
@@ -18,7 +18,8 @@ export const ArticleCardItem = memo(function ArticleCardItem({
   const { t } = useTranslation();
   const [imgFailed, setImgFailed] = useState(false);
 
-  const imgUrl = resolveItemImageUrl(article.item_image);
+  const imageUrls = resolveItemImageUrls(article.item_image);
+  const imgUrl = imageUrls[0] || '';
   const currencyLabel = renderCurrency(article.currency);
   const outOfStock = article.items_number_stock <= 0;
   const lowStock =
@@ -32,7 +33,7 @@ export const ArticleCardItem = memo(function ArticleCardItem({
       className="flex flex-col gap-3"
     >
       <div
-        className="w-full h-32 rounded-xl overflow-hidden flex items-center justify-center relative"
+        className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center relative"
         style={{ backgroundColor: 'var(--yambi-bg)' }}
       >
         {imgUrl && !imgFailed ? (
@@ -56,6 +57,14 @@ export const ArticleCardItem = memo(function ArticleCardItem({
             {outOfStock ? t('out_of_stock') : `${article.items_number_stock}`}
           </YambiBadge>
         </div>
+        {imageUrls.length > 1 && (
+          <div className="absolute bottom-2 right-2">
+            <YambiBadge tone="default" className="bg-black/65 text-white backdrop-blur-xs">
+              <Images className="w-3 h-3" />
+              <span>{imageUrls.length}</span>
+            </YambiBadge>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">
