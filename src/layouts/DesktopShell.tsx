@@ -28,8 +28,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
+import { isMacOS, WindowControls } from '../components/ui/WindowControls';
 import { YambiAvatar, YambiBadge } from '../components/ui/YambiCard';
 import { YambiText } from '../components/ui/YambiText';
+import { isTauriRuntime } from '../db/client';
 import {
   getBusinessesFromSqlite,
   getSellsPointsFromSqlite,
@@ -83,6 +85,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
   const [sellsPoints, setSellsPoints] = useState<TSellsPoint[]>([]);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const reserveMacTrafficLights = isTauriRuntime() && isMacOS();
 
   // Load businesses from local assemble.db
   useEffect(() => {
@@ -198,7 +201,10 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
     >
       {/* ==================== 1. FAR-LEFT NAVIGATION RAIL ==================== */}
       <aside
-        className="w-[68px] shrink-0 h-full border-r flex flex-col items-center justify-between py-4 z-20"
+        data-tauri-drag-region
+        className={`${
+          reserveMacTrafficLights ? 'w-[76px] pt-10' : 'w-[68px] pt-4'
+        } pb-4 shrink-0 h-full border-r flex flex-col items-center justify-between z-20`}
         style={{
           backgroundColor: 'var(--yambi-card)',
           borderColor: 'var(--yambi-border)',
@@ -367,8 +373,9 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
               borderColor: 'var(--yambi-border)',
             }}
           >
-            {/* Panel Header */}
+            {/* Panel Header (draggable window region) */}
             <div
+              data-tauri-drag-region
               className="h-[60px] px-4 border-b flex items-center justify-between shrink-0"
               style={{ borderColor: 'var(--yambi-border)' }}
             >
@@ -691,8 +698,9 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
 
       {/* ==================== 3. MAIN WORKSPACE (RIGHT) ==================== */}
       <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
-        {/* Contextual Top Header */}
+        {/* Contextual Top Header (draggable window region + integrated OS controls) */}
         <header
+          data-tauri-drag-region
           className="h-[60px] px-5 border-b flex items-center justify-between gap-4 shrink-0"
           style={{
             backgroundColor: 'var(--yambi-card)',
@@ -765,6 +773,8 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                 <span>{t('new_sale')}</span>
               </Button>
             )}
+
+            <WindowControls />
           </div>
         </header>
 

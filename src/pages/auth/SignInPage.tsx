@@ -21,6 +21,7 @@ import CountryPickerModal, {
 } from '../../components/ui/CountryPickerModal';
 import LanguageDropdown from '../../components/ui/LanguageDropdown';
 import OtpInput from '../../components/ui/OtpInput';
+import WindowControls from '../../components/ui/WindowControls';
 import {
   TextSmallYambi,
   TextTitleYambi,
@@ -327,8 +328,14 @@ export const SignInPage = () => {
         style={{ backgroundColor: 'var(--yambi-accent-2)' }}
       />
 
-      {/* Top utility bar: shadcn Language DropdownMenu + Theme Toggle */}
-      <div className="fixed top-4 right-4 z-20 flex items-center gap-2">
+      {/* Draggable top strip for frameless desktop window */}
+      <div
+        data-tauri-drag-region
+        className="fixed top-0 inset-x-0 h-11 z-10"
+      />
+
+      {/* Top utility bar: shadcn Language DropdownMenu + Theme Toggle + OS Window Controls */}
+      <div className="fixed top-3 right-3 z-20 flex items-center gap-2">
         <LanguageDropdown compact align="end" />
 
         <Button
@@ -344,6 +351,8 @@ export const SignInPage = () => {
             <Moon className="w-4 h-4" />
           )}
         </Button>
+
+        <WindowControls />
       </div>
 
       {/* Centered Responsive Auth Card */}
