@@ -12,7 +12,7 @@ import {
 } from '../../components/ui/dropdown-menu';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import { TextBigYambi, TextSmallYambi } from '../../components/ui/YambiText';
-import { renderCurrency } from '../../config/Constants';
+import { GLOBAL_CURRENCIES, renderCurrency } from '../../config/Constants';
 import {
   createExpenseOfflineFirst,
   deleteExpenseLocal,
@@ -23,8 +23,6 @@ import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TExpense } from '../../types/types';
-
-const CURRENCY_OPTIONS = [1, 2, 3, 4, 5, 6];
 
 export const ExpensesPage = () => {
   const { t } = useTranslation();
@@ -225,8 +223,8 @@ export const ExpensesPage = () => {
                         <ChevronDown className="w-3.5 h-3.5 opacity-70" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                      {CURRENCY_OPTIONS.map((code) => (
+                    <DropdownMenuContent align="start" className="max-h-64 overflow-y-auto">
+                      {GLOBAL_CURRENCIES.map((code) => (
                         <DropdownMenuItem
                           key={code}
                           onSelect={() => setCurrencyCode(code)}

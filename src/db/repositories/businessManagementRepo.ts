@@ -175,16 +175,26 @@ export interface SaveArticleInput {
   item_name: string;
   item_description?: string;
   item_category?: string;
+  item_subcategory?: string;
   item_barcode?: string;
+  supplier?: string;
+  wholesale_content_number?: number;
+  wholesale_and_retail?: boolean;
   items_number_stock: number;
   items_number_warehouse: number;
   alert_low_stock: number;
   discount_percentage?: number;
+  discount_start_date?: string;
+  discount_end_date?: string;
+  manufacture_date?: string;
   expiry_date?: string;
+  marketplace_visibility?: number;
+  colors?: string[];
+  sizes?: string[];
   cost_price: number;
   selling_price: number;
   wholesale_price: number;
-  currencyCode: number; // 1=CDF, 2=USD, 3=EUR, etc.
+  currencyCode: number; // 1..50 (GLOBAL_CURRENCIES)
 }
 
 export const saveArticleWithPriceOfflineFirst = async (
@@ -202,12 +212,22 @@ export const saveArticleWithPriceOfflineFirst = async (
     item_name: input.item_name.trim(),
     description_item: input.item_description?.trim() || '',
     category: input.item_category?.trim() || '',
+    subcategory: input.item_subcategory?.trim() || '',
     barcode: input.item_barcode?.trim() || '',
+    supplier: input.supplier?.trim() || '',
+    wholesale_content_number: input.wholesale_content_number || 1,
+    item_type: input.wholesale_and_retail === false ? 0 : 1,
     items_number_stock: input.items_number_stock,
     items_number_warehouse: input.items_number_warehouse,
     alert_low_stock: input.alert_low_stock,
     discount_percentage: input.discount_percentage || 0,
+    discount_start_date: input.discount_start_date || '',
+    discount_end_date: input.discount_end_date || '',
+    manufacture_date: input.manufacture_date || '',
     expiry_date: input.expiry_date || '',
+    marketplace_visibility: input.marketplace_visibility ?? 0,
+    colors: JSON.stringify(input.colors || []),
+    sizes: JSON.stringify(input.sizes || []),
     item_active: 1,
     uploaded: 0,
     createdAt: now,
@@ -250,10 +270,18 @@ export const saveArticleWithPriceOfflineFirst = async (
         input.items_number_warehouse,
         input.alert_low_stock,
         input.discount_percentage || 0,
-        '',
-        '',
+        input.discount_start_date || '',
+        input.discount_end_date || '',
         input.expiry_date || '',
-        '{}',
+        JSON.stringify({
+          colors: input.colors || [],
+          sizes: input.sizes || [],
+          subcategory: input.item_subcategory || '',
+          supplier: input.supplier || '',
+          manufacture_date: input.manufacture_date || '',
+          wholesale_content_number: input.wholesale_content_number || 1,
+          marketplace_visibility: input.marketplace_visibility ?? 0,
+        }),
         1,
         0,
         JSON.stringify(itemPayload),

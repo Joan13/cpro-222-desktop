@@ -1,0 +1,665 @@
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, ChevronDown, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import {
+  getCurrencyCodeFromLabel,
+  GLOBAL_CURRENCIES,
+  renderCurrency,
+} from '../../config/Constants';
+import { saveArticleWithPriceOfflineFirst } from '../../db/repositories/businessManagementRepo';
+import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
+import { useAppSelector } from '../../store/app/hooks';
+import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
+import { selectUser } from '../../store/reducers/userSlice';
+import { Button } from '../ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+import { Switch } from '../ui/switch';
+import { TextBigYambi, TextSmallYambi, YambiText } from '../ui/YambiText';
+
+const COLORS_LIST = [
+  '#F08080', '#CD5C5C', '#DC143C', '#8B0000', '#FF0000',
+  '#E0F7FA', '#87CEEB', '#4682B4', '#1E88E5', '#0D47A1', '#0000FF',
+  '#90EE90', '#32CD32', '#2E7D32', '#004D40', '#556B2F', '#008000',
+  '#FFF59D', '#FFD700', '#DAA520', '#B8860B',
+  '#FFA07A', '#FF7F50', '#D2B48C', '#8B4513',
+  '#FFB6C1', '#E1BEE7', '#9370DB', '#4A148C',
+  '#FFFFFF', '#E0E0E0', '#757575', '#212121', '#808080', '#000000',
+];
+
+const GENERAL_SIZES = [
+  'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL',
+  '28', '30', '32', '34', '36', '38', '40', '42', '43', '44', '45', '46',
+  'One Size',
+];
+
+const parseStringArray = (raw: unknown): string[] => {
+  if (Array.isArray(raw)) return raw.filter((v): v is string => typeof v === 'string');
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((v): v is string => typeof v === 'string');
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+interface EditArticleModalProps {
+  open: boolean;
+  article: PosArticleWithPrice | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export const EditArticleModal = ({
+  open,
+  article,
+  onClose,
+  onSaved,
+}: EditArticleModalProps) => {
+  const { t } = useTranslation();
+  const user = useAppSelector(selectUser);
+  const { activeBusinessId, activeSalesPointId } =
+    useAppSelector(selectPersistedApp);
+
+  // General
+  const [itemName, setItemName] = useState('');
+  const [itemDescription, setItemDescription] = useState('');
+  const [itemCategory, setItemCategory] = useState('');
+  const [itemSubcategory, setItemSubcategory] = useState('');
+  const [itemBarcode, setItemBarcode] = useState('');
+  const [supplier, setSupplier] = useState('');
+
+  // Pricing & Currency (all 50 currencies)
+  const [currencyCode, setCurrencyCode] = useState<number>(2);
+  const [wholesaleAndRetail, setWholesaleAndRetail] = useState(true);
+  const [wholesaleContentNumber, setWholesaleContentNumber] = useState('1');
+  const [sellingPrice, setSellingPrice] = useState('');
+  const [wholesalePrice, setWholesalePrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
+
+  // Stock
+  const [storeStock, setStoreStock] = useState('0');
+  const [warehouseStock, setWarehouseStock] = useState('0');
+  const [lowStockAlert, setLowStockAlert] = useState('5');
+
+  // Discount
+  const [discountPct, setDiscountPct] = useState('0');
+  const [discountStartDate, setDiscountStartDate] = useState('');
+  const [discountEndDate, setDiscountEndDate] = useState('');
+
+  // Dates & Marketplace visibility
+  const [manufactureDate, setManufactureDate] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [marketplaceVisible, setMarketplaceVisible] = useState(false);
+
+  // Variants
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
+
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+
+    if (!article) {
+      setItemName('');
+      setItemDescription('');
+      setItemCategory('');
+      setItemSubcategory('');
+      setItemBarcode('');
+      setSupplier('');
+      setCurrencyCode(2);
+      setWholesaleAndRetail(true);
+      setWholesaleContentNumber('1');
+      setSellingPrice('');
+      setWholesalePrice('');
+      setCostPrice('');
+      setStoreStock('0');
+      setWarehouseStock('0');
+      setLowStockAlert('5');
+      setDiscountPct('0');
+      setDiscountStartDate('');
+      setDiscountEndDate('');
+      setManufactureDate('');
+      setExpiryDate('');
+      setMarketplaceVisible(false);
+      setSelectedColors([]);
+      setSelectedSizes([]);
+      return;
+    }
+
+    let rawObj: Record<string, unknown> = {};
+    let variantsObj: Record<string, unknown> = {};
+    try {
+      rawObj = JSON.parse(article.raw_json || '{}') || {};
+    } catch {
+      rawObj = {};
+    }
+    try {
+      variantsObj = JSON.parse(article.variants_json || '{}') || {};
+    } catch {
+      variantsObj = {};
+    }
+
+    setItemName(article.item_name || '');
+    setItemDescription(article.item_description || String(rawObj.description_item || ''));
+    setItemCategory(article.item_category || '');
+    setItemSubcategory(String(variantsObj.subcategory || rawObj.subcategory || ''));
+    setItemBarcode(article.item_barcode || String(rawObj.barcode || ''));
+    setSupplier(String(variantsObj.supplier || rawObj.supplier || ''));
+    setCurrencyCode(getCurrencyCodeFromLabel(article.currency));
+    setWholesaleAndRetail(Number(rawObj.item_type ?? 1) !== 0);
+    setWholesaleContentNumber(
+      String(variantsObj.wholesale_content_number || rawObj.wholesale_content_number || 1)
+    );
+    setSellingPrice(String(article.selling_price || 0));
+    setWholesalePrice(String(article.wholesale_price || 0));
+    setCostPrice(String(article.cost_price || 0));
+    setStoreStock(String(article.items_number_stock || 0));
+    setWarehouseStock(String(article.items_number_warehouse || 0));
+    setLowStockAlert(String(article.alert_low_stock || 5));
+    setDiscountPct(String(article.discount_percentage || 0));
+    setDiscountStartDate((article.discount_start_date || '').slice(0, 10));
+    setDiscountEndDate((article.discount_end_date || '').slice(0, 10));
+    setManufactureDate(
+      String(variantsObj.manufacture_date || rawObj.manufacture_date || '').slice(0, 10)
+    );
+    setExpiryDate((article.expiry_date || '').slice(0, 10));
+    setMarketplaceVisible(
+      Number(variantsObj.marketplace_visibility ?? rawObj.marketplace_visibility ?? 0) === 1
+    );
+    setSelectedColors(parseStringArray(variantsObj.colors ?? rawObj.colors));
+    setSelectedSizes(parseStringArray(variantsObj.sizes ?? rawObj.sizes));
+  }, [article, open]);
+
+  const toggleColor = (hex: string) => {
+    setSelectedColors((prev) =>
+      prev.includes(hex) ? prev.filter((c) => c !== hex) : [...prev, hex]
+    );
+  };
+
+  const toggleSize = (size: string) => {
+    setSelectedSizes((prev) =>
+      prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]
+    );
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemName.trim() || !activeBusinessId) return;
+    setSaving(true);
+    try {
+      await saveArticleWithPriceOfflineFirst({
+        _id: article?._id,
+        business_id: activeBusinessId,
+        sales_point_id: activeSalesPointId,
+        operatorPhone: user.phone_number,
+        item_name: itemName,
+        item_description: itemDescription,
+        item_category: itemCategory,
+        item_subcategory: itemSubcategory,
+        item_barcode: itemBarcode,
+        supplier,
+        wholesale_and_retail: wholesaleAndRetail,
+        wholesale_content_number: Math.max(1, parseInt(wholesaleContentNumber, 10) || 1),
+        selling_price: parseFloat(sellingPrice) || 0,
+        wholesale_price: parseFloat(wholesalePrice) || parseFloat(sellingPrice) || 0,
+        cost_price: parseFloat(costPrice) || 0,
+        currencyCode,
+        items_number_stock: parseFloat(storeStock) || 0,
+        items_number_warehouse: parseFloat(warehouseStock) || 0,
+        alert_low_stock: parseFloat(lowStockAlert) || 5,
+        discount_percentage: parseFloat(discountPct) || 0,
+        discount_start_date: discountStartDate,
+        discount_end_date: discountEndDate,
+        manufacture_date: manufactureDate,
+        expiry_date: expiryDate,
+        marketplace_visibility: marketplaceVisible ? 1 : 0,
+        colors: selectedColors,
+        sizes: selectedSizes,
+      });
+      onSaved();
+      onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inputStyle = {
+    backgroundColor: 'var(--yambi-bg)',
+    borderColor: 'var(--yambi-border)',
+    color: 'var(--yambi-text)',
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => !saving && onClose()}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        >
+          <motion.form
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => void handleSubmit(e)}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border shadow-2xl p-6 flex flex-col gap-5"
+            style={{
+              backgroundColor: 'var(--yambi-modal-bg)',
+              borderColor: 'var(--yambi-border)',
+            }}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <TextBigYambi bold text={article ? t('edit') : t('add')} />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={saving}
+                onClick={onClose}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+
+            {/* 1. General Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2 flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('item_name')} />
+                <input
+                  type="text"
+                  required
+                  value={itemName}
+                  onChange={(e) => setItemName(e.target.value)}
+                  placeholder={t('item_name')}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div className="sm:col-span-2 flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('description')} />
+                <textarea
+                  rows={2}
+                  value={itemDescription}
+                  onChange={(e) => setItemDescription(e.target.value)}
+                  placeholder={t('enter_description')}
+                  className="w-full px-3.5 py-2 rounded-xl border text-sm outline-none resize-none"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('category')} />
+                <input
+                  type="text"
+                  value={itemCategory}
+                  onChange={(e) => setItemCategory(e.target.value)}
+                  placeholder={t('category')}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('subcategory')} />
+                <input
+                  type="text"
+                  value={itemSubcategory}
+                  onChange={(e) => setItemSubcategory(e.target.value)}
+                  placeholder={t('subcategory')}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text="Barcode" />
+                <input
+                  type="text"
+                  value={itemBarcode}
+                  onChange={(e) => setItemBarcode(e.target.value)}
+                  placeholder="EAN / SKU"
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('currency')} />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-between"
+                    >
+                      <span>{renderCurrency(currencyCode)}</span>
+                      <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-60 max-h-72 overflow-y-auto"
+                  >
+                    {GLOBAL_CURRENCIES.map((code) => {
+                      const iso = renderCurrency(code);
+                      const fullKey = `${iso.toLowerCase()}_full`;
+                      const fullLabel = t(fullKey, { defaultValue: '' });
+                      const selected = code === currencyCode;
+                      return (
+                        <DropdownMenuItem
+                          key={code}
+                          onSelect={() => setCurrencyCode(code)}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate text-xs">
+                            <strong>{iso}</strong>
+                            {fullLabel ? ` — ${fullLabel}` : ''}
+                          </span>
+                          {selected && (
+                            <Check
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: 'var(--yambi-btn-bg)' }}
+                            />
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+
+            {/* 2. Pricing & Wholesale */}
+            <div
+              className="pt-3 border-t flex flex-col gap-3"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <YambiText
+                  size="small"
+                  weight="semibold"
+                  text={`${t('retail')} & ${t('wholesale_quantity')}`}
+                />
+                <Switch
+                  checked={wholesaleAndRetail}
+                  onCheckedChange={setWholesaleAndRetail}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi uppercase weight="semibold" text={t('selling_price')} />
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    value={sellingPrice}
+                    onChange={(e) => setSellingPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                    style={inputStyle}
+                  />
+                </div>
+
+                {wholesaleAndRetail && (
+                  <div className="flex flex-col gap-1">
+                    <TextSmallYambi uppercase weight="semibold" text={t('wholesale_quantity')} />
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={wholesalePrice}
+                      onChange={(e) => setWholesalePrice(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                      style={inputStyle}
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi uppercase weight="semibold" text={t('total_cost_price')} />
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={costPrice}
+                    onChange={(e) => setCostPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                    style={inputStyle}
+                  />
+                </div>
+
+                {wholesaleAndRetail && (
+                  <div className="sm:col-span-3 flex flex-col gap-1">
+                    <TextSmallYambi
+                      uppercase
+                      weight="semibold"
+                      text={t('wholesale_content_number')}
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      value={wholesaleContentNumber}
+                      onChange={(e) => setWholesaleContentNumber(e.target.value)}
+                      className="w-full sm:w-48 px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                      style={inputStyle}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 3. Stock & Alert */}
+            <div
+              className="pt-3 border-t grid grid-cols-1 sm:grid-cols-3 gap-3"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('store')} />
+                <input
+                  type="number"
+                  min="0"
+                  value={storeStock}
+                  onChange={(e) => setStoreStock(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                  style={inputStyle}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('warehouse')} />
+                <input
+                  type="number"
+                  min="0"
+                  value={warehouseStock}
+                  onChange={(e) => setWarehouseStock(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                  style={inputStyle}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('low_stock_index')} />
+                <input
+                  type="number"
+                  min="0"
+                  value={lowStockAlert}
+                  onChange={(e) => setLowStockAlert(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                  style={inputStyle}
+                />
+              </div>
+            </div>
+
+            {/* 4. Discount & Dates */}
+            <div
+              className="pt-3 border-t grid grid-cols-1 sm:grid-cols-3 gap-3"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('discount_percentage')} />
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={discountPct}
+                  onChange={(e) => setDiscountPct(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                  style={inputStyle}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('discount_start_date')} />
+                <input
+                  type="date"
+                  value={discountStartDate}
+                  onChange={(e) => setDiscountStartDate(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
+                  style={inputStyle}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('discount_end_date')} />
+                <input
+                  type="date"
+                  value={discountEndDate}
+                  onChange={(e) => setDiscountEndDate(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
+                  style={inputStyle}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('manufacture_date')} />
+                <input
+                  type="date"
+                  value={manufactureDate}
+                  onChange={(e) => setManufactureDate(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
+                  style={inputStyle}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi uppercase weight="semibold" text={t('expiry_date')} />
+                <input
+                  type="date"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none"
+                  style={inputStyle}
+                />
+              </div>
+              <div className="flex items-end pb-2 justify-between gap-2">
+                <YambiText size="small" weight="semibold" text={t('marketplace')} />
+                <Switch
+                  checked={marketplaceVisible}
+                  onCheckedChange={setMarketplaceVisible}
+                />
+              </div>
+            </div>
+
+            {/* 5. Colors & Sizes Variants */}
+            <div
+              className="pt-3 border-t flex flex-col gap-3"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <div className="flex flex-col gap-1.5">
+                <TextSmallYambi uppercase weight="semibold" text={t('colors')} />
+                <div className="flex flex-wrap gap-1.5">
+                  {COLORS_LIST.map((hex) => {
+                    const active = selectedColors.includes(hex);
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => toggleColor(hex)}
+                        title={hex}
+                        className="w-6 h-6 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+                        style={{
+                          backgroundColor: hex,
+                          borderColor: active
+                            ? 'var(--yambi-btn-bg)'
+                            : 'var(--yambi-border)',
+                        }}
+                      >
+                        {active && (
+                          <Check
+                            className="w-3 h-3"
+                            style={{
+                              color:
+                                hex === '#FFFFFF' || hex === '#FFF59D' || hex === '#E0F7FA'
+                                  ? '#000000'
+                                  : '#FFFFFF',
+                            }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <TextSmallYambi uppercase weight="semibold" text={t('sizes')} />
+                <div className="flex flex-wrap gap-1.5">
+                  {GENERAL_SIZES.map((sz) => {
+                    const active = selectedSizes.includes(sz);
+                    return (
+                      <Button
+                        key={sz}
+                        type="button"
+                        size="sm"
+                        variant={active ? 'default' : 'outline'}
+                        onClick={() => toggleSize(sz)}
+                        className="h-7 px-2.5 text-xs"
+                      >
+                        {sz}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div
+              className="flex justify-end gap-2 pt-3 border-t"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={onClose}
+              >
+                {t('cancel')}
+              </Button>
+              <Button type="submit" size="sm" loading={saving}>
+                {t('save')}
+              </Button>
+            </div>
+          </motion.form>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+export default EditArticleModal;

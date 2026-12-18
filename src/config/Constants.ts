@@ -217,7 +217,7 @@ export const resolveItemImageUrl = (rawImages?: string | null): string => {
   return `${cleanBase}/items_images/${trimmed}`;
 };
 
-const CURRENCY_CODES: Record<number, string> = {
+export const CURRENCY_CODES: Record<number, string> = {
   1: 'CDF',
   2: 'USD',
   3: 'EUR',
@@ -242,7 +242,35 @@ const CURRENCY_CODES: Record<number, string> = {
   22: 'MZN',
   23: 'NAD',
   24: 'MWK',
+  25: 'SZL',
+  26: 'LSL',
+  27: 'SCR',
+  28: 'DZD',
+  29: 'LYD',
+  30: 'SDG',
+  31: 'GBP',
+  32: 'JPY',
+  33: 'CNY',
+  34: 'CHF',
+  35: 'CAD',
+  36: 'AUD',
+  37: 'INR',
+  38: 'BRL',
+  39: 'RUB',
+  40: 'KRW',
+  41: 'MXN',
+  42: 'SGD',
+  43: 'HKD',
+  44: 'NOK',
+  45: 'SEK',
+  46: 'DKK',
+  47: 'PLN',
+  48: 'THB',
+  49: 'AED',
+  50: 'SAR',
 };
+
+export const GLOBAL_CURRENCIES: number[] = Object.keys(CURRENCY_CODES).map(Number);
 
 export const renderCurrency = (currency: number | string): string => {
   if (typeof currency === 'string') {
@@ -255,6 +283,17 @@ export const renderCurrency = (currency: number | string): string => {
     return trimmed;
   }
   return CURRENCY_CODES[currency] || 'USD';
+};
+
+export const getCurrencyCodeFromLabel = (label?: string | number): number => {
+  if (typeof label === 'number' && CURRENCY_CODES[label]) return label;
+  const trimmed = String(label || '').trim().toUpperCase();
+  const asNum = Number(trimmed);
+  if (!Number.isNaN(asNum) && CURRENCY_CODES[asNum]) return asNum;
+  for (const [id, code] of Object.entries(CURRENCY_CODES)) {
+    if (code === trimmed) return Number(id);
+  }
+  return 2; // Default USD
 };
 
 export const copyToClipboard = async (text: string): Promise<boolean> => {
