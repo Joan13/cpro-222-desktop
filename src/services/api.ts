@@ -1,8 +1,8 @@
 import axios from 'axios';
-import { REMOTE_HOST } from '../config/env';
+import { remote_host } from '../config/Constants';
 
 export const apiClient = axios.create({
-  baseURL: REMOTE_HOST,
+  baseURL: remote_host,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',

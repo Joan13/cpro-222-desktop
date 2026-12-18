@@ -1,14 +1,14 @@
-export const REMOTE_HOST =
-  import.meta.env.VITE_REMOTE_HOST || 'https://server.yambi.net';
-
-export const REMOTE_HOST_WS =
-  import.meta.env.VITE_REMOTE_HOST_WS || 'wss://server.yambi.net';
-
-export const SMS_API_ID = import.meta.env.VITE_SMS_API_ID || '';
-export const SMS_API_PASSWORD = import.meta.env.VITE_SMS_API_PASSWORD || '';
-
-export const SQLITE_DB_NAME = 'assemble.db';
-export const SQLITE_DB_URL = `sqlite:${SQLITE_DB_NAME}`;
-
-export const APP_NAME = 'Yambi';
-export const APP_VERSION = '0.1.0';
+// Re-exports from centralized Constants.ts (mirrors mobile GlobalVariables.ts)
+export {
+  remote_host as REMOTE_HOST,
+  remote_host_server as REMOTE_HOST_SERVER,
+  remote_host_web_socket as REMOTE_HOST_WS,
+  media_url as MEDIA_URL,
+  socket_path as SOCKET_PATH,
+  SMS_API_ID,
+  SMS_API_PASSWORD,
+  SQLITE_DB_NAME,
+  SQLITE_DB_URL,
+  APP_NAME,
+  APP_VERSION,
+} from './Constants';

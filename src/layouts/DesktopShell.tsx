@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Building2,
+  Loader2,
   LogOut,
   MapPin,
   Moon,
@@ -23,6 +24,7 @@ import {
   getBusinessesFromSqlite,
   getSellsPointsFromSqlite,
 } from '../db/repositories/businessRepo';
+import { triggerManualSync } from '../services/syncEngine';
 import {
   BUSINESS_SECTIONS,
   YAMBI_MODULES,
@@ -60,6 +62,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
     activeModule,
     activeBusinessSection,
     connected,
+    isSyncing,
     syncPendingCount,
     text_business_search,
   } = useAppSelector(selectApp);
@@ -245,16 +248,20 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
 
         {/* Bottom: Sync status, Theme toggle, Settings, Profile */}
         <div className="flex flex-col items-center gap-2.5 w-full px-2">
-          {/* Online/Offline indicator */}
-          <div
+          {/* Online/Offline & clickable manual sync indicator */}
+          <button
+            type="button"
+            onClick={() => void triggerManualSync()}
             title={connected ? t('online') : t('waiting_for_network')}
-            className="relative w-9 h-9 rounded-xl flex items-center justify-center border"
+            className="relative w-9 h-9 rounded-xl flex items-center justify-center border hover:opacity-80 transition-opacity cursor-pointer"
             style={{
               borderColor: 'var(--yambi-border)',
               color: connected ? 'var(--yambi-success)' : 'var(--yambi-error)',
             }}
           >
-            {connected ? (
+            {isSyncing ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : connected ? (
               <Wifi className="w-4 h-4" />
             ) : (
               <WifiOff className="w-4 h-4" />
@@ -270,7 +277,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                 {syncPendingCount}
               </span>
             )}
-          </div>
+          </button>
 
           <button
             type="button"

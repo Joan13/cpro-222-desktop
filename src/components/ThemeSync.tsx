@@ -12,6 +12,7 @@ import {
   getStoredUserFromSqlite,
 } from '../db/repositories/authRepo';
 import { connectSocket, disconnectSocket } from '../services/socket';
+import { flushSyncOutbox } from '../services/syncEngine';
 
 /**
  * Synchronizes global desktop runtime state:
@@ -24,7 +25,7 @@ export const ThemeSync = () => {
   const dispatch = useAppDispatch();
   const theme = useAppSelector(selectTheme);
   const { langApp } = useAppSelector(selectPersistedApp);
-  const { connected } = useAppSelector(selectApp);
+  const { connected, socketConnected } = useAppSelector(selectApp);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const user = useAppSelector(selectUser);
 
@@ -82,6 +83,13 @@ export const ThemeSync = () => {
       disconnectSocket();
     }
   }, [isAuthenticated, connected, user.user_id]);
+
+  // Automatically flush offline sync_outbox when online & socket connected
+  useEffect(() => {
+    if (isAuthenticated && connected && socketConnected) {
+      void flushSyncOutbox();
+    }
+  }, [isAuthenticated, connected, socketConnected]);
 
   return null;
 };

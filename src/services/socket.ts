@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
-import { REMOTE_HOST_WS } from '../config/env';
+import { remote_host_server, socket_path } from '../config/Constants';
 import store from '../store/app/store';
 import { setSocketConnected } from '../store/reducers/appSlice';
 
@@ -7,7 +7,8 @@ let socketInstance: Socket | null = null;
 
 export const getSocket = (): Socket => {
   if (!socketInstance) {
-    socketInstance = io(REMOTE_HOST_WS, {
+    socketInstance = io(remote_host_server, {
+      path: socket_path,
       transports: ['websocket', 'polling'],
       autoConnect: false,
       reconnection: true,
