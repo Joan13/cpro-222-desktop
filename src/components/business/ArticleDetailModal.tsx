@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Package,
   Pencil,
@@ -13,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import {
   copyToClipboard,
   renderCurrency,
-  resolveItemImageUrl,
+  resolveItemImageUrls,
 } from '../../config/Constants';
 import { deleteArticleOfflineFirst } from '../../db/repositories/businessManagementRepo';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
@@ -46,17 +48,44 @@ export const ArticleDetailModal = ({
   const { t } = useTranslation();
   const user = useAppSelector(selectUser);
 
-  const [imgFailed, setImgFailed] = useState(false);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const imageUrls = useMemo(
+    () => (article ? resolveItemImageUrls(article.item_image) : []),
+    [article]
+  );
+  const validImages = useMemo(
+    () => imageUrls.filter((u) => !failedUrls[u]),
+    [failedUrls, imageUrls]
+  );
+
   useEffect(() => {
-    setImgFailed(false);
+    setActivePhotoIndex(0);
+    setFailedUrls({});
     setConfirmingDelete(false);
     setDeleting(false);
     setCopied(false);
   }, [article?._id]);
+
+  // Arrow key navigation for multi-photo gallery
+  useEffect(() => {
+    if (!article || validImages.length <= 1) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') {
+        setActivePhotoIndex((prev) => (prev + 1) % validImages.length);
+      } else if (e.key === 'ArrowLeft') {
+        setActivePhotoIndex(
+          (prev) => (prev - 1 + validImages.length) % validImages.length
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [article, validImages.length]);
 
   const handleCopyId = async () => {
     if (!article) return;
@@ -83,7 +112,9 @@ export const ArticleDetailModal = ({
     }
   };
 
-  const imgUrl = article ? resolveItemImageUrl(article.item_image) : '';
+  const activeImgUrl =
+    validImages[Math.min(activePhotoIndex, Math.max(0, validImages.length - 1))] ||
+    '';
   const currency = article ? renderCurrency(article.currency) : 'USD';
   const outOfStock = (article?.items_number_stock || 0) <= 0;
   const lowStock =
@@ -155,21 +186,97 @@ export const ArticleDetailModal = ({
               </Button>
             </div>
 
-            {/* Image Preview */}
-            {imgUrl && !imgFailed && (
-              <div
-                className="w-full h-48 rounded-2xl overflow-hidden border flex items-center justify-center"
-                style={{
-                  backgroundColor: 'var(--yambi-bg)',
-                  borderColor: 'var(--yambi-border)',
-                }}
-              >
-                <img
-                  src={imgUrl}
-                  alt={article.item_name}
-                  onError={() => setImgFailed(true)}
-                  className="w-full h-full object-contain"
-                />
+            {/* Interactive Multi-Photo Gallery */}
+            {validImages.length > 0 && (
+              <div className="flex flex-col gap-2.5">
+                <div
+                  className="w-full h-64 rounded-2xl overflow-hidden border flex items-center justify-center relative"
+                  style={{
+                    backgroundColor: 'var(--yambi-bg)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  <AnimatePresence mode="wait">
+                    <motion.img
+                      key={activeImgUrl}
+                      src={activeImgUrl}
+                      alt={article.item_name}
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.18 }}
+                      onError={() =>
+                        setFailedUrls((prev) => ({ ...prev, [activeImgUrl]: true }))
+                      }
+                      className="w-full h-full object-contain"
+                    />
+                  </AnimatePresence>
+
+                  {validImages.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActivePhotoIndex(
+                            (prev) =>
+                              (prev - 1 + validImages.length) %
+                              validImages.length
+                          )
+                        }
+                        aria-label="Previous photo"
+                        className="absolute left-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center hover:bg-black/75 transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActivePhotoIndex(
+                            (prev) => (prev + 1) % validImages.length
+                          )
+                        }
+                        aria-label="Next photo"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/55 text-white flex items-center justify-center hover:bg-black/75 transition-colors cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+
+                      <span className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-black/65 text-white">
+                        {activePhotoIndex + 1} / {validImages.length}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {/* Clickable Square Thumbnail Strip */}
+                {validImages.length > 1 && (
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {validImages.map((url, idx) => {
+                      const isActive = idx === activePhotoIndex;
+                      return (
+                        <button
+                          key={url}
+                          type="button"
+                          onClick={() => setActivePhotoIndex(idx)}
+                          className="w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer"
+                          style={{
+                            borderColor: isActive
+                              ? 'var(--yambi-btn-bg)'
+                              : 'var(--yambi-border)',
+                            opacity: isActive ? 1 : 0.65,
+                          }}
+                        >
+                          <img
+                            src={url}
+                            alt={`${article.item_name} ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 

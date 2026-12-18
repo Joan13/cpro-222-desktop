@@ -178,43 +178,59 @@ export const resolveProfileImageUrl = (userProfile?: string | null): string => {
 };
 
 /**
- * Resolves an article's `images` field (single filename, comma-separated, or JSON array)
- * into the full Yambi item image URL (mirrors mobile: `${media_url}/items_images/${firstImg}`).
+ * Resolves ALL image URLs from an article's `images` field (single filename,
+ * comma-separated list, or JSON array) into full Yambi item image URLs.
  */
-export const resolveItemImageUrl = (rawImages?: string | null): string => {
-  if (!rawImages) return '';
-  let trimmed = rawImages.trim();
-  if (!trimmed || trimmed === '[]' || trimmed === 'null') return '';
+export const resolveItemImageUrls = (rawImages?: string | null): string[] => {
+  if (!rawImages) return [];
+  const trimmed = rawImages.trim();
+  if (!trimmed || trimmed === '[]' || trimmed === 'null') return [];
 
-  // Handle JSON array string e.g. '["img1.jpg","img2.jpg"]'
+  let entries: string[] = [];
   if (trimmed.startsWith('[')) {
     try {
       const parsed = JSON.parse(trimmed);
-      if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
-        trimmed = parsed[0].trim();
-      } else {
-        return '';
+      if (Array.isArray(parsed)) {
+        entries = parsed
+          .filter((v): v is string => typeof v === 'string')
+          .map((s) => s.trim())
+          .filter(Boolean);
       }
     } catch {
-      // Fall through to string handling
+      entries = [];
     }
   } else if (trimmed.includes(',')) {
-    trimmed = trimmed.split(',')[0].trim();
+    entries = trimmed
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } else {
+    entries = [trimmed];
   }
 
-  if (!trimmed) return '';
-  if (
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('data:')
-  ) {
-    return trimmed;
-  }
-  if (trimmed.includes('/')) {
-    return resolveMediaUrl(trimmed);
-  }
   const cleanBase = media_url.replace(/\/+$/, '');
-  return `${cleanBase}/items_images/${trimmed}`;
+  return entries.map((entry) => {
+    if (
+      entry.startsWith('http://') ||
+      entry.startsWith('https://') ||
+      entry.startsWith('data:')
+    ) {
+      return entry;
+    }
+    if (entry.includes('/')) {
+      return resolveMediaUrl(entry);
+    }
+    return `${cleanBase}/items_images/${entry}`;
+  });
+};
+
+/**
+ * Resolves the first image URL from an article's `images` field
+ * (mirrors mobile: `${media_url}/items_images/${firstImg}`).
+ */
+export const resolveItemImageUrl = (rawImages?: string | null): string => {
+  const urls = resolveItemImageUrls(rawImages);
+  return urls[0] || '';
 };
 
 export const CURRENCY_CODES: Record<number, string> = {

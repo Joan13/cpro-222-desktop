@@ -46,7 +46,7 @@ export const PosArticleCardItem = memo(function PosArticleCardItem({
       >
         <div className="flex flex-col gap-2">
           <div
-            className="w-full h-24 rounded-xl overflow-hidden flex items-center justify-center relative"
+            className="w-full aspect-square rounded-xl overflow-hidden flex items-center justify-center relative"
             style={{ backgroundColor: 'var(--yambi-bg)' }}
           >
             {imgUrl && !imgFailed ? (
