@@ -381,3 +381,25 @@ export interface TSyncOutboxItem {
   created_at: string;
   updated_at: string;
 }
+
+export interface TGroupedTransaction {
+  _id: string;
+  receipt_number: string;
+  business_id: string;
+  sales_point_id?: string;
+  /** JSON-stringified array of sale `_id`s (e.g. '["sale1","sale2"]') */
+  transactions: string;
+  /** JSON-stringified array of payment `_id`s */
+  payments?: string;
+  /** JSON-stringified map of totals per currency (e.g. '{"USD":50,"CDF":15000}') */
+  totals_by_currency: string;
+  discount_percentage?: number;
+  payment_method: string;
+  buyer_name?: string;
+  buyer_phone?: string;
+  sale_operator?: string;
+  status: number;
+  uploaded: number;
+  createdAt: string;
+  updatedAt?: string;
+}

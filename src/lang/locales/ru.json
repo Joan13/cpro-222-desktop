@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "Показать ещё (осталось {count})",
   "wa_stickers_import_alert_title": "Импорт",
   "wa_stickers_invalid_files_error": "Некоторые файлы не являются допустимыми стикерами.",
-  "wa_stickers_none_found": "В этой папке не найдено стикеров (.webp)."
+  "wa_stickers_none_found": "В этой папке не найдено стикеров (.webp).",
+  "grouped_receipts": "Сводные чеки"
 }

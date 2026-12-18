@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "もっと見る（残り {count} 個）",
   "wa_stickers_import_alert_title": "インポート",
   "wa_stickers_invalid_files_error": "一部のファイルは有効なスタンプではありません。",
-  "wa_stickers_none_found": "このフォルダにスタンプ (.webp) が見つかりませんでした。"
+  "wa_stickers_none_found": "このフォルダにスタンプ (.webp) が見つかりませんでした。",
+  "grouped_receipts": "まとめ領収書"
 }

@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "अधिक दाखवा ({count} शिल्लक)",
   "wa_stickers_import_alert_title": "आयात",
   "wa_stickers_invalid_files_error": "काही फायली वैध स्टिकर्स नाहीत.",
-  "wa_stickers_none_found": "या फोल्डरमध्ये कोणतेही स्टिकर्स (.webp) सापडले नाहीत."
+  "wa_stickers_none_found": "या फोल्डरमध्ये कोणतेही स्टिकर्स (.webp) सापडले नाहीत.",
+  "grouped_receipts": "एकत्रित पावत्या"
 }

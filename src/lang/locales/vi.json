@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "Hiển thị thêm (còn {count})",
   "wa_stickers_import_alert_title": "Nhập",
   "wa_stickers_invalid_files_error": "Một số tệp không phải là nhãn dán hợp lệ.",
-  "wa_stickers_none_found": "Không tìm thấy nhãn dán (.webp) nào trong thư mục này."
+  "wa_stickers_none_found": "Không tìm thấy nhãn dán (.webp) nào trong thư mục này.",
+  "grouped_receipts": "Hóa đơn gộp"
 }

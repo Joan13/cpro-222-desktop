@@ -84,8 +84,8 @@ export const PosCheckoutPage = () => {
   const [buyerPhone, setBuyerPhone] = useState('');
   const [isValidating, setIsValidating] = useState(false);
   const [checkoutToast, setCheckoutToast] = useState<{
-    total: number;
-    currency: string;
+    totalsByCurrency: Record<string, number>;
+    receiptNumber: string;
     count: number;
   } | null>(null);
 
@@ -210,23 +210,39 @@ export const PosCheckoutPage = () => {
     [dispatch]
   );
 
-  // Cart totals
-  const subtotal = useMemo(() => {
-    return posCart.reduce((acc, item) => {
-      const line =
+  // Multi-currency cart totals (grouped by each item's real currency)
+  const discountPct = Math.max(0, Math.min(100, parseFloat(globalDiscount) || 0));
+
+  const currencyTotals = useMemo(() => {
+    const map = new Map<string, { subtotal: number; total: number }>();
+    for (const item of posCart) {
+      const cur = renderCurrency(item.currency || businessCurrency);
+      const lineSub =
         item.unit_price *
         item.quantity *
         (1 - Math.max(0, Math.min(100, item.discount || 0)) / 100);
-      return acc + line;
-    }, 0);
-  }, [posCart]);
+      const lineNet = lineSub * (1 - discountPct / 100);
+      const prev = map.get(cur) || { subtotal: 0, total: 0 };
+      map.set(cur, {
+        subtotal: Number((prev.subtotal + lineSub).toFixed(2)),
+        total: Number((prev.total + lineNet).toFixed(2)),
+      });
+    }
+    return Array.from(map.entries()).map(([currency, vals]) => ({
+      currency,
+      subtotal: vals.subtotal,
+      total: vals.total,
+    }));
+  }, [businessCurrency, discountPct, posCart]);
 
-  const discountPct = Math.max(0, Math.min(100, parseFloat(globalDiscount) || 0));
-  const grandTotal = Number((subtotal * (1 - discountPct / 100)).toFixed(2));
+  const singleCurrencyTotal =
+    currencyTotals.length === 1 ? currencyTotals[0] : null;
   const receivedNum = parseFloat(cashReceived) || 0;
   const changeDue =
-    paymentMethod === 'cash' && receivedNum > grandTotal
-      ? Number((receivedNum - grandTotal).toFixed(2))
+    paymentMethod === 'cash' &&
+    singleCurrencyTotal &&
+    receivedNum > singleCurrencyTotal.total
+      ? Number((receivedNum - singleCurrencyTotal.total).toFixed(2))
       : 0;
 
   const handleValidateCheckout = useCallback(async () => {
@@ -254,8 +270,8 @@ export const PosCheckoutPage = () => {
       setBuyerPhone('');
 
       setCheckoutToast({
-        total: result.totalAmount,
-        currency: businessCurrency,
+        totalsByCurrency: result.totalsByCurrency,
+        receiptNumber: result.receiptNumber,
         count: result.saleIds.length,
       });
       setTimeout(() => setCheckoutToast(null), 4000);
@@ -451,7 +467,11 @@ export const PosCheckoutPage = () => {
                     text={t('completed_sales')}
                   />
                   <TextSmallYambi
-                    text={`${checkoutToast.count} · ${checkoutToast.total.toLocaleString()} ${checkoutToast.currency}`}
+                    text={`${checkoutToast.receiptNumber} · ${Object.entries(
+                      checkoutToast.totalsByCurrency
+                    )
+                      .map(([c, v]) => `${v.toLocaleString()} ${c}`)
+                      .join(' + ')}`}
                   />
                 </div>
               </YambiCard>
@@ -603,7 +623,11 @@ export const PosCheckoutPage = () => {
                   min={0}
                   value={cashReceived}
                   onChange={(e) => setCashReceived(e.target.value)}
-                  placeholder={String(grandTotal)}
+                  placeholder={
+                    singleCurrencyTotal
+                      ? `${singleCurrencyTotal.total} ${singleCurrencyTotal.currency}`
+                      : '0'
+                  }
                   className="w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none"
                   style={{
                     backgroundColor: 'var(--yambi-bg)',
@@ -615,7 +639,7 @@ export const PosCheckoutPage = () => {
             )}
           </div>
 
-          {/* Totals Summary */}
+          {/* Multi-Currency Totals Summary */}
           <div
             className="rounded-2xl p-3.5 flex flex-col gap-1.5 border"
             style={{
@@ -623,16 +647,30 @@ export const PosCheckoutPage = () => {
               borderColor: 'var(--yambi-border)',
             }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between gap-2">
               <TextSmallYambi text={t('subtotal')} />
-              <YambiText
-                size="small"
-                weight="semibold"
-                className="font-mono"
-                text={`${subtotal.toLocaleString()} ${businessCurrency}`}
-              />
+              <div className="flex flex-col items-end">
+                {currencyTotals.length === 0 ? (
+                  <YambiText
+                    size="small"
+                    weight="semibold"
+                    className="font-mono"
+                    text={`0 ${businessCurrency}`}
+                  />
+                ) : (
+                  currencyTotals.map((ct) => (
+                    <YambiText
+                      key={`sub-${ct.currency}`}
+                      size="small"
+                      weight="semibold"
+                      className="font-mono"
+                      text={`${ct.subtotal.toLocaleString()} ${ct.currency}`}
+                    />
+                  ))
+                )}
+              </div>
             </div>
-            {changeDue > 0 && (
+            {changeDue > 0 && singleCurrencyTotal && (
               <div className="flex items-center justify-between">
                 <TextSmallYambi text={t('payed_cash')} />
                 <YambiText
@@ -640,20 +678,33 @@ export const PosCheckoutPage = () => {
                   color="success"
                   bold
                   className="font-mono"
-                  text={`+${changeDue.toLocaleString()} ${businessCurrency}`}
+                  text={`+${changeDue.toLocaleString()} ${singleCurrencyTotal.currency}`}
                 />
               </div>
             )}
             <div
-              className="flex items-center justify-between pt-2 mt-1 border-t"
+              className="flex items-start justify-between gap-2 pt-2 mt-1 border-t"
               style={{ borderColor: 'var(--yambi-border)' }}
             >
               <TextBigYambi bold text={t('total_amount')} />
-              <TextTitleYambi
-                color="high"
-                className="font-mono"
-                text={`${grandTotal.toLocaleString()} ${businessCurrency}`}
-              />
+              <div className="flex flex-col items-end">
+                {currencyTotals.length === 0 ? (
+                  <TextTitleYambi
+                    color="high"
+                    className="font-mono"
+                    text={`0 ${businessCurrency}`}
+                  />
+                ) : (
+                  currencyTotals.map((ct) => (
+                    <TextTitleYambi
+                      key={`tot-${ct.currency}`}
+                      color="high"
+                      className="font-mono"
+                      text={`${ct.total.toLocaleString()} ${ct.currency}`}
+                    />
+                  ))
+                )}
+              </div>
             </div>
           </div>
 

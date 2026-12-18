@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "แสดงเพิ่มเติม (เหลือ {count})",
   "wa_stickers_import_alert_title": "นำเข้า",
   "wa_stickers_invalid_files_error": "บางไฟล์ไม่ใช่สติกเกอร์ที่ถูกต้อง",
-  "wa_stickers_none_found": "ไม่พบสติกเกอร์ (.webp) ในโฟลเดอร์นี้"
+  "wa_stickers_none_found": "ไม่พบสติกเกอร์ (.webp) ในโฟลเดอร์นี้",
+  "grouped_receipts": "ใบเสร็จรวม"
 }

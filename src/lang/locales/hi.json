@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "और दिखाएँ ({count} शेष)",
   "wa_stickers_import_alert_title": "आयात",
   "wa_stickers_invalid_files_error": "कुछ फ़ाइलें मान्य स्टिकर नहीं हैं।",
-  "wa_stickers_none_found": "इस फ़ोल्डर में कोई स्टिकर (.webp) नहीं मिला।"
+  "wa_stickers_none_found": "इस फ़ोल्डर में कोई स्टिकर (.webp) नहीं मिला।",
+  "grouped_receipts": "समूहीकृत रसीदें"
 }

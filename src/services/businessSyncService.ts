@@ -1,5 +1,6 @@
 import apiClient from './api';
 import { getDb } from '../db/client';
+import { upsertGroupedTransactionsInSqlite } from '../db/repositories/groupedTransactionsRepo';
 
 const parseNumericPrice = (val: unknown): number => {
   if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
@@ -168,6 +169,11 @@ export const syncAllBusinessDataFromServer = async (
     const businessUsers: Record<string, unknown>[] = Array.isArray(res.data.users)
       ? res.data.users
       : [];
+    const groupedTransactions: Record<string, unknown>[] = Array.isArray(
+      res.data.grouped_transactions
+    )
+      ? res.data.grouped_transactions
+      : [];
 
     for (const b of businesses) {
       if (parseInt(String(b.business_active ?? 1), 10) === 2) continue;
@@ -317,6 +323,8 @@ export const syncAllBusinessDataFromServer = async (
         ]
       );
     }
+
+    await upsertGroupedTransactionsInSqlite(groupedTransactions);
 
     return true;
   } catch (err) {

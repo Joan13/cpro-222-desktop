@@ -7,6 +7,7 @@ import {
   getPendingOutboxCount,
   saveUserToSqlite,
 } from '../db/repositories/authRepo';
+import { upsertGroupedTransactionsInSqlite } from '../db/repositories/groupedTransactionsRepo';
 import type { AppDispatch } from '../store/app/store';
 import { resetAppTransientState } from '../store/reducers/appSlice';
 import {
@@ -305,6 +306,11 @@ export const syncAuthPayloadToSqliteAndStore = async ({
   const payments: Record<string, unknown>[] = Array.isArray(data?.payments)
     ? data.payments
     : [];
+  const groupedTransactions: Record<string, unknown>[] = Array.isArray(
+    data?.grouped_transactions
+  )
+    ? data.grouped_transactions
+    : [];
 
   const resolvedUserId = String(
     assemble._id || assemble.user_id || assemble.phone_number || ''
@@ -589,6 +595,7 @@ export const syncAuthPayloadToSqliteAndStore = async ({
         ]
       );
     }
+    await upsertGroupedTransactionsInSqlite(groupedTransactions);
     } catch (err) {
       console.error('[authService] SQLite hydration error:', err);
     }

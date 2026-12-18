@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "显示更多（剩余 {count} 个）",
   "wa_stickers_import_alert_title": "导入",
   "wa_stickers_invalid_files_error": "部分文件不是有效的贴纸。",
-  "wa_stickers_none_found": "在此文件夹中未找到贴纸 (.webp)。"
+  "wa_stickers_none_found": "在此文件夹中未找到贴纸 (.webp)。",
+  "grouped_receipts": "合并收据"
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Receipt, RefreshCw, Search, ShoppingCart } from 'lucide-react';
+import { Layers, Receipt, RefreshCw, Search, ShoppingCart } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import GroupedReceiptDetailModal from '../../components/business/GroupedReceiptDetailModal';
 import SaleDetailModal from '../../components/business/SaleDetailModal';
-import { SaleRowItem } from '../../components/lists';
+import { GroupedReceiptRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
@@ -11,6 +12,11 @@ import {
   YambiText,
 } from '../../components/ui/YambiText';
 import { getSalesHistoryFromSqlite } from '../../db/repositories/businessManagementRepo';
+import {
+  getGroupedTransactionsFromSqlite,
+  type GroupedReceiptWithItems,
+} from '../../db/repositories/groupedTransactionsRepo';
+import { resolveLanguageCode } from '../../lang/languages';
 import { syncAllBusinessDataFromServer } from '../../services/businessSyncService';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
 import {
@@ -27,11 +33,18 @@ export const SalesHistoryPage = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectUser);
   const { text_business_search, connected } = useAppSelector(selectApp);
-  const { activeBusinessId, activeSalesPointId } =
+  const { activeBusinessId, activeSalesPointId, langApp } =
     useAppSelector(selectPersistedApp);
+  const lang = resolveLanguageCode(langApp || undefined);
 
+  const [viewMode, setViewMode] = useState<'sales' | 'grouped'>('sales');
   const [sales, setSales] = useState<TSale[]>([]);
+  const [groupedReceipts, setGroupedReceipts] = useState<
+    GroupedReceiptWithItems[]
+  >([]);
   const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
+  const [selectedReceipt, setSelectedReceipt] =
+    useState<GroupedReceiptWithItems | null>(null);
   const [localSearch, setLocalSearch] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -39,23 +52,29 @@ export const SalesHistoryPage = () => {
     setSelectedSale(sale);
   }, []);
 
+  const handleSelectReceipt = useCallback((receipt: GroupedReceiptWithItems) => {
+    setSelectedReceipt(receipt);
+  }, []);
+
   const loadSales = useCallback(async () => {
     setLoading(true);
     try {
-      const localList = await getSalesHistoryFromSqlite(
-        activeBusinessId,
-        activeSalesPointId
-      );
-      setSales(localList);
+      const [localSales, localGrouped] = await Promise.all([
+        getSalesHistoryFromSqlite(activeBusinessId, activeSalesPointId),
+        getGroupedTransactionsFromSqlite(activeBusinessId, activeSalesPointId),
+      ]);
+      setSales(localSales);
+      setGroupedReceipts(localGrouped);
 
       if (connected && user.phone_number) {
         const synced = await syncAllBusinessDataFromServer(user.phone_number);
         if (synced) {
-          const updated = await getSalesHistoryFromSqlite(
-            activeBusinessId,
-            activeSalesPointId
-          );
-          setSales(updated);
+          const [updatedSales, updatedGrouped] = await Promise.all([
+            getSalesHistoryFromSqlite(activeBusinessId, activeSalesPointId),
+            getGroupedTransactionsFromSqlite(activeBusinessId, activeSalesPointId),
+          ]);
+          setSales(updatedSales);
+          setGroupedReceipts(updatedGrouped);
         }
       }
     } finally {
@@ -69,7 +88,7 @@ export const SalesHistoryPage = () => {
 
   const query = (localSearch || text_business_search).trim().toLowerCase();
 
-  const filtered = useMemo(() => {
+  const filteredSales = useMemo(() => {
     if (!query) return sales;
     return sales.filter(
       (s) =>
@@ -80,40 +99,63 @@ export const SalesHistoryPage = () => {
     );
   }, [query, sales]);
 
-  const totalRevenue = useMemo(
-    () => filtered.reduce((acc, s) => acc + (Number(s.total_price) || 0), 0),
-    [filtered]
-  );
+  const filteredReceipts = useMemo(() => {
+    if (!query) return groupedReceipts;
+    return groupedReceipts.filter(
+      (r) =>
+        (r.receipt_number || '').toLowerCase().includes(query) ||
+        (r.buyer_name || '').toLowerCase().includes(query) ||
+        (r.buyer_phone || '').toLowerCase().includes(query) ||
+        r.sales.some((s) => (s.item_name || '').toLowerCase().includes(query))
+    );
+  }, [groupedReceipts, query]);
 
   return (
     <div className="flex flex-col gap-4">
       <YambiCard padding="sm" className="flex items-center justify-between gap-3 flex-wrap">
-        <div
-          className="flex-1 min-w-[220px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl border"
-          style={{
-            backgroundColor: 'var(--yambi-bg)',
-            borderColor: 'var(--yambi-border)',
-          }}
-        >
-          <Search
-            className="w-4 h-4 shrink-0"
-            style={{ color: 'var(--yambi-gray)' }}
-          />
-          <input
-            type="text"
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder={t('search')}
-            className="w-full bg-transparent text-sm outline-none"
-            style={{ color: 'var(--yambi-text)' }}
-          />
+        {/* Search + Grouped Receipts Toggle right next to it */}
+        <div className="flex items-center gap-2.5 flex-1 min-w-[260px] flex-wrap">
+          <div
+            className="flex-1 min-w-[200px] flex items-center gap-2 px-3.5 py-2.5 rounded-xl border"
+            style={{
+              backgroundColor: 'var(--yambi-bg)',
+              borderColor: 'var(--yambi-border)',
+            }}
+          >
+            <Search
+              className="w-4 h-4 shrink-0"
+              style={{ color: 'var(--yambi-gray)' }}
+            />
+            <input
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder={t('search')}
+              className="w-full bg-transparent text-sm outline-none"
+              style={{ color: 'var(--yambi-text)' }}
+            />
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            variant={viewMode === 'grouped' ? 'default' : 'outline'}
+            onClick={() =>
+              setViewMode((prev) => (prev === 'grouped' ? 'sales' : 'grouped'))
+            }
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>{t('grouped_receipts')}</span>
+            <YambiBadge
+              tone={viewMode === 'grouped' ? 'default' : 'primary'}
+              className={viewMode === 'grouped' ? 'bg-white/20 text-white' : ''}
+            >
+              {groupedReceipts.length}
+            </YambiBadge>
+          </Button>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <YambiBadge tone="success">
-            {totalRevenue.toLocaleString()} {filtered[0]?.currency || 'USD'}
-          </YambiBadge>
-          <YambiBadge tone="default">{filtered.length}</YambiBadge>
+        <div className="flex items-center gap-2 flex-wrap">
           <Button
             type="button"
             variant="outline"
@@ -139,7 +181,29 @@ export const SalesHistoryPage = () => {
       </YambiCard>
 
       <YambiCard>
-        {filtered.length === 0 ? (
+        {viewMode === 'grouped' ? (
+          filteredReceipts.length === 0 ? (
+            <div className="py-12 flex flex-col items-center justify-center text-center gap-3">
+              <Layers
+                className="w-9 h-9 opacity-35"
+                style={{ color: 'var(--yambi-gray)' }}
+              />
+              <TextBigYambi text={t('grouped_receipts')} />
+              <TextSmallYambi text={t('business_overview')} />
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--yambi-border)]">
+              {filteredReceipts.map((receipt) => (
+                <GroupedReceiptRowItem
+                  key={receipt._id}
+                  receipt={receipt}
+                  lang={lang}
+                  onSelect={handleSelectReceipt}
+                />
+              ))}
+            </div>
+          )
+        ) : filteredSales.length === 0 ? (
           <div className="py-12 flex flex-col items-center justify-center text-center gap-3">
             <Receipt
               className="w-9 h-9 opacity-35"
@@ -150,7 +214,7 @@ export const SalesHistoryPage = () => {
           </div>
         ) : (
           <div className="divide-y divide-[var(--yambi-border)]">
-            {filtered.map((sale) => (
+            {filteredSales.map((sale) => (
               <SaleRowItem
                 key={sale._id}
                 sale={sale}
@@ -161,12 +225,12 @@ export const SalesHistoryPage = () => {
         )}
       </YambiCard>
 
-      {filtered.length > 0 && (
+      {viewMode === 'sales' && filteredSales.length > 0 && (
         <div className="flex justify-end px-2">
           <YambiText
             size="small"
             color="gray"
-            text={`${t('total_sales')}: ${filtered.length}`}
+            text={`${t('total_sales')}: ${filteredSales.length}`}
           />
         </div>
       )}
@@ -174,6 +238,12 @@ export const SalesHistoryPage = () => {
       <SaleDetailModal
         sale={selectedSale}
         onClose={() => setSelectedSale(null)}
+        onDeleted={() => void loadSales()}
+      />
+
+      <GroupedReceiptDetailModal
+        receipt={selectedReceipt}
+        onClose={() => setSelectedReceipt(null)}
         onDeleted={() => void loadSales()}
       />
     </div>

@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "আরও দেখুন ({count}টি বাকি)",
   "wa_stickers_import_alert_title": "আমদানি",
   "wa_stickers_invalid_files_error": "কিছু ফাইল বৈধ স্টিকার নয়।",
-  "wa_stickers_none_found": "এই ফোল্ডারে কোনো স্টিকার (.webp) পাওয়া যায়নি।"
+  "wa_stickers_none_found": "এই ফোল্ডারে কোনো স্টিকার (.webp) পাওয়া যায়নি।",
+  "grouped_receipts": "একত্রিত রসিদ"
 }

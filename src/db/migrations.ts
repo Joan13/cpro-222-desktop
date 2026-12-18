@@ -1,6 +1,6 @@
 import type Database from '@tauri-apps/plugin-sql';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 const MIGRATION_STATEMENTS: string[] = [
   // 1. Metadata & schema version
@@ -256,6 +256,27 @@ const MIGRATION_STATEMENTS: string[] = [
     updated_at TEXT NOT NULL
   );`,
 
+  // 15. Grouped Transactions / Multi-Article Receipts
+  `CREATE TABLE IF NOT EXISTS grouped_transactions (
+    _id TEXT PRIMARY KEY NOT NULL,
+    receipt_number TEXT NOT NULL DEFAULT '',
+    business_id TEXT NOT NULL,
+    sales_point_id TEXT DEFAULT '',
+    transactions TEXT NOT NULL DEFAULT '[]',
+    payments TEXT DEFAULT '[]',
+    totals_by_currency TEXT NOT NULL DEFAULT '{}',
+    discount_percentage REAL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT 'cash',
+    buyer_name TEXT DEFAULT '',
+    buyer_phone TEXT DEFAULT '',
+    sale_operator TEXT DEFAULT '',
+    status INTEGER NOT NULL DEFAULT 1,
+    uploaded INTEGER NOT NULL DEFAULT 1,
+    raw_json TEXT,
+    createdAt TEXT NOT NULL DEFAULT '',
+    updatedAt TEXT DEFAULT ''
+  );`,
+
   // Indexes for fast offline queries & sync
   `CREATE INDEX IF NOT EXISTS idx_sells_points_business ON sells_points (business_id);`,
   `CREATE INDEX IF NOT EXISTS idx_business_users_business ON business_users (business_id, user_id);`,
@@ -272,6 +293,8 @@ const MIGRATION_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_inventory_movements_item ON inventory_movements (business_id, item_id, createdAt);`,
   `CREATE INDEX IF NOT EXISTS idx_expenses_business_date ON expenses (business_id, sales_point_id, createdAt);`,
   `CREATE INDEX IF NOT EXISTS idx_sync_outbox_status ON sync_outbox (status, created_at);`,
+  `CREATE INDEX IF NOT EXISTS idx_grouped_tx_business_date ON grouped_transactions (business_id, createdAt);`,
+  `CREATE INDEX IF NOT EXISTS idx_grouped_tx_uploaded ON grouped_transactions (uploaded);`,
 ];
 
 export const runMigrations = async (db: Database): Promise<void> => {

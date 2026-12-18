@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "Daha fazla göster ({count} kaldı)",
   "wa_stickers_import_alert_title": "İçe Aktarma",
   "wa_stickers_invalid_files_error": "Bazı dosyalar geçerli çıkartma değil.",
-  "wa_stickers_none_found": "Bu klasörde çıkartma (.webp) bulunamadı."
+  "wa_stickers_none_found": "Bu klasörde çıkartma (.webp) bulunamadı.",
+  "grouped_receipts": "Toplu makbuzlar"
 }

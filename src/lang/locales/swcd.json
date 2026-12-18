@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "Onyesha zaidi ({count} zimebaki)",
   "wa_stickers_import_alert_title": "Uingizaji",
   "wa_stickers_invalid_files_error": "Baadhi ya faili si vibandiko halali.",
-  "wa_stickers_none_found": "Hakuna vibandiko (.webp) vilivyopatikana kwenye folda hii."
+  "wa_stickers_none_found": "Hakuna vibandiko (.webp) vilivyopatikana kwenye folda hii.",
+  "grouped_receipts": "Risiti zilizounganishwa"
 }

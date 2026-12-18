@@ -3467,5 +3467,6 @@
   "wa_stickers_show_more": "Mostrar mais ({count} restantes)",
   "wa_stickers_import_alert_title": "Importação",
   "wa_stickers_invalid_files_error": "Alguns arquivos não são figurinhas válidas.",
-  "wa_stickers_none_found": "Nenhuma figurinha (.webp) encontrada nesta pasta."
+  "wa_stickers_none_found": "Nenhuma figurinha (.webp) encontrada nesta pasta.",
+  "grouped_receipts": "Recibos agrupados"
 }
