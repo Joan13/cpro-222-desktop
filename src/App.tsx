@@ -12,6 +12,7 @@ import BusinessesPage from './pages/business/BusinessesPage';
 import ExpensesPage from './pages/business/ExpensesPage';
 import InventoryMovementsPage from './pages/business/InventoryMovementsPage';
 import PosCheckoutPage from './pages/business/PosCheckoutPage';
+import ReportsPage from './pages/business/ReportsPage';
 import ReservationsPage from './pages/business/ReservationsPage';
 import SalesHistoryPage from './pages/business/SalesHistoryPage';
 import StaffPage from './pages/business/StaffPage';
@@ -94,6 +95,8 @@ const MainWorkspace = () => {
           return <ExpensesPage />;
         case 'staff':
           return <StaffPage />;
+        case 'reports':
+          return <ReportsPage />;
         case 'businesses':
           return <BusinessesPage />;
         default:
