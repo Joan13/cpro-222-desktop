@@ -1,0 +1,220 @@
+import apiClient from './api';
+import { getDb } from '../db/client';
+
+const parseNumericPrice = (val: unknown): number => {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (val === null || val === undefined) return 0;
+  const cleaned = String(val).trim().replace(/\s+/g, '').replace(',', '.');
+  const num = parseFloat(cleaned);
+  return Number.isFinite(num) ? num : 0;
+};
+
+const upsertItemsAndPrices = async (
+  items: Record<string, unknown>[],
+  prices: Record<string, unknown>[],
+  fallbackBusinessId?: string
+): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+
+  for (const it of items) {
+    const itemId = String(it._id || '');
+    if (!itemId) continue;
+    await db.execute(
+      `INSERT OR REPLACE INTO business_articles (
+        _id, business_id, sales_point_id, item_name, item_description, item_category,
+        item_barcode, item_image, items_number_stock, items_number_warehouse,
+        alert_low_stock, discount_percentage, discount_start_date, discount_end_date,
+        expiry_date, variants_json, active, uploaded, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+      [
+        itemId,
+        String(it.business_id || fallbackBusinessId || ''),
+        String(it.sales_point_id || ''),
+        String(it.item_name || ''),
+        String(it.description_item || it.slogan || ''),
+        String(it.category || ''),
+        String(it.barcode || ''),
+        String(it.images || ''),
+        parseFloat(String(it.items_number_stock ?? 0)) || 0,
+        parseFloat(String(it.items_number_warehouse ?? 0)) || 0,
+        parseFloat(String(it.alert_low_stock ?? 5)) || 5,
+        parseFloat(String(it.discount_percentage ?? 0)) || 0,
+        String(it.discount_start_date || ''),
+        String(it.discount_end_date || ''),
+        String(it.expiry_date || ''),
+        JSON.stringify({
+          colors: it.colors,
+          sizes: it.sizes,
+          weights: it.weights,
+        }),
+        parseInt(String(it.item_active ?? 1), 10) || 1,
+        1,
+        JSON.stringify(it),
+        String(it.createdAt || ''),
+        String(it.updatedAt || ''),
+      ]
+    );
+  }
+
+  for (const p of prices) {
+    const priceId = String(p._id || '').trim();
+    const rawItemId = String(p.item_id || '').trim();
+    const itemId =
+      rawItemId || (priceId.startsWith('G') ? priceId.slice(1) : priceId);
+    if (!priceId) continue;
+    await db.execute(
+      `INSERT OR REPLACE INTO item_prices (
+        _id, item_id, business_id, cost_price, selling_price, wholesale_price,
+        currency, active, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [
+        priceId,
+        itemId,
+        String(p.business_id || fallbackBusinessId || ''),
+        parseNumericPrice(p.wholesale_cost_price ?? p.cost_price),
+        parseNumericPrice(p.retail_selling_price ?? p.selling_price),
+        parseNumericPrice(p.wholesale_selling_price ?? p.wholesale_price),
+        String(p.currency ?? ''),
+        1,
+        JSON.stringify(p),
+        String(p.createdAt || ''),
+        String(p.updatedAt || ''),
+      ]
+    );
+  }
+};
+
+/**
+ * Fetches the latest catalog (`items` + `item_prices`) for a specific business
+ * using `/yambi/API/get_business` (mirrors Yambi Mobile `BusinessItems.tsx`)
+ * and saves them into `assemble.db`.
+ */
+export const syncBusinessCatalogFromServer = async (
+  businessId: string | null
+): Promise<boolean> => {
+  if (!businessId) return false;
+  try {
+    const res = await apiClient.post(
+      '/yambi/API/get_business',
+      {
+        business_id: businessId,
+        include_catalog: true,
+      },
+      { timeout: 12000 }
+    );
+    if (res.data?.success !== '1') return false;
+
+    const payloadItems = Array.isArray(res.data.items)
+      ? (res.data.items as Record<string, unknown>[])
+      : [];
+    const payloadPrices = Array.isArray(res.data.item_prices)
+      ? (res.data.item_prices as Record<string, unknown>[])
+      : Array.isArray(res.data.prices)
+      ? (res.data.prices as Record<string, unknown>[])
+      : [];
+
+    await upsertItemsAndPrices(payloadItems, payloadPrices, businessId);
+    return true;
+  } catch (err) {
+    console.warn('[businessSyncService] get_business failed:', err);
+    return false;
+  }
+};
+
+/**
+ * Pulls all businesses, sells points, items, prices, sales & payments for the user
+ * via `/yambi/API/check_data` (mirrors Yambi Mobile `Businesses.tsx`).
+ */
+export const syncAllBusinessDataFromServer = async (
+  phoneNumber: string
+): Promise<boolean> => {
+  if (!phoneNumber) return false;
+  try {
+    const res = await apiClient.post(
+      '/yambi/API/check_data',
+      {
+        o_items: [],
+        o_prices: [],
+        o_sales: [],
+        o_payments: [],
+        phone_number: phoneNumber,
+      },
+      { timeout: 15000 }
+    );
+    if (res.data?.success !== '1') return false;
+
+    const db = await getDb();
+    if (!db) return false;
+
+    const businesses: Record<string, unknown>[] = Array.isArray(res.data.businesses)
+      ? res.data.businesses
+      : [];
+    const sellsPoints: Record<string, unknown>[] = Array.isArray(res.data.sells_points)
+      ? res.data.sells_points
+      : [];
+    const items: Record<string, unknown>[] = Array.isArray(res.data.items)
+      ? res.data.items
+      : [];
+    const prices: Record<string, unknown>[] = Array.isArray(res.data.prices)
+      ? res.data.prices
+      : [];
+
+    for (const b of businesses) {
+      if (parseInt(String(b.business_active ?? 1), 10) === 2) continue;
+      await db.execute(
+        `INSERT OR REPLACE INTO businesses (
+          _id, business_name, business_description, business_logo, business_phone,
+          business_email, business_address, business_country, business_currency,
+          business_type, business_owner, tax_rate, active, raw_json, createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [
+          String(b._id || ''),
+          String(b.business_name || ''),
+          String(b.description_service || b.slogan || ''),
+          String(b.logo || ''),
+          String(b.phone_number || ''),
+          String(b.emails || ''),
+          String(b.business_address || ''),
+          String(b.country || ''),
+          String(b.currency || 'USD'),
+          String(b.category || ''),
+          String(b.phone_number || ''),
+          0,
+          parseInt(String(b.business_active ?? 1), 10) || 1,
+          JSON.stringify(b),
+          String(b.createdAt || ''),
+          String(b.updatedAt || ''),
+        ]
+      );
+    }
+
+    for (const sp of sellsPoints) {
+      if (parseInt(String(sp.sells_point_active ?? 1), 10) === 2) continue;
+      await db.execute(
+        `INSERT OR REPLACE INTO sells_points (
+          _id, business_id, sells_point_name, sells_point_address, sells_point_phone,
+          tax_rate, active, raw_json, createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          String(sp._id || ''),
+          String(sp.business_id || ''),
+          String(sp.sells_point_name || ''),
+          String(sp.sells_point_address || ''),
+          String(sp.phone_number || ''),
+          parseFloat(String(sp.tva ?? 0)) || 0,
+          parseInt(String(sp.sells_point_active ?? 1), 10) || 1,
+          JSON.stringify(sp),
+          String(sp.createdAt || ''),
+          String(sp.updatedAt || ''),
+        ]
+      );
+    }
+
+    await upsertItemsAndPrices(items, prices);
+    return true;
+  } catch (err) {
+    console.warn('[businessSyncService] check_data failed:', err);
+    return false;
+  }
+};

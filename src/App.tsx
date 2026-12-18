@@ -7,6 +7,8 @@ import { TextSmallYambi, TextTitleYambi } from './components/ui/YambiText';
 import DesktopShell from './layouts/DesktopShell';
 import { BUSINESS_SECTIONS } from './modules/registry';
 import SignInPage from './pages/auth/SignInPage';
+import ArticlesPage from './pages/business/ArticlesPage';
+import PosCheckoutPage from './pages/business/PosCheckoutPage';
 import HomeDashboardPage from './pages/home/HomeDashboardPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store/app/hooks';
@@ -69,6 +71,12 @@ const MainWorkspace = () => {
       (activeModule === 'business' && activeBusinessSection === 'overview')
     ) {
       return <HomeDashboardPage />;
+    }
+    if (activeModule === 'business' && activeBusinessSection === 'pos') {
+      return <PosCheckoutPage />;
+    }
+    if (activeModule === 'business' && activeBusinessSection === 'articles') {
+      return <ArticlesPage />;
     }
     return <BusinessSectionPlaceholder />;
   };

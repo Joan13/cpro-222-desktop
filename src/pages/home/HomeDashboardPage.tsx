@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { LowStockRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
@@ -233,31 +234,7 @@ export const HomeDashboardPage = () => {
           ) : (
             <div className="divide-y" style={{ borderColor: 'var(--yambi-border)' }}>
               {summary.recentSales.map((sale) => (
-                <div
-                  key={sale._id}
-                  className="py-3 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0 flex flex-col">
-                    <YambiText
-                      size="normal"
-                      weight="semibold"
-                      text={sale.item_name || sale.item_id}
-                      numberLines={1}
-                    />
-                    <TextSmallYambi
-                      text={`${sale.buyer_name || sale.payment_method || ''} · x${sale.quantity}`}
-                      numberLines={1}
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <YambiText
-                      size="normal"
-                      bold
-                      color="success"
-                      text={`${sale.total_price.toLocaleString()} ${sale.currency}`}
-                    />
-                  </div>
-                </div>
+                <SaleRowItem key={sale._id} sale={sale} />
               ))}
             </div>
           )}
@@ -291,21 +268,7 @@ export const HomeDashboardPage = () => {
             ) : (
               <div className="flex flex-col gap-2.5">
                 {summary.lowStockItems.map((item) => (
-                  <div
-                    key={item._id}
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl"
-                    style={{ backgroundColor: 'var(--yambi-bg)' }}
-                  >
-                    <YambiText
-                      size="small"
-                      weight="medium"
-                      text={item.item_name}
-                      numberLines={1}
-                    />
-                    <YambiBadge tone="error">
-                      {item.items_number_stock}
-                    </YambiBadge>
-                  </div>
+                  <LowStockRowItem key={item._id} item={item} />
                 ))}
               </div>
             )}

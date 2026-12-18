@@ -352,11 +352,22 @@ export const syncAuthPayloadToSqliteAndStore = async ({
     updatedAt: String(assemble.updatedAt || ''),
   };
 
-  await saveUserToSqlite(userData);
+  try {
+    await saveUserToSqlite(userData);
+  } catch (err) {
+    console.error('[authService] Failed saving user_data to assemble.db:', err);
+  }
   onProgress?.(25);
 
-  const db = await getDb();
+  let db = null;
+  try {
+    db = await getDb();
+  } catch (err) {
+    console.error('[authService] Failed opening assemble.db during hydration:', err);
+  }
+
   if (db) {
+    try {
     // 1. Businesses
     for (const b of businesses) {
       if (parseInt(String(b.business_active ?? 1), 10) === 2) continue;
@@ -477,20 +488,32 @@ export const syncAuthPayloadToSqliteAndStore = async ({
     onProgress?.(76);
 
     // 5. Prices
+    const parseNum = (val: unknown): number => {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      if (val === null || val === undefined) return 0;
+      const n = parseFloat(String(val).trim().replace(/\s+/g, '').replace(',', '.'));
+      return Number.isFinite(n) ? n : 0;
+    };
+
     for (const p of prices) {
+      const priceId = String(p._id || '').trim();
+      const rawItemId = String(p.item_id || '').trim();
+      const itemId =
+        rawItemId || (priceId.startsWith('G') ? priceId.slice(1) : priceId);
+      if (!priceId) continue;
       await db.execute(
         `INSERT OR REPLACE INTO item_prices (
           _id, item_id, business_id, cost_price, selling_price, wholesale_price,
           currency, active, raw_json, createdAt, updatedAt
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [
-          String(p._id || ''),
-          String(p.item_id || ''),
+          priceId,
+          itemId,
           String(p.business_id || ''),
-          parseFloat(String(p.wholesale_cost_price ?? 0)) || 0,
-          parseFloat(String(p.retail_selling_price ?? 0)) || 0,
-          parseFloat(String(p.wholesale_selling_price ?? 0)) || 0,
-          String(p.currency ?? '0'),
+          parseNum(p.wholesale_cost_price ?? p.cost_price),
+          parseNum(p.retail_selling_price ?? p.selling_price),
+          parseNum(p.wholesale_selling_price ?? p.wholesale_price),
+          String(p.currency ?? ''),
           1,
           JSON.stringify(p),
           String(p.createdAt || ''),
@@ -565,6 +588,9 @@ export const syncAuthPayloadToSqliteAndStore = async ({
           String(pay.updatedAt || ''),
         ]
       );
+    }
+    } catch (err) {
+      console.error('[authService] SQLite hydration error:', err);
     }
   }
 

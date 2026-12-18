@@ -11,7 +11,9 @@ import {
   getPendingOutboxCount,
   getStoredUserFromSqlite,
 } from '../db/repositories/authRepo';
+import { syncAllBusinessDataFromServer } from '../services/businessSyncService';
 import { connectSocket, disconnectSocket } from '../services/socket';
+import { flushSyncOutbox } from '../services/syncEngine';
 
 /**
  * Synchronizes global desktop runtime state:
@@ -24,7 +26,7 @@ export const ThemeSync = () => {
   const dispatch = useAppDispatch();
   const theme = useAppSelector(selectTheme);
   const { langApp } = useAppSelector(selectPersistedApp);
-  const { connected } = useAppSelector(selectApp);
+  const { connected, socketConnected } = useAppSelector(selectApp);
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
   const user = useAppSelector(selectUser);
 
@@ -74,14 +76,24 @@ export const ThemeSync = () => {
     };
   }, [dispatch, isAuthenticated]);
 
-  // Connect Socket.IO automatically when authenticated & online
+  // Connect Socket.IO & sync latest business data automatically when authenticated & online
   useEffect(() => {
     if (isAuthenticated && connected && user.user_id && user.user_id !== '0') {
       connectSocket(user.user_id);
+      if (user.phone_number) {
+        void syncAllBusinessDataFromServer(user.phone_number);
+      }
     } else if (!isAuthenticated) {
       disconnectSocket();
     }
-  }, [isAuthenticated, connected, user.user_id]);
+  }, [isAuthenticated, connected, user.user_id, user.phone_number]);
+
+  // Automatically flush offline sync_outbox when online & socket connected
+  useEffect(() => {
+    if (isAuthenticated && connected && socketConnected) {
+      void flushSyncOutbox();
+    }
+  }, [isAuthenticated, connected, socketConnected]);
 
   return null;
 };

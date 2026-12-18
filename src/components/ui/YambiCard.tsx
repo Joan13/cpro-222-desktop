@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { resolveProfileImageUrl } from '../../config/Constants';
 import { cn } from '../../lib/utils';
 
 export interface YambiCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -106,6 +107,13 @@ export const YambiAvatar = ({
   size = 'md',
   className,
 }: YambiAvatarProps) => {
+  const [imgFailed, setImgFailed] = React.useState(false);
+  const resolvedSrc = React.useMemo(() => resolveProfileImageUrl(src), [src]);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedSrc]);
+
   const initials = (name || 'Y')
     .trim()
     .split(/\s+/)
@@ -113,11 +121,12 @@ export const YambiAvatar = ({
     .map((p) => p[0]?.toUpperCase() || '')
     .join('');
 
-  if (src) {
+  if (resolvedSrc && !imgFailed) {
     return (
       <img
-        src={src}
+        src={resolvedSrc}
         alt={name || 'Yambi'}
+        onError={() => setImgFailed(true)}
         className={cn(
           'rounded-full object-cover border shrink-0',
           AVATAR_SIZES[size],

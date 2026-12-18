@@ -1,3 +1,4 @@
+import { renderCurrency } from '../../config/Constants';
 import { getDb } from '../client';
 import type { TBusiness, TItem, TSale, TSellsPoint } from '../../types/types';
 
@@ -58,9 +59,10 @@ export const getDashboardSummaryFromSqlite = async (
   salesPointId?: string | null,
   fallbackCurrency = 'USD'
 ): Promise<DashboardSummary> => {
+  const normalizedCurrency = renderCurrency(fallbackCurrency);
   const db = await getDb();
   if (!db || !businessId) {
-    return { ...EMPTY_DASHBOARD_SUMMARY, currency: fallbackCurrency };
+    return { ...EMPTY_DASHBOARD_SUMMARY, currency: normalizedCurrency };
   }
 
   const todayPrefix = new Date().toISOString().slice(0, 10);
@@ -118,8 +120,11 @@ export const getDashboardSummaryFromSqlite = async (
     totalArticles: Number(articleRows[0]?.count || 0),
     lowStockCount: Number(lowStockCountRows[0]?.count || 0),
     pendingReservationsCount: Number(resRows[0]?.count || 0),
-    currency: fallbackCurrency,
-    recentSales,
+    currency: normalizedCurrency,
+    recentSales: recentSales.map((s) => ({
+      ...s,
+      currency: renderCurrency(s.currency || normalizedCurrency),
+    })),
     lowStockItems,
   };
 };
