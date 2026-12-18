@@ -96,26 +96,34 @@ export const getBusinessReportFromSqlite = async (params: {
     return { ...EMPTY_REPORT_DATA, period: params.period, currency };
   }
 
-  const spClause = params.salesPointId ? ' AND sales_point_id = $2' : '';
+  const spSalesClause = params.salesPointId
+    ? " AND (s.sales_point_id = $2 OR s.sales_point_id = '' OR s.sales_point_id IS NULL)"
+    : '';
+  const spExpenseClause = params.salesPointId
+    ? " AND (sales_point_id = $2 OR sales_point_id = '' OR sales_point_id IS NULL)"
+    : '';
   const baseArgs = params.salesPointId
     ? [params.businessId, params.salesPointId]
     : [params.businessId];
 
   const [allSales, allExpenses, allArticles, allPrices] = await Promise.all([
     db.select<TSale[]>(
-      `SELECT _id, business_id, sales_point_id, item_id, item_name, quantity,
-              unit_price, total_price, discount, currency, type_sale, sale_operator,
-              buyer_name, buyer_phone, payment_method, status, uploaded, createdAt, updatedAt
-       FROM business_items_sale
-       WHERE business_id = $1 ${spClause} AND status != 2
-       ORDER BY createdAt DESC`,
+      `SELECT s._id, s.business_id, s.sales_point_id, s.item_id,
+              COALESCE(NULLIF(s.item_name, ''), a.item_name, s.item_id) AS item_name,
+              s.quantity, s.unit_price, s.total_price, s.discount, s.currency,
+              s.type_sale, s.sale_operator, s.buyer_name, s.buyer_phone,
+              s.payment_method, s.status, s.uploaded, s.createdAt, s.updatedAt
+       FROM business_items_sale s
+       LEFT JOIN business_articles a ON a._id = s.item_id
+       WHERE s.business_id = $1 ${spSalesClause} AND s.status != 2
+       ORDER BY s.createdAt DESC`,
       baseArgs
     ),
     db.select<TExpense[]>(
       `SELECT _id, business_id, sales_point_id, title, category, amount, currency,
               notes, operator_id, uploaded, createdAt, updatedAt
        FROM expenses
-       WHERE business_id = $1 ${spClause}
+       WHERE business_id = $1 ${spExpenseClause}
        ORDER BY createdAt DESC`,
       baseArgs
     ),

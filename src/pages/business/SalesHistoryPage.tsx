@@ -10,6 +10,7 @@ import {
   YambiText,
 } from '../../components/ui/YambiText';
 import { getSalesHistoryFromSqlite } from '../../db/repositories/businessManagementRepo';
+import { syncAllBusinessDataFromServer } from '../../services/businessSyncService';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
 import {
   selectApp,
@@ -17,12 +18,14 @@ import {
   setActiveModule,
 } from '../../store/reducers/appSlice';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
+import { selectUser } from '../../store/reducers/userSlice';
 import type { TSale } from '../../types/types';
 
 export const SalesHistoryPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-  const { text_business_search } = useAppSelector(selectApp);
+  const user = useAppSelector(selectUser);
+  const { text_business_search, connected } = useAppSelector(selectApp);
   const { activeBusinessId, activeSalesPointId } =
     useAppSelector(selectPersistedApp);
 
@@ -33,15 +36,26 @@ export const SalesHistoryPage = () => {
   const loadSales = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await getSalesHistoryFromSqlite(
+      const localList = await getSalesHistoryFromSqlite(
         activeBusinessId,
         activeSalesPointId
       );
-      setSales(list);
+      setSales(localList);
+
+      if (connected && user.phone_number) {
+        const synced = await syncAllBusinessDataFromServer(user.phone_number);
+        if (synced) {
+          const updated = await getSalesHistoryFromSqlite(
+            activeBusinessId,
+            activeSalesPointId
+          );
+          setSales(updated);
+        }
+      }
     } finally {
       setLoading(false);
     }
-  }, [activeBusinessId, activeSalesPointId]);
+  }, [activeBusinessId, activeSalesPointId, connected, user.phone_number]);
 
   useEffect(() => {
     void loadSales();
