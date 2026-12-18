@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
-  Globe,
   Loader2,
   Moon,
   ShieldCheck,
@@ -16,14 +15,17 @@ import { useTranslation } from 'react-i18next';
 import { AsYouType } from 'libphonenumber-js';
 import yambiLogo from '../../assets/logo_icon.png';
 import countries from '../../assets/countries_en';
+import { Button } from '../../components/ui/button';
 import CountryPickerModal, {
   countryCodeToFlagEmoji,
 } from '../../components/ui/CountryPickerModal';
+import LanguageDropdown from '../../components/ui/LanguageDropdown';
 import OtpInput from '../../components/ui/OtpInput';
 import {
-  SUPPORTED_LANGUAGES,
-  resolveLanguageCode,
-} from '../../lang/languages';
+  TextSmallYambi,
+  TextTitleYambi,
+  YambiText,
+} from '../../components/ui/YambiText';
 import {
   checkExistingUserByPhone,
   checkUsernameAvailability,
@@ -37,11 +39,7 @@ import {
   type ExistingPhoneUserInfo,
 } from '../../services/authService';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
-import {
-  selectPersistedApp,
-  setLanguageApp,
-  setThemeSet,
-} from '../../store/reducers/persistedAppSlice';
+import { setThemeSet } from '../../store/reducers/persistedAppSlice';
 import { selectTheme, setTheme } from '../../store/reducers/themeSlice';
 import { darkTheme, whiteTheme } from '../../theme/themes';
 import type { TCountry } from '../../types/types';
@@ -73,16 +71,15 @@ const getCleanPhoneDigits = (raw: string): string =>
 export const SignInPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-  const { langApp } = useAppSelector(selectPersistedApp);
   const currentTheme = useAppSelector(selectTheme);
-  const activeLang = resolveLanguageCode(langApp || undefined);
 
   // Flow state: 0 = Phone, 1 = OTP, 2 = Identity, 3 = Syncing & Success
   const [step, setStep] = useState<AuthStep>(0);
   const [direction, setDirection] = useState<number>(1);
 
   // Step 0: Phone & Country
-  const [selectedCountry, setSelectedCountry] = useState<TCountry>(DEFAULT_COUNTRY);
+  const [selectedCountry, setSelectedCountry] =
+    useState<TCountry>(DEFAULT_COUNTRY);
   const [countryModalOpen, setCountryModalOpen] = useState(false);
   const [phoneInput, setPhoneInput] = useState('');
 
@@ -93,7 +90,8 @@ export const SignInPage = () => {
   const [resendSeconds, setResendSeconds] = useState(0);
 
   // Step 2: Identity
-  const [existingUser, setExistingUser] = useState<ExistingPhoneUserInfo | null>(null);
+  const [existingUser, setExistingUser] =
+    useState<ExistingPhoneUserInfo | null>(null);
   const [names, setNames] = useState('');
   const [username, setUsername] = useState('');
   const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>('idle');
@@ -104,7 +102,10 @@ export const SignInPage = () => {
   const [syncProgress, setSyncProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const cleanDigits = useMemo(() => getCleanPhoneDigits(phoneInput), [phoneInput]);
+  const cleanDigits = useMemo(
+    () => getCleanPhoneDigits(phoneInput),
+    [phoneInput]
+  );
   const fullPhoneNumber = `${selectedCountry.dialling_code}${cleanDigits}`;
 
   const goToStep = (next: AuthStep) => {
@@ -113,7 +114,6 @@ export const SignInPage = () => {
     setStep(next);
   };
 
-  // Resend timer countdown
   useEffect(() => {
     if (resendSeconds <= 0) return;
     const timer = setInterval(() => {
@@ -122,7 +122,6 @@ export const SignInPage = () => {
     return () => clearInterval(timer);
   }, [resendSeconds]);
 
-  // Cleanup debounce timer
   useEffect(() => {
     return () => {
       if (usernameTimeoutRef.current) {
@@ -173,7 +172,8 @@ export const SignInPage = () => {
             setNames(info.user_names);
           }
           const existingUname =
-            info.username || generateSuggestedUsername(info.user_names || 'user');
+            info.username ||
+            generateSuggestedUsername(info.user_names || 'user');
           setUsername(existingUname);
           setUsernameStatus('available');
         } else {
@@ -327,55 +327,23 @@ export const SignInPage = () => {
         style={{ backgroundColor: 'var(--yambi-accent-2)' }}
       />
 
-      {/* Top utility bar: Language (23 locales) & Quick Theme toggle */}
+      {/* Top utility bar: shadcn Language DropdownMenu + Theme Toggle */}
       <div className="fixed top-4 right-4 z-20 flex items-center gap-2">
-        <div
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs"
-          style={{
-            backgroundColor: 'var(--yambi-card)',
-            borderColor: 'var(--yambi-border)',
-          }}
-        >
-          <Globe className="w-3.5 h-3.5" style={{ color: 'var(--yambi-gray)' }} />
-          <select
-            aria-label={t('language')}
-            value={activeLang}
-            onChange={(e) => dispatch(setLanguageApp(e.target.value))}
-            className="bg-transparent outline-none cursor-pointer text-xs font-medium"
-            style={{ color: 'var(--yambi-text)' }}
-          >
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <option
-                key={lang.code}
-                value={lang.code}
-                style={{
-                  backgroundColor: 'var(--yambi-card)',
-                  color: 'var(--yambi-text)',
-                }}
-              >
-                {lang.nativeName}
-              </option>
-            ))}
-          </select>
-        </div>
+        <LanguageDropdown compact align="end" />
 
-        <button
+        <Button
           type="button"
+          variant="outline"
+          size="icon"
           onClick={toggleQuickTheme}
           aria-label={t('themes')}
-          className="p-2 rounded-xl border transition-opacity hover:opacity-80 cursor-pointer"
-          style={{
-            backgroundColor: 'var(--yambi-card)',
-            borderColor: 'var(--yambi-border)',
-            color: 'var(--yambi-text)',
-          }}
         >
           {currentTheme.dark ? (
             <Sun className="w-4 h-4" />
           ) : (
             <Moon className="w-4 h-4" />
           )}
-        </button>
+        </Button>
       </div>
 
       {/* Centered Responsive Auth Card */}
@@ -390,18 +358,19 @@ export const SignInPage = () => {
         }}
       >
         {/* Top Row: Back button + Step Indicator */}
-        <div className="flex items-center justify-between mb-6 min-h-[28px]">
+        <div className="flex items-center justify-between mb-6 min-h-[32px]">
           {step === 1 || step === 2 ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => goToStep((step - 1) as AuthStep)}
               disabled={isSubmitting}
-              className="inline-flex items-center gap-1.5 text-xs font-medium hover:opacity-75 transition-opacity cursor-pointer"
-              style={{ color: 'var(--yambi-gray)' }}
+              className="-ml-2"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>{t('back')}</span>
-            </button>
+              <YambiText size="small" color="gray" weight="medium" text={t('back')} />
+            </Button>
           ) : (
             <span />
           )}
@@ -447,41 +416,40 @@ export const SignInPage = () => {
                   alt="Yambi"
                   className="w-16 h-16 rounded-2xl object-contain shadow-md"
                 />
-                <h1 className="text-2xl font-bold tracking-tight">Yambi</h1>
-                <p className="text-sm" style={{ color: 'var(--yambi-gray)' }}>
-                  {t('signin')}
-                </p>
+                <YambiText as="h1" size="homeTitle" bold text="Yambi" />
+                <YambiText as="p" size="normal" color="gray" text={t('signin')} />
               </div>
 
               <div className="w-full flex flex-col gap-2">
-                <label
-                  htmlFor="signin-phone-input"
-                  className="text-xs font-semibold uppercase tracking-wide"
-                  style={{ color: 'var(--yambi-gray)' }}
-                >
-                  {t('phone_number')}
-                </label>
+                <YambiText
+                  as="label"
+                  size="small"
+                  color="gray"
+                  weight="semibold"
+                  uppercase
+                  text={t('phone_number')}
+                />
 
                 <div className="flex items-center gap-2 w-full" dir="ltr">
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => setCountryModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-3 rounded-xl border text-sm font-semibold shrink-0 hover:opacity-85 transition-opacity cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--yambi-bg)',
-                      borderColor: 'var(--yambi-border)',
-                      color: 'var(--yambi-text)',
-                    }}
+                    className="h-[46px] px-3 shrink-0"
                   >
                     <span className="text-base leading-none">
                       {countryCodeToFlagEmoji(selectedCountry.code)}
                     </span>
-                    <span>{selectedCountry.dialling_code}</span>
+                    <YambiText
+                      size="normal"
+                      weight="semibold"
+                      text={selectedCountry.dialling_code}
+                    />
                     <ChevronDown
                       className="w-3.5 h-3.5"
                       style={{ color: 'var(--yambi-gray)' }}
                     />
-                  </button>
+                  </Button>
 
                   <input
                     id="signin-phone-input"
@@ -490,7 +458,7 @@ export const SignInPage = () => {
                     value={phoneInput}
                     onChange={(e) => handlePhoneInputChange(e.target.value)}
                     placeholder={t('enter_phone_number')}
-                    className="flex-1 min-w-0 px-4 py-3 rounded-xl border text-sm font-medium outline-none transition-colors"
+                    className="flex-1 min-w-0 h-[46px] px-4 rounded-xl border text-sm font-medium outline-none transition-colors"
                     style={{
                       backgroundColor: 'var(--yambi-bg)',
                       borderColor: 'var(--yambi-border)',
@@ -499,35 +467,35 @@ export const SignInPage = () => {
                   />
                 </div>
 
-                <p className="text-xs mt-1" style={{ color: 'var(--yambi-gray)' }}>
-                  {t('send_verification_code')}
-                </p>
+                <TextSmallYambi text={t('send_verification_code')} className="mt-1" />
               </div>
 
               {errorMessage && (
                 <div
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium border"
-                  style={{
-                    color: 'var(--yambi-error)',
-                    borderColor: 'var(--yambi-error)',
-                  }}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl border"
+                  style={{ borderColor: 'var(--yambi-error)' }}
                 >
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{errorMessage}</span>
+                  <AlertCircle
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-error)' }}
+                  />
+                  <YambiText
+                    size="small"
+                    color="error"
+                    weight="medium"
+                    text={errorMessage}
+                  />
                 </div>
               )}
 
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={!canSubmitStep0}
-                className="w-full py-3.5 rounded-xl font-semibold text-sm transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                style={{
-                  backgroundColor: 'var(--yambi-btn-bg)',
-                  color: 'var(--yambi-btn-fg)',
-                }}
+                className="w-full"
               >
                 {t('continue')}
-              </button>
+              </Button>
             </motion.form>
           )}
 
@@ -564,17 +532,16 @@ export const SignInPage = () => {
                 >
                   <ShieldCheck className="w-6 h-6" />
                 </div>
-                <h2 className="text-xl font-bold">{t('auth_otp_title')}</h2>
-                <p className="text-sm" style={{ color: 'var(--yambi-gray)' }}>
-                  {t('auth_otp_subtitle')}{' '}
-                  <span
-                    className="font-semibold"
-                    style={{ color: 'var(--yambi-text)' }}
+                <TextTitleYambi text={t('auth_otp_title')} />
+                <div className="flex flex-wrap items-center justify-center gap-1">
+                  <YambiText size="normal" color="gray" text={t('auth_otp_subtitle')} />
+                  <YambiText
+                    size="normal"
+                    weight="semibold"
+                    text={fullPhoneNumber}
                     dir="ltr"
-                  >
-                    {fullPhoneNumber}
-                  </span>
-                </p>
+                  />
+                </div>
               </div>
 
               <OtpInput
@@ -586,45 +553,47 @@ export const SignInPage = () => {
 
               {errorMessage && (
                 <div
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium border"
-                  style={{
-                    color: 'var(--yambi-error)',
-                    borderColor: 'var(--yambi-error)',
-                  }}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl border"
+                  style={{ borderColor: 'var(--yambi-error)' }}
                 >
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{errorMessage}</span>
+                  <AlertCircle
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-error)' }}
+                  />
+                  <YambiText
+                    size="small"
+                    color="error"
+                    weight="medium"
+                    text={errorMessage}
+                  />
                 </div>
               )}
 
-              <div className="text-xs text-center">
+              <div className="text-center">
                 {resendSeconds > 0 ? (
-                  <span style={{ color: 'var(--yambi-gray)' }}>
-                    {t('auth_resend_in')} {resendSeconds}s
-                  </span>
+                  <TextSmallYambi
+                    text={`${t('auth_resend_in')} ${resendSeconds}s`}
+                  />
                 ) : (
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="sm"
                     onClick={() => triggerSendVerificationCode(true)}
-                    className="font-semibold hover:underline cursor-pointer"
-                    style={{ color: 'var(--yambi-btn-bg)' }}
                   >
                     {t('auth_resend_now')}
-                  </button>
+                  </Button>
                 )}
               </div>
 
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={!canSubmitStep1}
-                className="w-full py-3.5 rounded-xl font-semibold text-sm transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                style={{
-                  backgroundColor: 'var(--yambi-btn-bg)',
-                  color: 'var(--yambi-btn-fg)',
-                }}
+                className="w-full"
               >
                 {t('continue')}
-              </button>
+              </Button>
             </motion.form>
           )}
 
@@ -654,24 +623,28 @@ export const SignInPage = () => {
                 >
                   <UserCheck className="w-6 h-6" />
                 </div>
-                <h2 className="text-xl font-bold">
-                  {existingUser?.exists ? t('welcome_back') : t('welcome')}
-                </h2>
-                <p className="text-sm" style={{ color: 'var(--yambi-gray)' }}>
-                  {t('enter_full_name')}
-                </p>
+                <TextTitleYambi
+                  text={existingUser?.exists ? t('welcome_back') : t('welcome')}
+                />
+                <YambiText
+                  as="p"
+                  size="normal"
+                  color="gray"
+                  text={t('enter_full_name')}
+                />
               </div>
 
               <div className="w-full flex flex-col gap-4">
                 {/* Full Name */}
                 <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="signin-names-input"
-                    className="text-xs font-semibold uppercase tracking-wide"
-                    style={{ color: 'var(--yambi-gray)' }}
-                  >
-                    {t('names')}
-                  </label>
+                  <YambiText
+                    as="label"
+                    size="small"
+                    color="gray"
+                    weight="semibold"
+                    uppercase
+                    text={t('names')}
+                  />
                   <input
                     id="signin-names-input"
                     type="text"
@@ -690,13 +663,14 @@ export const SignInPage = () => {
 
                 {/* Username */}
                 <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="signin-username-input"
-                    className="text-xs font-semibold uppercase tracking-wide"
-                    style={{ color: 'var(--yambi-gray)' }}
-                  >
-                    {t('username')}
-                  </label>
+                  <YambiText
+                    as="label"
+                    size="small"
+                    color="gray"
+                    weight="semibold"
+                    uppercase
+                    text={t('username')}
+                  />
                   <input
                     id="signin-username-input"
                     type="text"
@@ -707,7 +681,8 @@ export const SignInPage = () => {
                     style={{
                       backgroundColor: 'var(--yambi-bg)',
                       borderColor:
-                        usernameStatus === 'taken' || usernameStatus === 'invalid'
+                        usernameStatus === 'taken' ||
+                        usernameStatus === 'invalid'
                           ? 'var(--yambi-error)'
                           : usernameStatus === 'available'
                           ? 'var(--yambi-success)'
@@ -716,66 +691,68 @@ export const SignInPage = () => {
                     }}
                   />
                   {usernameStatus === 'checking' && (
-                    <span
-                      className="text-xs inline-flex items-center gap-1"
-                      style={{ color: 'var(--yambi-gray)' }}
-                    >
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      {t('loading')}
+                    <span className="inline-flex items-center gap-1">
+                      <Loader2
+                        className="w-3 h-3 animate-spin"
+                        style={{ color: 'var(--yambi-gray)' }}
+                      />
+                      <TextSmallYambi text={t('loading')} />
                     </span>
                   )}
                   {usernameStatus === 'available' && (
-                    <span
-                      className="text-xs font-medium"
-                      style={{ color: 'var(--yambi-success)' }}
-                    >
-                      {t('username_available')}
-                    </span>
+                    <YambiText
+                      size="small"
+                      color="success"
+                      weight="medium"
+                      text={t('username_available')}
+                    />
                   )}
                   {usernameStatus === 'taken' && (
-                    <span
-                      className="text-xs font-medium"
-                      style={{ color: 'var(--yambi-error)' }}
-                    >
-                      {t('username_taken')}
-                    </span>
+                    <YambiText
+                      size="small"
+                      color="error"
+                      weight="medium"
+                      text={t('username_taken')}
+                    />
                   )}
                   {usernameStatus === 'invalid' && (
-                    <span
-                      className="text-xs font-medium"
-                      style={{ color: 'var(--yambi-error)' }}
-                    >
-                      {t('username_invalid')}
-                    </span>
+                    <YambiText
+                      size="small"
+                      color="error"
+                      weight="medium"
+                      text={t('username_invalid')}
+                    />
                   )}
                 </div>
               </div>
 
               {errorMessage && (
                 <div
-                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-medium border"
-                  style={{
-                    color: 'var(--yambi-error)',
-                    borderColor: 'var(--yambi-error)',
-                  }}
+                  className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl border"
+                  style={{ borderColor: 'var(--yambi-error)' }}
                 >
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{errorMessage}</span>
+                  <AlertCircle
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-error)' }}
+                  />
+                  <YambiText
+                    size="small"
+                    color="error"
+                    weight="medium"
+                    text={errorMessage}
+                  />
                 </div>
               )}
 
-              <button
+              <Button
                 type="submit"
+                size="lg"
                 disabled={!canSubmitStep2}
-                className="w-full py-3.5 rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                style={{
-                  backgroundColor: 'var(--yambi-btn-bg)',
-                  color: 'var(--yambi-btn-fg)',
-                }}
+                loading={isSubmitting}
+                className="w-full"
               >
-                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{t('continue')}</span>
-              </button>
+                {t('continue')}
+              </Button>
             </motion.form>
           )}
 
@@ -812,12 +789,10 @@ export const SignInPage = () => {
               </motion.div>
 
               <div className="flex flex-col gap-1">
-                <h2 className="text-xl font-bold">
-                  {syncProgress >= 100 ? t('all_set') : t('creating_user')}
-                </h2>
-                <p className="text-xs font-mono" style={{ color: 'var(--yambi-gray)' }}>
-                  {syncProgress}%
-                </p>
+                <TextTitleYambi
+                  text={syncProgress >= 100 ? t('all_set') : t('creating_user')}
+                />
+                <TextSmallYambi text={`${syncProgress}%`} className="font-mono" />
               </div>
 
               <div

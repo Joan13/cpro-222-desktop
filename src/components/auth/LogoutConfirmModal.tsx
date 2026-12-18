@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Loader2, LogOut, X } from 'lucide-react';
+import { AlertTriangle, LogOut, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Button } from '../ui/button';
+import { TextBigYambi, YambiText } from '../ui/YambiText';
 import {
   checkUnsyncedBeforeLogout,
   performLogout,
@@ -63,7 +65,6 @@ export const LogoutConfirmModal = ({
             style={{
               backgroundColor: 'var(--yambi-modal-bg)',
               borderColor: 'var(--yambi-border)',
-              color: 'var(--yambi-text)',
             }}
           >
             <div className="flex items-start justify-between gap-3">
@@ -77,65 +78,64 @@ export const LogoutConfirmModal = ({
                 >
                   <LogOut className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold">{t('signout')}</h3>
+                <TextBigYambi bold text={t('signout')} />
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 disabled={isLoggingOut}
                 onClick={onClose}
-                className="p-1 rounded-lg hover:opacity-75 cursor-pointer"
-                style={{ color: 'var(--yambi-gray)' }}
               >
                 <X className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
 
-            <p className="text-sm leading-relaxed" style={{ color: 'var(--yambi-gray)' }}>
-              {t('signout_text')}
-            </p>
+            <YambiText
+              as="p"
+              size="normal"
+              color="gray"
+              text={t('signout_text')}
+              className="leading-relaxed"
+            />
 
             {pendingCount > 0 && (
               <div
-                className="flex items-start gap-2.5 p-3 rounded-xl border text-xs font-medium"
-                style={{
-                  borderColor: 'var(--yambi-error)',
-                  color: 'var(--yambi-error)',
-                }}
+                className="flex items-start gap-2.5 p-3 rounded-xl border"
+                style={{ borderColor: 'var(--yambi-error)' }}
               >
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  {pendingCount} — {t('waiting_for_network')}
-                </span>
+                <AlertTriangle
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  style={{ color: 'var(--yambi-error)' }}
+                />
+                <YambiText
+                  size="small"
+                  color="error"
+                  weight="medium"
+                  text={`${pendingCount} — ${t('waiting_for_network')}`}
+                />
               </div>
             )}
 
             <div className="flex items-center justify-end gap-2.5">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 disabled={isLoggingOut}
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold border hover:opacity-80 transition-opacity cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--yambi-bg)',
-                  borderColor: 'var(--yambi-border)',
-                  color: 'var(--yambi-text)',
-                }}
               >
                 {t('cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                disabled={isLoggingOut}
+                variant="destructive"
+                size="sm"
+                loading={isLoggingOut}
                 onClick={() => void handleConfirmLogout()}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--yambi-error)',
-                  color: '#FFFFFF',
-                }}
               >
-                {isLoggingOut && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{t('confirm')}</span>
-              </button>
+                {t('confirm')}
+              </Button>
             </div>
           </motion.div>
         </motion.div>
