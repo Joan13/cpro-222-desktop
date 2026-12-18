@@ -1,0 +1,88 @@
+# ============================================================================
+# Dependencies & Package Managers
+# ============================================================================
+node_modules/
+.pnp
+.pnp.js
+
+# ============================================================================
+# Build Outputs (Vite / TypeScript / Tauri / Rust)
+# ============================================================================
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/WixTools/
+*.rs.bk
+*.pdb
+
+# ============================================================================
+# Environment Variables & Secrets
+# ============================================================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.local
+!.env.example
+
+# Signing keys & certificates (macOS / Windows / Tauri updater)
+*.key
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+*.cert
+
+# ============================================================================
+# Local SQLite Databases & Backups
+# ============================================================================
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+assemble.db*
+backups/
+
+# ============================================================================
+# Logs
+# ============================================================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ============================================================================
+# OS & Editor Files
+# ============================================================================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.swo
+*~
