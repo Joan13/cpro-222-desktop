@@ -3488,5 +3488,8 @@
   "backup_created": "نسخه پشتیبان با موفقیت ایجاد شد",
   "backup_restored": "پایگاه داده با موفقیت بازیابی شد",
   "auto_backup_info": "پشتیبان‌گیری روزانه خودکار (چرخش ۷ روزه)",
-  "email_or_apple_id": "ایمیل / Google / Apple ID"
+  "email_or_apple_id": "ایمیل / Google / Apple ID",
+  "checking_user": "در حال بررسی کاربر...",
+  "user_found": "کاربر Yambi یافت شد",
+  "user_not_found_yambi": "هیچ حساب Yambi با این شناسه یافت نشد"
 }

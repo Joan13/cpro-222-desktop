@@ -3488,5 +3488,8 @@
   "backup_created": "バックアップを作成しました",
   "backup_restored": "データベースを復元しました",
   "auto_backup_info": "毎日自動バックアップ（7日間ローテーション）",
-  "email_or_apple_id": "メール / Google / Apple ID"
+  "email_or_apple_id": "メール / Google / Apple ID",
+  "checking_user": "ユーザーを確認中...",
+  "user_found": "Yambiユーザーが見つかりました",
+  "user_not_found_yambi": "このIDに一致するYambiアカウントが見つかりません"
 }

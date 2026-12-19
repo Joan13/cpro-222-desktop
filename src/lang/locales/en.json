@@ -3488,5 +3488,8 @@
   "backup_created": "Backup created successfully",
   "backup_restored": "Database restored successfully",
   "auto_backup_info": "Automatic daily backup (7-day rotation)",
-  "email_or_apple_id": "Email / Google / Apple ID"
+  "email_or_apple_id": "Email / Google / Apple ID",
+  "checking_user": "Checking user...",
+  "user_found": "Yambi user found",
+  "user_not_found_yambi": "No Yambi account found for this identifier"
 }

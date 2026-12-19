@@ -3488,5 +3488,8 @@
   "backup_created": "백업이 생성되었습니다",
   "backup_restored": "데이터베이스가 복원되었습니다",
   "auto_backup_info": "매일 자동 백업 (7일 순환 보관)",
-  "email_or_apple_id": "이메일 / Google / Apple ID"
+  "email_or_apple_id": "이메일 / Google / Apple ID",
+  "checking_user": "사용자 확인 중...",
+  "user_found": "Yambi 사용자를 찾았습니다",
+  "user_not_found_yambi": "이 식별자에 해당하는 Yambi 계정을 찾을 수 없습니다"
 }

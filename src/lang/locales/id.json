@@ -3488,5 +3488,8 @@
   "backup_created": "Cadangan berhasil dibuat",
   "backup_restored": "Database berhasil dipulihkan",
   "auto_backup_info": "Cadangan harian otomatis (rotasi 7 hari)",
-  "email_or_apple_id": "Email / Google / Apple ID"
+  "email_or_apple_id": "Email / Google / Apple ID",
+  "checking_user": "Memeriksa pengguna...",
+  "user_found": "Pengguna Yambi ditemukan",
+  "user_not_found_yambi": "Tidak ada akun Yambi yang ditemukan untuk pengenal ini"
 }

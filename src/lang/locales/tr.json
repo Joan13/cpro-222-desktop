@@ -3488,5 +3488,8 @@
   "backup_created": "Yedek başarıyla oluşturuldu",
   "backup_restored": "Veritabanı başarıyla geri yüklendi",
   "auto_backup_info": "Otomatik günlük yedekleme (7 günlük rotasyon)",
-  "email_or_apple_id": "E-posta / Google / Apple ID"
+  "email_or_apple_id": "E-posta / Google / Apple ID",
+  "checking_user": "Kullanıcı kontrol ediliyor...",
+  "user_found": "Yambi kullanıcısı bulundu",
+  "user_not_found_yambi": "Bu kimlik için Yambi hesabı bulunamadı"
 }

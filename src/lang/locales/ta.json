@@ -3488,5 +3488,8 @@
   "backup_created": "காப்பு வெற்றிகரமாக உருவாக்கப்பட்டது",
   "backup_restored": "தரவுத்தளம் வெற்றிகரமாக மீட்டெடுக்கப்பட்டது",
   "auto_backup_info": "தானியங்கி தினசரி காப்பு (7-நாள் சுழற்சி)",
-  "email_or_apple_id": "மின்னஞ்சல் / Google / Apple ID"
+  "email_or_apple_id": "மின்னஞ்சல் / Google / Apple ID",
+  "checking_user": "பயனரைச் சரிபார்க்கிறது...",
+  "user_found": "Yambi பயனர் கண்டறியப்பட்டார்",
+  "user_not_found_yambi": "இந்த அடையாளத்திற்கு Yambi கணக்கு எதுவும் இல்லை"
 }

@@ -3488,5 +3488,8 @@
   "backup_created": "تم إنشاء النسخة الاحتياطية بنجاح",
   "backup_restored": "تمت استعادة قاعدة البيانات بنجاح",
   "auto_backup_info": "نسخ احتياطي يومي تلقائي (تدوير 7 أيام)",
-  "email_or_apple_id": "البريد الإلكتروني / Google / Apple ID"
+  "email_or_apple_id": "البريد الإلكتروني / Google / Apple ID",
+  "checking_user": "جاري التحقق من المستخدم...",
+  "user_found": "تم العثور على مستخدم Yambi",
+  "user_not_found_yambi": "لم يتم العثور على أي حساب Yambi بهذا المعرف"
 }

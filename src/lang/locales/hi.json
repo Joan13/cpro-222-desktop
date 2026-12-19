@@ -3488,5 +3488,8 @@
   "backup_created": "बैकअप सफलतापूर्वक बनाया गया",
   "backup_restored": "डेटाबेस सफलतापूर्वक रीस्टोर किया गया",
   "auto_backup_info": "स्वचालित दैनिक बैकअप (7-दिन रोटेशन)",
-  "email_or_apple_id": "ईमेल / Google / Apple ID"
+  "email_or_apple_id": "ईमेल / Google / Apple ID",
+  "checking_user": "उपयोगकर्ता की जाँच हो रही है...",
+  "user_found": "Yambi उपयोगकर्ता मिल गया",
+  "user_not_found_yambi": "इस पहचानकर्ता के लिए कोई Yambi खाता नहीं मिला"
 }

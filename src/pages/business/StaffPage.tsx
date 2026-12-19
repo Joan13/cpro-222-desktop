@@ -24,8 +24,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu';
+import { Spinner } from '../../components/ui/spinner';
 import { Switch } from '../../components/ui/switch';
-import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
+import { YambiAvatar, YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
   TextBigYambi,
   TextSmallYambi,
@@ -39,6 +40,7 @@ import {
   getBusinessesFromSqlite,
   getSellsPointsFromSqlite,
 } from '../../db/repositories/businessRepo';
+import apiClient from '../../services/api';
 import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
@@ -66,6 +68,19 @@ export const StaffPage = () => {
   const [memberActive, setMemberActive] = useState<boolean>(true);
   const [formError, setFormError] = useState<string>('');
   const [saving, setSaving] = useState(false);
+
+  // Live backend verification that the user exists before allowing Save (when adding)
+  const [lookupStatus, setLookupStatus] = useState<
+    'idle' | 'checking' | 'found' | 'not_found'
+  >('idle');
+  const [foundAccount, setFoundAccount] = useState<{
+    _id: string;
+    phone_number: string;
+    user_names: string;
+    username: string;
+    user_email: string;
+    user_profile: string;
+  } | null>(null);
 
   const loadStaff = useCallback(async () => {
     setLoading(true);
@@ -128,6 +143,8 @@ export const StaffPage = () => {
     setMemberLevel(3);
     setMemberSalesPointId(activeSalesPointId || salesPoints[0]?._id || '');
     setMemberActive(true);
+    setLookupStatus('idle');
+    setFoundAccount(null);
     setFormError('');
     setModalOpen(true);
   };
@@ -141,9 +158,54 @@ export const StaffPage = () => {
     setMemberLevel(Number(m.level) || 3);
     setMemberSalesPointId(m.sales_point_id || '');
     setMemberActive(Number(m.active) !== 0);
+    setLookupStatus('found');
+    setFoundAccount(null);
     setFormError('');
     setModalOpen(true);
   }, []);
+
+  // Debounced backend check for new user existence (`/yambi/API/check_user_exists`)
+  useEffect(() => {
+    if (!modalOpen || editingMember) return;
+    const trimmed = memberPhone.trim();
+    if (trimmed.length < 4) {
+      setLookupStatus('idle');
+      setFoundAccount(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLookupStatus('checking');
+    setFoundAccount(null);
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await apiClient.post('/yambi/API/check_user_exists', {
+          identifier: trimmed,
+        });
+        if (cancelled) return;
+        if (res?.data?.exists && res.data.user) {
+          const u = res.data.user;
+          setFoundAccount(u);
+          setLookupStatus('found');
+          setMemberName((prev) => (prev.trim() ? prev : u.user_names || ''));
+        } else {
+          setFoundAccount(null);
+          setLookupStatus('not_found');
+        }
+      } catch {
+        if (!cancelled) {
+          setFoundAccount(null);
+          setLookupStatus('not_found');
+        }
+      }
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [editingMember, memberPhone, modalOpen]);
 
   const handleToggleActive = (checked: boolean) => {
     if (!checked && isSoleActiveOwner(editingMember)) {
@@ -172,10 +234,19 @@ export const StaffPage = () => {
       setFormError(t('fields_error_validation'));
       return;
     }
+    if (!editingMember && lookupStatus !== 'found') {
+      setFormError(t('user_not_found_yambi'));
+      return;
+    }
     if (memberLevel !== 1 && salesPoints.length > 0 && !memberSalesPointId) {
       setFormError(t('select_sales_point'));
       return;
     }
+
+    const canonicalIdentifier =
+      !editingMember && foundAccount
+        ? foundAccount.phone_number || foundAccount._id || memberPhone.trim()
+        : memberPhone.trim();
 
     setFormError('');
     setSaving(true);
@@ -185,7 +256,7 @@ export const StaffPage = () => {
         businessId: activeBusinessId,
         salesPointId: memberLevel === 1 ? '' : memberSalesPointId,
         userNames: memberName,
-        phoneNumber: memberPhone,
+        phoneNumber: canonicalIdentifier,
         level: memberLevel,
         active: memberActive ? 1 : 0,
         ownerPhone: user.phone_number,
@@ -431,26 +502,112 @@ export const StaffPage = () => {
                         : t('phone_number')
                     }
                   />
-                  <input
-                    type={identifierMode === 'email' ? 'email' : 'text'}
-                    required
-                    disabled={Boolean(editingMember)}
-                    value={memberPhone}
-                    onChange={(e) => setMemberPhone(e.target.value)}
-                    placeholder={
-                      identifierMode === 'email'
-                        ? t('placeholder_email')
-                        : t('phone_number')
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none disabled:opacity-65"
-                    style={{
-                      backgroundColor: 'var(--yambi-bg)',
-                      borderColor: 'var(--yambi-border)',
-                      color: 'var(--yambi-text)',
-                    }}
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type={identifierMode === 'email' ? 'email' : 'text'}
+                      required
+                      disabled={Boolean(editingMember)}
+                      value={memberPhone}
+                      onChange={(e) => setMemberPhone(e.target.value)}
+                      placeholder={
+                        identifierMode === 'email'
+                          ? t('placeholder_email')
+                          : t('phone_number')
+                      }
+                      className="w-full px-3.5 py-2.5 pr-9 rounded-xl border text-sm font-mono outline-none disabled:opacity-65"
+                      style={{
+                        backgroundColor: 'var(--yambi-bg)',
+                        borderColor:
+                          !editingMember && lookupStatus === 'found'
+                            ? 'var(--yambi-success)'
+                            : !editingMember && lookupStatus === 'not_found'
+                              ? 'var(--yambi-error)'
+                              : 'var(--yambi-border)',
+                        color: 'var(--yambi-text)',
+                      }}
+                    />
+                    {!editingMember && lookupStatus === 'checking' && (
+                      <Spinner
+                        className="absolute right-3 w-4 h-4"
+                        style={{ color: 'var(--yambi-accent)' }}
+                      />
+                    )}
+                    {!editingMember && lookupStatus === 'found' && (
+                      <CheckCircle2
+                        className="absolute right-3 w-4 h-4"
+                        style={{ color: 'var(--yambi-success)' }}
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
+
+              {/* Live User Verification Status Banner */}
+              {!editingMember && lookupStatus !== 'idle' && (
+                <div
+                  className="rounded-xl px-3.5 py-2.5 border flex items-center gap-2.5"
+                  style={{
+                    backgroundColor:
+                      lookupStatus === 'found'
+                        ? 'rgba(34, 197, 94, 0.08)'
+                        : lookupStatus === 'not_found'
+                          ? 'rgba(220, 38, 38, 0.08)'
+                          : 'var(--yambi-bg)',
+                    borderColor:
+                      lookupStatus === 'found'
+                        ? 'rgba(34, 197, 94, 0.35)'
+                        : lookupStatus === 'not_found'
+                          ? 'rgba(220, 38, 38, 0.35)'
+                          : 'var(--yambi-border)',
+                  }}
+                >
+                  {lookupStatus === 'checking' && (
+                    <>
+                      <Spinner
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: 'var(--yambi-accent)' }}
+                      />
+                      <TextSmallYambi text={t('checking_user')} />
+                    </>
+                  )}
+                  {lookupStatus === 'found' && foundAccount && (
+                    <>
+                      <YambiAvatar
+                        src={foundAccount.user_profile}
+                        name={foundAccount.user_names}
+                        size="sm"
+                      />
+                      <div className="flex flex-col min-w-0">
+                        <YambiText
+                          size="small"
+                          bold
+                          color="success"
+                          text={t('user_found')}
+                        />
+                        <TextSmallYambi
+                          text={`${foundAccount.user_names || ''}${
+                            foundAccount.username ? ` · @${foundAccount.username}` : ''
+                          }`}
+                          numberLines={1}
+                        />
+                      </div>
+                    </>
+                  )}
+                  {lookupStatus === 'not_found' && (
+                    <>
+                      <AlertTriangle
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: 'var(--yambi-error)' }}
+                      />
+                      <YambiText
+                        size="small"
+                        color="error"
+                        text={t('user_not_found_yambi')}
+                      />
+                    </>
+                  )}
+                </div>
+              )}
 
               {/* Access Level Role Cards (Owner / Sales Force Manager / Sale Operator) */}
               <div className="flex flex-col gap-2">
@@ -573,7 +730,12 @@ export const StaffPage = () => {
                 >
                   {t('cancel')}
                 </Button>
-                <Button type="submit" size="sm" loading={saving}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  loading={saving}
+                  disabled={!editingMember && lookupStatus !== 'found'}
+                >
                   {t('save')}
                 </Button>
               </div>

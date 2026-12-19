@@ -3488,5 +3488,8 @@
   "backup_created": "Đã tạo bản sao lưu thành công",
   "backup_restored": "Đã khôi phục cơ sở dữ liệu thành công",
   "auto_backup_info": "Tự động sao lưu hằng ngày (xoay vòng 7 ngày)",
-  "email_or_apple_id": "Email / Google / Apple ID"
+  "email_or_apple_id": "Email / Google / Apple ID",
+  "checking_user": "Đang kiểm tra người dùng...",
+  "user_found": "Đã tìm thấy người dùng Yambi",
+  "user_not_found_yambi": "Không tìm thấy tài khoản Yambi nào cho thông tin này"
 }

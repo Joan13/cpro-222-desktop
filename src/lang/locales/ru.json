@@ -3488,5 +3488,8 @@
   "backup_created": "Резервная копия создана",
   "backup_restored": "База данных восстановлена",
   "auto_backup_info": "Ежедневное автокопирование (ротация 7 дней)",
-  "email_or_apple_id": "Email / Google / Apple ID"
+  "email_or_apple_id": "Email / Google / Apple ID",
+  "checking_user": "Проверка пользователя...",
+  "user_found": "Пользователь Yambi найден",
+  "user_not_found_yambi": "Аккаунт Yambi с таким идентификатором не найден"
 }

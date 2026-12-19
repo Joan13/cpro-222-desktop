@@ -3488,5 +3488,8 @@
   "backup_created": "Nakala ya hifadhi imehifadhiwa",
   "backup_restored": "Database imerejeshwa kikamilifu",
   "auto_backup_info": "Hifadhi ya kila siku kiotomatiki (mzunguko wa siku 7)",
-  "email_or_apple_id": "Barua pepe / Google / Apple ID"
+  "email_or_apple_id": "Barua pepe / Google / Apple ID",
+  "checking_user": "Inakagua mtumiaji...",
+  "user_found": "Mtumiaji wa Yambi amepatikana",
+  "user_not_found_yambi": "Hakuna akaunti ya Yambi iliyopatikana kwa kitambulisho hiki"
 }
