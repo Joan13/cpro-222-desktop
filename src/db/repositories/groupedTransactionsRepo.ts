@@ -207,7 +207,10 @@ export const getGroupedTransactionsFromSqlite = async (
       paidByCurrency,
       remainingByCurrency,
     };
-  });
+  }).sort(
+    (a, b) =>
+      (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)
+  );
 };
 
 /**

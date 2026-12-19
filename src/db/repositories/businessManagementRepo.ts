@@ -382,6 +382,7 @@ export const deleteArticleOfflineFirst = async (
 
 export interface InventoryMovementWithItem extends TInventoryMovement {
   item_name?: string;
+  item_image?: string;
 }
 
 export const getInventoryMovementsFromSqlite = async (
@@ -390,18 +391,36 @@ export const getInventoryMovementsFromSqlite = async (
   const db = await getDb();
   if (!db || !businessId) return [];
 
-  return db.select<InventoryMovementWithItem[]>(
+  const rows = await db.select<InventoryMovementWithItem[]>(
     `SELECT
       m._id, m.business_id, m.sales_point_id, m.item_id, m.movement_type,
       m.quantity, m.stock_before, m.stock_after, m.warehouse_before,
       m.warehouse_after, m.reason, m.operator_id, m.uploaded, m.createdAt,
-      COALESCE(a.item_name, m.item_id) AS item_name
+      COALESCE(a.item_name, m.item_id) AS item_name,
+      COALESCE(a.item_image, '') AS item_image
      FROM inventory_movements m
      LEFT JOIN business_articles a ON a._id = m.item_id
      WHERE m.business_id = $1
      ORDER BY m.createdAt DESC
      LIMIT 200`,
     [businessId]
+  );
+
+  return rows.sort(
+    (a, b) =>
+      (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)
+  );
+};
+
+export const updateInventoryMovementReasonOfflineFirst = async (
+  movementId: string,
+  reason: string
+): Promise<void> => {
+  const db = await getDb();
+  if (!db || !movementId) return;
+  await db.execute(
+    `UPDATE inventory_movements SET reason = $1, uploaded = 0 WHERE _id = $2`,
+    [reason.trim(), movementId]
   );
 };
 
@@ -536,10 +555,16 @@ export const getSalesHistoryFromSqlite = async (
     params
   );
 
-  return rows.map((s) => ({
-    ...s,
-    currency: renderCurrency(s.currency),
-  }));
+  return rows
+    .map((s) => ({
+      ...s,
+      currency: renderCurrency(s.currency),
+    }))
+    .sort(
+      (a, b) =>
+        (Date.parse(b.createdAt || '') || 0) -
+        (Date.parse(a.createdAt || '') || 0)
+    );
 };
 
 /**
