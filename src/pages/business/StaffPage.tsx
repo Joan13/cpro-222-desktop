@@ -165,13 +165,67 @@ export const StaffPage = () => {
       setMemberLevel(Number(m.level) || 3);
       setMemberSalesPointId(m.sales_point_id || '');
       setMemberActive(Number(m.active) !== 0);
-      setLookupStatus('found');
+      setLookupStatus('checking');
       setFoundAccount(null);
       setFormError('');
       setModalOpen(true);
     },
     [user]
   );
+
+  // Fetch full live user profile (username, email, phone, avatar) when opening Edit modal
+  useEffect(() => {
+    if (!modalOpen || !editingMember) return;
+    const rawIdent = (
+      editingMember.user_id ||
+      editingMember.phone_number ||
+      ''
+    ).trim();
+    if (!rawIdent) {
+      setLookupStatus('found');
+      return;
+    }
+
+    let cancelled = false;
+    setLookupStatus('checking');
+    setFoundAccount(null);
+
+    void (async () => {
+      try {
+        const res = await apiClient.post('/yambi/API/check_user_exists', {
+          identifier: rawIdent,
+        });
+        if (cancelled) return;
+        if (res?.data?.exists && res.data.user) {
+          const u = res.data.user;
+          setFoundAccount(u);
+          setLookupStatus('found');
+          const prettyIdent =
+            (u.username ? (u.username.startsWith('@') ? u.username : `@${u.username}`) : '') ||
+            u.user_email ||
+            u.phone_number ||
+            rawIdent;
+          setMemberPhone(prettyIdent);
+          setIdentifierMode(u.user_email && !u.phone_number ? 'email' : 'phone');
+          if (!editingMember.user_names && u.user_names) {
+            setMemberName(u.user_names);
+          }
+        } else {
+          setFoundAccount(null);
+          setLookupStatus('found'); // Existing member in business_users: still editable
+        }
+      } catch {
+        if (!cancelled) {
+          setFoundAccount(null);
+          setLookupStatus('found'); // Offline fallback: still allow editing existing member
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [editingMember, modalOpen]);
 
   // Debounced backend check for new user existence (`/yambi/API/check_user_exists`)
   useEffect(() => {
@@ -279,7 +333,10 @@ export const StaffPage = () => {
     }
 
     const canonicalIdentifier = editingMember
-      ? editingMember.user_id || editingMember.phone_number || memberPhone.trim()
+      ? foundAccount?._id ||
+        editingMember.user_id ||
+        editingMember.phone_number ||
+        memberPhone.trim()
       : foundAccount
         ? foundAccount._id || foundAccount.phone_number || memberPhone.trim()
         : memberPhone.trim();
@@ -293,7 +350,7 @@ export const StaffPage = () => {
         salesPointId: memberLevel === 1 ? '' : memberSalesPointId,
         userNames: memberName,
         phoneNumber: canonicalIdentifier,
-        username: editingMember?.username || foundAccount?.username || '',
+        username: foundAccount?.username || editingMember?.username || '',
         level: memberLevel,
         active: memberActive ? 1 : 0,
         ownerPhone: user.phone_number,
@@ -472,6 +529,74 @@ export const StaffPage = () => {
                     style={{ color: 'var(--yambi-error)' }}
                   />
                   <YambiText size="small" color="error" text={formError} />
+                </div>
+              )}
+
+              {/* Rich User Profile Card when Editing (shows avatar, @username, email, phone) */}
+              {editingMember && (
+                <div
+                  className="rounded-2xl p-3.5 border flex items-center gap-3"
+                  style={{
+                    backgroundColor: 'var(--yambi-bg)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  <YambiAvatar
+                    src={foundAccount?.user_profile}
+                    name={foundAccount?.user_names || memberName || memberPhone}
+                    size="md"
+                  />
+                  <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <YambiText
+                        size="normal"
+                        bold
+                        text={foundAccount?.user_names || memberName || memberPhone}
+                        numberLines={1}
+                      />
+                      {lookupStatus === 'checking' && (
+                        <Spinner
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: 'var(--yambi-accent)' }}
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3 flex-wrap">
+                      {(foundAccount?.username || editingMember.username) && (
+                        <YambiText
+                          size="small"
+                          color="high"
+                          weight="semibold"
+                          className="font-mono"
+                          text={
+                            (foundAccount?.username || editingMember.username || '').startsWith('@')
+                              ? foundAccount?.username || editingMember.username || ''
+                              : `@${foundAccount?.username || editingMember.username}`
+                          }
+                        />
+                      )}
+                      {foundAccount?.user_email && (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs truncate"
+                          style={{ color: 'var(--yambi-gray)' }}
+                        >
+                          <Mail className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{foundAccount.user_email}</span>
+                        </span>
+                      )}
+                      {foundAccount?.phone_number &&
+                        !foundAccount.phone_number.startsWith('u_') && (
+                          <span
+                            className="inline-flex items-center gap-1 text-xs font-mono"
+                            style={{ color: 'var(--yambi-gray)' }}
+                          >
+                            <Phone className="w-3 h-3 shrink-0" />
+                            <span>{foundAccount.phone_number}</span>
+                          </span>
+                        )}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -784,7 +909,10 @@ export const StaffPage = () => {
                   type="submit"
                   size="sm"
                   loading={saving}
-                  disabled={!editingMember && lookupStatus !== 'found'}
+                  disabled={
+                    lookupStatus === 'checking' ||
+                    (!editingMember && lookupStatus !== 'found')
+                  }
                 >
                   {t('save')}
                 </Button>
