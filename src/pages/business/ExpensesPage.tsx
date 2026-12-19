@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { ExpenseRowItem } from '../../components/lists';
+import { ExpenseDetailModal } from '../../components/modals/ExpenseDetailModal';
 import { Button } from '../../components/ui/button';
 import {
   DropdownMenu,
@@ -67,8 +68,11 @@ export const ExpensesPage = () => {
   const [salesPoints, setSalesPoints] = useState<TSellsPoint[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Add Expense Modal state (full parity with Yambi Mobile AddExpense.tsx)
+  // Add / Edit Expense Modal state (full parity with Yambi Mobile AddExpense.tsx)
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<TExpense | null>(null);
+  const [selectedExpense, setSelectedExpense] = useState<TExpense | null>(null);
+  const [allSalesPoints, setAllSalesPoints] = useState<TSellsPoint[]>([]);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [quantity, setQuantity] = useState('1');
@@ -106,12 +110,16 @@ export const ExpensesPage = () => {
       setLoading(true);
       try {
         // Offline-first: ALWAYS read local SQLite immediately first
-        const [localList, bizList] = await Promise.all([
+        const [localList, bizList, activeSpList] = await Promise.all([
           getExpensesFromSqlite(activeBusinessId, activeSalesPointId),
           getBusinessesFromSqlite(),
+          activeBusinessId
+            ? getSellsPointsFromSqlite(activeBusinessId)
+            : Promise.resolve([]),
         ]);
         setExpenses(localList);
         setBusinesses(bizList);
+        setAllSalesPoints(activeSpList);
 
         // Background server sync only when online
         if (withServerSync && connected && activeBusinessId) {
@@ -177,6 +185,7 @@ export const ExpensesPage = () => {
   }, [expenses]);
 
   const openAddModal = () => {
+    setEditingExpense(null);
     setTitle('');
     setAmount('');
     setQuantity('1');
@@ -191,6 +200,29 @@ export const ExpensesPage = () => {
     setValidationError('');
     setModalOpen(true);
   };
+
+  const openEditModal = useCallback((expense: TExpense) => {
+    setSelectedExpense(null);
+    setEditingExpense(expense);
+    setTitle(expense.title || '');
+    setAmount(String(expense.amount ?? ''));
+    setQuantity(String(Math.max(1, Number(expense.quantity) || 1)));
+    setCurrencyCode(expense.currency_code || 1);
+    setCategoryId(expense.category_id || 0);
+    setWallet(Math.max(1, Number(expense.wallet) || 1));
+    setSelectedBusinessId(expense.business_id || activeBusinessId || '');
+    setSelectedSalesPointId(expense.sales_point_id || '');
+    const isDebt = expense.debt === 1;
+    setDebt(isDebt);
+    setPaymentType(isDebt ? 0 : expense.payment_type || 1);
+    setDescription(expense.notes || '');
+    setValidationError('');
+    setModalOpen(true);
+  }, [activeBusinessId]);
+
+  const handleSelectExpense = useCallback((expense: TExpense) => {
+    setSelectedExpense(expense);
+  }, []);
 
   const selectedCategory = useMemo(
     () => expenseCategories.find((c) => c.id === categoryId) || null,
@@ -233,6 +265,8 @@ export const ExpensesPage = () => {
     setSaving(true);
     try {
       await createExpenseOfflineFirst({
+        _id: editingExpense?._id,
+        createdAt: editingExpense?.createdAt,
         businessId: effectiveBusinessId,
         salesPointId: selectedSalesPointId || '',
         title: title.trim(),
@@ -248,6 +282,7 @@ export const ExpensesPage = () => {
         operatorPhone: user.phone_number,
       });
       setModalOpen(false);
+      setEditingExpense(null);
       await loadExpenses(false);
     } finally {
       setSaving(false);
@@ -262,8 +297,10 @@ export const ExpensesPage = () => {
     if (!pendingDelete) return;
     setDeleting(true);
     try {
-      await deleteExpenseLocal(pendingDelete._id, user.phone_number);
+      const deletedId = pendingDelete._id;
+      await deleteExpenseLocal(deletedId, user.phone_number);
       setPendingDelete(null);
+      setSelectedExpense((prev) => (prev?._id === deletedId ? null : prev));
       await loadExpenses(false);
     } finally {
       setDeleting(false);
@@ -325,6 +362,7 @@ export const ExpensesPage = () => {
                 expense={exp}
                 lang={lang}
                 categories={expenseCategories}
+                onSelect={handleSelectExpense}
                 onDelete={handleRequestDelete}
               />
             ))}
@@ -361,7 +399,10 @@ export const ExpensesPage = () => {
               >
                 <div className="flex items-center gap-2.5">
                   <TrendingDown className="w-5 h-5" style={{ color: 'var(--yambi-error)' }} />
-                  <TextBigYambi bold text={t('add_expense')} />
+                  <TextBigYambi
+                    bold
+                    text={editingExpense ? t('edit') : t('add_expense')}
+                  />
                 </div>
                 <Button
                   type="button"
@@ -908,6 +949,29 @@ export const ExpensesPage = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Expense Detail Modal — View, Print, Edit, Delete */}
+      <ExpenseDetailModal
+        expense={selectedExpense}
+        lang={lang}
+        businessName={
+          selectedExpense
+            ? businesses.find((b) => b._id === selectedExpense.business_id)
+                ?.business_name
+            : undefined
+        }
+        salesPointName={
+          selectedExpense?.sales_point_id
+            ? allSalesPoints.find(
+                (sp) => sp._id === selectedExpense.sales_point_id
+              )?.sells_point_name
+            : undefined
+        }
+        categories={expenseCategories}
+        onClose={() => setSelectedExpense(null)}
+        onEdit={openEditModal}
+        onDelete={handleRequestDelete}
+      />
 
       {/* Delete Expense Confirmation Modal */}
       <AnimatePresence>

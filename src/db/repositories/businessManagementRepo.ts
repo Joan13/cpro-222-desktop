@@ -1259,10 +1259,12 @@ export interface CreateExpenseInput {
 }
 
 export const createExpenseOfflineFirst = async (
-  params: CreateExpenseInput
+  params: CreateExpenseInput & { _id?: string; createdAt?: string }
 ): Promise<string> => {
   const now = new Date().toISOString();
-  const id = generateObjectId();
+  const isEdit = Boolean(params._id);
+  const id = params._id || generateObjectId();
+  const createdAt = params.createdAt || now;
   const qty = Math.max(1, Math.floor(Number(params.quantity) || 1));
   const isDebt = params.debt === 1 ? 1 : 0;
   const paymentType = isDebt === 1 ? 0 : params.paymentType || 1;
@@ -1290,14 +1292,14 @@ export const createExpenseOfflineFirst = async (
     expense_active: 1,
     wallet,
     uploaded: 0,
-    createdAt: now,
+    createdAt,
     updatedAt: now,
   };
 
   const db = await getDb();
   if (db) {
     await db.execute(
-      `INSERT INTO expenses (
+      `INSERT OR REPLACE INTO expenses (
         _id, business_id, sales_point_id, title, category, amount, currency,
         notes, operator_id, uploaded, raw_json, createdAt, updatedAt
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
@@ -1313,10 +1315,18 @@ export const createExpenseOfflineFirst = async (
         params.operatorPhone,
         0,
         JSON.stringify(backendPayload),
-        now,
+        createdAt,
         now,
       ]
     );
+
+    if (isEdit) {
+      // Remove any stale pending outbox entry for the same expense before queueing the latest version
+      await db.execute(
+        `DELETE FROM sync_outbox WHERE entity_type = 'expense' AND entity_id = $1 AND status IN ('pending', 'failed')`,
+        [id]
+      );
+    }
 
     await db.execute(
       `INSERT INTO sync_outbox (

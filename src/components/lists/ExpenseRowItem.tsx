@@ -16,6 +16,7 @@ interface ExpenseRowItemProps {
   expense: TExpense;
   lang: string;
   categories?: TExpenseCategoryOption[];
+  onSelect?: (expense: TExpense) => void;
   onDelete?: (expense: TExpense) => void;
 }
 
@@ -23,6 +24,7 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
   expense,
   lang,
   categories,
+  onSelect,
   onDelete,
 }: ExpenseRowItemProps) {
   const { t } = useTranslation();
@@ -52,7 +54,20 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
       : '';
 
   return (
-    <div className="py-3 flex items-center justify-between gap-4">
+    <div
+      role={onSelect ? 'button' : undefined}
+      tabIndex={onSelect ? 0 : undefined}
+      onClick={() => onSelect?.(expense)}
+      onKeyDown={(e) => {
+        if (onSelect && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onSelect(expense);
+        }
+      }}
+      className={`py-3 px-2 -mx-2 rounded-xl flex items-center justify-between gap-4 transition-colors ${
+        onSelect ? 'cursor-pointer hover:bg-[var(--yambi-like-border)]/50' : ''
+      }`}
+    >
       <div className="flex items-center gap-3 min-w-0">
         <div
           className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
@@ -125,7 +140,10 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => onDelete(expense)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete(expense);
+            }}
           >
             <Trash2
               className="w-3.5 h-3.5"
