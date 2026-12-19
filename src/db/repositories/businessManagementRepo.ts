@@ -958,8 +958,11 @@ export const convertReservationToSaleOfflineFirst = async (params: {
   operatorPhone: string;
   operatorId: string;
 }): Promise<void> => {
-  const { recordPosCheckoutOffline } = await import('./posRepo');
   const r = params.reservation;
+  if (Number(r.remaining_amount) > 0.009) {
+    throw new Error('Reservation must be fully paid before converting to a sale');
+  }
+  const { recordPosCheckoutOffline } = await import('./posRepo');
   const qty = Math.max(1, Number(r.quantity) || 1);
   const unitPrice = Number((r.total_amount / qty).toFixed(2));
   const cur = renderCurrency(r.currency);

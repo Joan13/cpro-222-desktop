@@ -74,6 +74,8 @@ export const ReservationDetailModal = ({
   const lang = resolveLanguageCode(langApp || undefined);
 
   const [imgFailed, setImgFailed] = useState(false);
+  const [liveReservation, setLiveReservation] =
+    useState<ReservationWithItem | null>(reservation);
   const [payments, setPayments] = useState<SalePaymentRow[]>([]);
   const [depositInput, setDepositInput] = useState('');
   const [payMethod, setPayMethod] = useState<'cash' | 'mobile_money' | 'card'>(
@@ -86,6 +88,7 @@ export const ReservationDetailModal = ({
   >(null);
 
   useEffect(() => {
+    setLiveReservation(reservation);
     setImgFailed(false);
     setErrorMsg('');
     setConfirmAction(null);
@@ -102,25 +105,28 @@ export const ReservationDetailModal = ({
     }
   }, [reservation]);
 
-  const currency = reservation ? renderCurrency(reservation.currency) : 'USD';
-  const imgUrl = reservation ? resolveItemImageUrl(reservation.item_image) : '';
+  const activeRes = liveReservation || reservation;
+  const currency = activeRes ? renderCurrency(activeRes.currency) : 'USD';
+  const imgUrl = activeRes ? resolveItemImageUrl(activeRes.item_image) : '';
   const isActive =
-    reservation !== null && (reservation.status === 1 || reservation.status === 2);
-  const statusKey = reservation
-    ? `reservation_status_${reservation.status}`
+    activeRes !== null && (activeRes.status === 1 || activeRes.status === 2);
+  const isFullyPaid =
+    activeRes !== null && Number(activeRes.remaining_amount) <= 0.009;
+  const statusKey = activeRes
+    ? `reservation_status_${activeRes.status}`
     : 'reservation_status_1';
-  const createdLabel = reservation?.createdAt
-    ? `${getDateFormat(reservation.createdAt, lang, 1)} · ${getHourFormat(reservation.createdAt, lang)}`
+  const createdLabel = activeRes?.createdAt
+    ? `${getDateFormat(activeRes.createdAt, lang, 1)} · ${getHourFormat(activeRes.createdAt, lang)}`
     : '';
 
   const requestDepositConfirm = () => {
-    if (!reservation) return;
+    if (!activeRes) return;
     const amt = parseFloat(depositInput);
     if (isNaN(amt) || amt <= 0) {
       setErrorMsg(t('enter_payment_amount'));
       return;
     }
-    if (Math.round(amt * 100) > Math.round(reservation.remaining_amount * 100)) {
+    if (Math.round(amt * 100) > Math.round(activeRes.remaining_amount * 100)) {
       setErrorMsg(t('amount_exceeds_balance'));
       return;
     }
@@ -129,22 +135,32 @@ export const ReservationDetailModal = ({
   };
 
   const executeConfirmedAction = async () => {
-    if (!reservation || !confirmAction || busy) return;
+    if (!activeRes || !confirmAction || busy) return;
     setBusy(true);
     try {
       if (confirmAction.type === 'deposit') {
-        await addReservationDepositOfflineFirst({
-          reservation,
+        const updated = await addReservationDepositOfflineFirst({
+          reservation: activeRes,
           amount: confirmAction.amount,
           paymentMethod: payMethod,
           operatorPhone: user.phone_number,
         });
         setConfirmAction(null);
+        if (updated) {
+          setLiveReservation(updated);
+          setDepositInput(
+            updated.remaining_amount > 0 ? String(updated.remaining_amount) : ''
+          );
+        }
+        const refreshedPayments = await getPaymentsForReservationFromSqlite(
+          activeRes._id
+        );
+        setPayments(refreshedPayments);
         onUpdated?.();
-        onClose();
       } else if (confirmAction.type === 'convert') {
+        if (!isFullyPaid) return;
         await convertReservationToSaleOfflineFirst({
-          reservation,
+          reservation: activeRes,
           paymentMethod: payMethod,
           operatorPhone: user.phone_number,
           operatorId: user.user_id,
@@ -153,7 +169,7 @@ export const ReservationDetailModal = ({
         onUpdated?.();
         onClose();
       } else if (confirmAction.type === 'cancel') {
-        await updateReservationStatusLocal(reservation._id, 4);
+        await updateReservationStatusLocal(activeRes._id, 4);
         setConfirmAction(null);
         onUpdated?.();
         onClose();
@@ -270,7 +286,7 @@ export const ReservationDetailModal = ({
                     bold
                     color="success"
                     className="font-mono"
-                    text={`${reservation.deposit_amount.toLocaleString()} ${currency}`}
+                    text={`${(activeRes?.deposit_amount ?? 0).toLocaleString()} ${currency}`}
                   />
                 </div>
                 <div className="flex flex-col text-right">
@@ -278,16 +294,16 @@ export const ReservationDetailModal = ({
                   <YambiText
                     size="normal"
                     bold
-                    color={reservation.remaining_amount > 0 ? 'error' : 'success'}
+                    color={(activeRes?.remaining_amount ?? 0) > 0 ? 'error' : 'success'}
                     className="font-mono"
-                    text={`${reservation.remaining_amount.toLocaleString()} ${currency}`}
+                    text={`${(activeRes?.remaining_amount ?? 0).toLocaleString()} ${currency}`}
                   />
                 </div>
               </div>
             </div>
 
             {/* Add Deposit / Installment Form when Active and Remaining > 0 */}
-            {isActive && reservation.remaining_amount > 0 && (
+            {isActive && !isFullyPaid && (
               <div
                 className="rounded-2xl p-3.5 border flex flex-col gap-2.5"
                 style={{
@@ -497,7 +513,8 @@ export const ReservationDetailModal = ({
                   type="button"
                   variant="default"
                   size="sm"
-                  disabled={busy}
+                  disabled={busy || !isFullyPaid}
+                  title={!isFullyPaid ? t('remaining_balance') : t('complete_as_sale')}
                   onClick={() => setConfirmAction({ type: 'convert' })}
                 >
                   <ShoppingCart className="w-3.5 h-3.5" />
