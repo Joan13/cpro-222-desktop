@@ -6,7 +6,18 @@ import type {
   TBusinessSubscription,
   TChatSettings,
   TPersistedStore,
+  TThermalPrinterConfig,
 } from '../../types/types';
+
+export const defaultThermalPrinterConfig: TThermalPrinterConfig = {
+  enabled: false,
+  mode: 'network',
+  host: '192.168.1.100',
+  port: 9100,
+  printerName: '',
+  paperWidthMm: 80,
+  openDrawer: false,
+};
 
 export const defaultGlobalChatSettings: TChatSettings = {
   wallpaper: {
@@ -70,6 +81,7 @@ const initialState: TPersistedStore = {
   global_chat_settings: defaultGlobalChatSettings,
   global_group_chat_settings: defaultGlobalGroupChatSettings,
   chat_settings: {},
+  printerConfig: defaultThermalPrinterConfig,
 };
 
 export const persistedAppSlice = createSlice({
@@ -122,6 +134,16 @@ export const persistedAppSlice = createSlice({
         state.chatDrafts[action.payload.chatId] = action.payload.text;
       }
     },
+    updatePrinterConfig: (
+      state,
+      action: PayloadAction<Partial<TThermalPrinterConfig>>
+    ) => {
+      state.printerConfig = {
+        ...defaultThermalPrinterConfig,
+        ...(state.printerConfig || {}),
+        ...action.payload,
+      };
+    },
     resetPersistedBusinessSelection: (state) => {
       state.activeBusinessId = null;
       state.activeSalesPointId = null;
@@ -145,6 +167,7 @@ export const {
   setBusinessBadges,
   setBusinessSubscriptions,
   setChatDraft,
+  updatePrinterConfig,
   resetPersistedBusinessSelection,
 } = persistedAppSlice.actions;
 

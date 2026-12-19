@@ -36,6 +36,36 @@
   box-sizing: border-box;
 }
 
+/* Ultra-slim, theme-aware custom scrollbars (WKWebView / WebView2 / Chromium).
+   Note: `scrollbar-width` is intentionally omitted here because Safari/WKWebView
+   disables `::-webkit-scrollbar` styling when `scrollbar-width` is set. */
+*::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--yambi-gray) 35%, transparent);
+  border-radius: 9999px;
+  transition: background-color 0.18s ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--yambi-gray) 65%, transparent);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background-color: var(--yambi-accent);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 html,
 body,
 #root {
@@ -51,7 +81,15 @@ body,
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+#yambi-print-root {
+  display: none;
+}
+
 @media print {
+  @page {
+    margin: 6mm;
+  }
+
   aside,
   header,
   .yambi-no-print {
@@ -69,5 +107,19 @@ body,
     background: #ffffff !important;
     color: #000000 !important;
     height: auto !important;
+  }
+
+  body.yambi-printing-receipt>*:not(#yambi-print-root) {
+    display: none !important;
+  }
+
+  body.yambi-printing-receipt #yambi-print-root {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111111 !important;
   }
 }

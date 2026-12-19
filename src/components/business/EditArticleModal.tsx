@@ -82,7 +82,6 @@ export const EditArticleModal = ({
   const [itemDescription, setItemDescription] = useState('');
   const [itemCategory, setItemCategory] = useState('');
   const [itemSubcategory, setItemSubcategory] = useState('');
-  const [itemBarcode, setItemBarcode] = useState('');
   const [supplier, setSupplier] = useState('');
 
   // Pricing & Currency (all 50 currencies)
@@ -128,7 +127,6 @@ export const EditArticleModal = ({
       setItemDescription('');
       setItemCategory('');
       setItemSubcategory('');
-      setItemBarcode('');
       setSupplier('');
       setCurrencyCode(2);
       setWholesaleAndRetail(true);
@@ -167,7 +165,6 @@ export const EditArticleModal = ({
     setItemDescription(article.item_description || String(rawObj.description_item || ''));
     setItemCategory(article.item_category || '');
     setItemSubcategory(String(variantsObj.subcategory || rawObj.subcategory || ''));
-    setItemBarcode(article.item_barcode || String(rawObj.barcode || ''));
     setSupplier(String(variantsObj.supplier || rawObj.supplier || ''));
     setCurrencyCode(getCurrencyCodeFromLabel(article.currency));
     setWholesaleAndRetail(Number(rawObj.item_type ?? 1) !== 0);
@@ -220,7 +217,6 @@ export const EditArticleModal = ({
         item_description: itemDescription,
         item_category: itemCategory,
         item_subcategory: itemSubcategory,
-        item_barcode: itemBarcode,
         supplier,
         wholesale_and_retail: wholesaleAndRetail,
         wholesale_content_number: Math.max(1, parseInt(wholesaleContentNumber, 10) || 1),
@@ -422,18 +418,6 @@ export const EditArticleModal = ({
               </div>
 
               <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('barcode')} />
-                <input
-                  type="text"
-                  value={itemBarcode}
-                  onChange={(e) => setItemBarcode(e.target.value)}
-                  placeholder="EAN / SKU"
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
-                  style={inputStyle}
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('currency')} />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -488,7 +472,7 @@ export const EditArticleModal = ({
                 <YambiText
                   size="small"
                   weight="semibold"
-                  text={`${t('retail')} & ${t('wholesale_quantity')}`}
+                  text={`${t('retail_quantity')} & ${t('wholesale_quantity')}`}
                 />
                 <Switch
                   checked={wholesaleAndRetail}

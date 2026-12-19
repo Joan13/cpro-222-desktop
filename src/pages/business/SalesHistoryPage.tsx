@@ -5,6 +5,10 @@ import GroupedReceiptDetailModal from '../../components/business/GroupedReceiptD
 import SaleDetailModal from '../../components/business/SaleDetailModal';
 import { GroupedReceiptRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
+import {
+  DateRangePicker,
+  type DateRangeValue,
+} from '../../components/ui/DatePicker';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
   TextBigYambi,
@@ -15,7 +19,13 @@ import { getSalesHistoryFromSqlite } from '../../db/repositories/businessManagem
 import {
   getGroupedTransactionsFromSqlite,
   type GroupedReceiptWithItems,
+  type ReceiptPaymentStatus,
 } from '../../db/repositories/groupedTransactionsRepo';
+import {
+  computeSalePaymentSummary,
+  getPaymentsBySaleIdsFromSqlite,
+  type SalePaymentRow,
+} from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
 import { syncAllBusinessDataFromServer } from '../../services/businessSyncService';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
@@ -42,10 +52,14 @@ export const SalesHistoryPage = () => {
   const [groupedReceipts, setGroupedReceipts] = useState<
     GroupedReceiptWithItems[]
   >([]);
+  const [paymentsBySaleId, setPaymentsBySaleId] = useState<
+    Map<string, SalePaymentRow[]>
+  >(new Map());
   const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
   const [selectedReceipt, setSelectedReceipt] =
     useState<GroupedReceiptWithItems | null>(null);
   const [localSearch, setLocalSearch] = useState('');
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ from: '', to: '' });
   const [loading, setLoading] = useState(false);
 
   const handleSelectSale = useCallback((sale: TSale) => {
@@ -63,8 +77,12 @@ export const SalesHistoryPage = () => {
         getSalesHistoryFromSqlite(activeBusinessId, activeSalesPointId),
         getGroupedTransactionsFromSqlite(activeBusinessId, activeSalesPointId),
       ]);
+      const localPayments = await getPaymentsBySaleIdsFromSqlite(
+        localSales.map((s) => s._id)
+      );
       setSales(localSales);
       setGroupedReceipts(localGrouped);
+      setPaymentsBySaleId(localPayments);
 
       if (connected && user.phone_number) {
         const synced = await syncAllBusinessDataFromServer(user.phone_number);
@@ -73,8 +91,12 @@ export const SalesHistoryPage = () => {
             getSalesHistoryFromSqlite(activeBusinessId, activeSalesPointId),
             getGroupedTransactionsFromSqlite(activeBusinessId, activeSalesPointId),
           ]);
+          const updatedPayments = await getPaymentsBySaleIdsFromSqlite(
+            updatedSales.map((s) => s._id)
+          );
           setSales(updatedSales);
           setGroupedReceipts(updatedGrouped);
+          setPaymentsBySaleId(updatedPayments);
         }
       }
     } finally {
@@ -86,29 +108,88 @@ export const SalesHistoryPage = () => {
     void loadSales();
   }, [loadSales]);
 
+  // Compute exact payment status ('paid' | 'partial' | 'debt') per sale:
+  // - Fully paid (sale or its parent receipt) -> 'paid' (no badge)
+  // - Single-transaction receipt (or standalone sale) with 0 paid -> 'debt'
+  // - Multi-item receipt not fully paid -> 'partial' (or 'debt' only if 0 paid on whole receipt)
+  // - Partially paid -> 'partial'
+  const saleStatusMap = useMemo(() => {
+    const receiptBySaleId = new Map<string, GroupedReceiptWithItems>();
+    for (const r of groupedReceipts) {
+      for (const txId of r.transactionIds) {
+        receiptBySaleId.set(txId, r);
+      }
+    }
+
+    const map = new Map<string, ReceiptPaymentStatus>();
+    for (const s of sales) {
+      const parentReceipt = receiptBySaleId.get(s._id);
+      if (parentReceipt && parentReceipt.sales.length > 1) {
+        if (parentReceipt.paymentStatus === 'paid') {
+          map.set(s._id, 'paid');
+        } else if (parentReceipt.paymentStatus === 'partial') {
+          map.set(s._id, 'partial');
+        } else {
+          // Multi-item receipt not paid at all: mark as partial if any line paid, else debt
+          map.set(s._id, 'debt');
+        }
+        continue;
+      }
+
+      const summary = computeSalePaymentSummary(
+        s,
+        paymentsBySaleId.get(s._id) || []
+      );
+      if (summary.isPaid) {
+        map.set(s._id, 'paid');
+      } else if (summary.paidAmount > 0.009) {
+        map.set(s._id, 'partial');
+      } else {
+        map.set(s._id, 'debt');
+      }
+    }
+    return map;
+  }, [groupedReceipts, paymentsBySaleId, sales]);
+
   const query = (localSearch || text_business_search).trim().toLowerCase();
 
+  const matchesDateRange = useCallback(
+    (iso?: string) => {
+      if (!dateRange.from && !dateRange.to) return true;
+      const start = dateRange.from || dateRange.to;
+      const end = dateRange.to || dateRange.from;
+      const day = (iso || '').slice(0, 10);
+      if (!day) return false;
+      return day >= start && day <= end;
+    },
+    [dateRange.from, dateRange.to]
+  );
+
   const filteredSales = useMemo(() => {
-    if (!query) return sales;
-    return sales.filter(
-      (s) =>
+    return sales.filter((s) => {
+      if (!matchesDateRange(s.createdAt)) return false;
+      if (!query) return true;
+      return (
         (s.item_name || '').toLowerCase().includes(query) ||
         (s.buyer_name || '').toLowerCase().includes(query) ||
         (s.buyer_phone || '').toLowerCase().includes(query) ||
         (s.payment_method || '').toLowerCase().includes(query)
-    );
-  }, [query, sales]);
+      );
+    });
+  }, [matchesDateRange, query, sales]);
 
   const filteredReceipts = useMemo(() => {
-    if (!query) return groupedReceipts;
-    return groupedReceipts.filter(
-      (r) =>
+    return groupedReceipts.filter((r) => {
+      if (!matchesDateRange(r.createdAt)) return false;
+      if (!query) return true;
+      return (
         (r.receipt_number || '').toLowerCase().includes(query) ||
         (r.buyer_name || '').toLowerCase().includes(query) ||
         (r.buyer_phone || '').toLowerCase().includes(query) ||
         r.sales.some((s) => (s.item_name || '').toLowerCase().includes(query))
-    );
-  }, [groupedReceipts, query]);
+      );
+    });
+  }, [groupedReceipts, matchesDateRange, query]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -150,12 +231,17 @@ export const SalesHistoryPage = () => {
               tone={viewMode === 'grouped' ? 'default' : 'primary'}
               className={viewMode === 'grouped' ? 'bg-white/20 text-white' : ''}
             >
-              {groupedReceipts.length}
+              {filteredReceipts.length}
             </YambiBadge>
           </Button>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <DateRangePicker
+            value={dateRange}
+            onChange={setDateRange}
+            placeholder={t('filter_by_date')}
+          />
           <Button
             type="button"
             variant="outline"
@@ -218,6 +304,7 @@ export const SalesHistoryPage = () => {
               <SaleRowItem
                 key={sale._id}
                 sale={sale}
+                paymentStatus={saleStatusMap.get(sale._id) ?? 'paid'}
                 onSelect={handleSelectSale}
               />
             ))}

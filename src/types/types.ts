@@ -155,6 +155,16 @@ export interface TAppDescription {
   enable_sales_reminder_notifications: boolean;
 }
 
+export interface TThermalPrinterConfig {
+  enabled: boolean;
+  mode: 'network' | 'system';
+  host: string;
+  port: number;
+  printerName: string;
+  paperWidthMm: 58 | 80;
+  openDrawer: boolean;
+}
+
 export interface TPersistedStore {
   langApp: string;
   theme_set: boolean;
@@ -170,6 +180,7 @@ export interface TPersistedStore {
   global_chat_settings: TChatSettings;
   global_group_chat_settings: TChatSettings;
   chat_settings: Record<string, TChatSettings>;
+  printerConfig?: TThermalPrinterConfig;
 }
 
 export interface TAppStore {
@@ -236,6 +247,7 @@ export interface TBusinessUser {
   user_id: string;
   user_names?: string;
   phone_number?: string;
+  username?: string;
   level: number;
   active?: number;
   createdAt?: string;
@@ -361,10 +373,17 @@ export interface TExpense {
   sales_point_id?: string;
   title: string;
   category?: string;
+  category_id?: number;
   amount: number;
+  quantity?: number;
   currency: string;
+  currency_code?: number;
+  payment_type?: number;
+  debt?: number;
+  wallet?: number;
   notes?: string;
   operator_id?: string;
+  expense_active?: number;
   uploaded: number;
   createdAt: string;
   updatedAt?: string;

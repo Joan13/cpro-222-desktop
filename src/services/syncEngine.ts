@@ -98,7 +98,7 @@ export const flushSyncOutbox = async (): Promise<void> => {
 
   const socket = getSocket();
   if (!socket.connected) {
-    connectSocket(userId);
+    connectSocket(userId, state.user_data.phone_number);
     scheduleRetry();
     return;
   }

@@ -4,7 +4,10 @@ import {
   AlertTriangle,
   Banknote,
   Barcode,
+  CalendarClock,
+  Check,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Package,
   RefreshCw,
@@ -12,12 +15,20 @@ import {
   ShoppingBag,
   ShoppingCart,
   Smartphone,
+  Tag,
   Trash2,
   User,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PosArticleCardItem, PosCartRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
+import { DatePicker } from '../../components/ui/DatePicker';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
   TextBigYambi,
@@ -31,6 +42,7 @@ import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
   recordPosCheckoutOffline,
+  recordPosReservationOffline,
   type PosArticleWithPrice,
 } from '../../db/repositories/posRepo';
 import { syncBusinessCatalogFromServer } from '../../services/businessSyncService';
@@ -79,10 +91,9 @@ export const PosCheckoutPage = () => {
 
   // Checkout controls
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mobile_money' | 'card'>('cash');
-  const [isDebt, setIsDebt] = useState(false);
+  const [checkoutMode, setCheckoutMode] = useState<'full' | 'debt' | 'reservation'>('full');
   const [depositInputs, setDepositInputs] = useState<Record<string, string>>({});
-  const [globalDiscount, setGlobalDiscount] = useState<string>('0');
-  const [cashReceived, setCashReceived] = useState<string>('');
+  const [reservationDueDate, setReservationDueDate] = useState('');
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [isValidating, setIsValidating] = useState(false);
@@ -143,6 +154,7 @@ export const PosCheckoutPage = () => {
       if (!effectiveQuery) return true;
       const translatedCat = translateItemCategory(t, a.item_category).toLowerCase();
       return (
+        a._id.toLowerCase().includes(effectiveQuery) ||
         a.item_name.toLowerCase().includes(effectiveQuery) ||
         a.item_barcode.toLowerCase().includes(effectiveQuery) ||
         a.item_category.toLowerCase().includes(effectiveQuery) ||
@@ -184,7 +196,9 @@ export const PosCheckoutPage = () => {
     if (!raw) return;
 
     const exactBarcode = articles.find(
-      (a) => a.item_barcode && a.item_barcode.toLowerCase() === raw.toLowerCase()
+      (a) =>
+        a._id.toLowerCase() === raw.toLowerCase() ||
+        (a.item_barcode && a.item_barcode.toLowerCase() === raw.toLowerCase())
     );
     if (exactBarcode) {
       e.preventDefault();
@@ -217,8 +231,6 @@ export const PosCheckoutPage = () => {
   );
 
   // Multi-currency cart totals (grouped by each item's real currency)
-  const discountPct = Math.max(0, Math.min(100, parseFloat(globalDiscount) || 0));
-
   const currencyTotals = useMemo(() => {
     const map = new Map<string, { subtotal: number; total: number }>();
     for (const item of posCart) {
@@ -227,11 +239,10 @@ export const PosCheckoutPage = () => {
         item.unit_price *
         item.quantity *
         (1 - Math.max(0, Math.min(100, item.discount || 0)) / 100);
-      const lineNet = lineSub * (1 - discountPct / 100);
       const prev = map.get(cur) || { subtotal: 0, total: 0 };
       map.set(cur, {
         subtotal: Number((prev.subtotal + lineSub).toFixed(2)),
-        total: Number((prev.total + lineNet).toFixed(2)),
+        total: Number((prev.total + lineSub).toFixed(2)),
       });
     }
     return Array.from(map.entries()).map(([currency, vals]) => ({
@@ -239,35 +250,28 @@ export const PosCheckoutPage = () => {
       subtotal: vals.subtotal,
       total: vals.total,
     }));
-  }, [businessCurrency, discountPct, posCart]);
+  }, [businessCurrency, posCart]);
 
-  const singleCurrencyTotal =
-    currencyTotals.length === 1 ? currencyTotals[0] : null;
-  const receivedNum = parseFloat(cashReceived) || 0;
-  const changeDue =
-    !isDebt &&
-    paymentMethod === 'cash' &&
-    singleCurrencyTotal &&
-    receivedNum > singleCurrencyTotal.total
-      ? Number((receivedNum - singleCurrencyTotal.total).toFixed(2))
-      : 0;
+  const isDebt = checkoutMode === 'debt';
+  const isReservation = checkoutMode === 'reservation';
+  const needsDepositPanel = isDebt || isReservation;
 
-  // Debt / partial payment breakdown per currency
+  // Debt / reservation partial payment breakdown per currency
   const debtBreakdown = useMemo(() => {
-    if (!isDebt) return [];
+    if (!needsDepositPanel) return [];
     return currencyTotals.map((ct) => {
       const raw = parseFloat(depositInputs[ct.currency] || '') || 0;
       const paid = Number(Math.max(0, Math.min(ct.total, raw)).toFixed(2));
       const remaining = Number(Math.max(0, ct.total - paid).toFixed(2));
       return { currency: ct.currency, total: ct.total, paid, remaining };
     });
-  }, [currencyTotals, depositInputs, isDebt]);
+  }, [currencyTotals, depositInputs, needsDepositPanel]);
 
   const executeCheckout = useCallback(async () => {
     if (posCart.length === 0 || !activeBusinessId || isValidating) return;
 
     const depositByCurrency: Record<string, number> = {};
-    if (isDebt) {
+    if (needsDepositPanel) {
       for (const row of debtBreakdown) {
         if (row.paid > 0) depositByCurrency[row.currency] = row.paid;
       }
@@ -276,35 +280,63 @@ export const PosCheckoutPage = () => {
     setConfirmNoBuyerOpen(false);
     setIsValidating(true);
     try {
-      const result = await recordPosCheckoutOffline({
-        businessId: activeBusinessId,
-        salesPointId: activeSalesPointId,
-        operatorPhone: user.phone_number,
-        operatorId: user.user_id,
-        items: posCart,
-        paymentMethod,
-        isDebt,
-        depositByCurrency,
-        globalDiscountPercent: discountPct,
-        buyerName,
-        buyerPhone,
-        currency: businessCurrency,
-      });
+      if (isReservation) {
+        const res = await recordPosReservationOffline({
+          businessId: activeBusinessId,
+          salesPointId: activeSalesPointId,
+          operatorPhone: user.phone_number,
+          operatorId: user.user_id,
+          items: posCart,
+          paymentMethod,
+          depositByCurrency,
+          buyerName,
+          buyerPhone,
+          dueDate: reservationDueDate,
+          currency: businessCurrency,
+        });
 
-      dispatch(clearPosCart());
-      setGlobalDiscount('0');
-      setCashReceived('');
-      setIsDebt(false);
-      setDepositInputs({});
-      setBuyerName('');
-      setBuyerPhone('');
+        dispatch(clearPosCart());
+        setCheckoutMode('full');
+        setDepositInputs({});
+        setReservationDueDate('');
+        setBuyerName('');
+        setBuyerPhone('');
 
-      setCheckoutToast({
-        totalsByCurrency: result.totalsByCurrency,
-        receiptNumber: result.receiptNumber,
-        count: result.saleIds.length,
-      });
-      setTimeout(() => setCheckoutToast(null), 4000);
+        setCheckoutToast({
+          totalsByCurrency: res.totalsByCurrency,
+          receiptNumber: res.receiptNumber,
+          count: res.reservationIds.length,
+        });
+        setTimeout(() => setCheckoutToast(null), 4000);
+      } else {
+        const result = await recordPosCheckoutOffline({
+          businessId: activeBusinessId,
+          salesPointId: activeSalesPointId,
+          operatorPhone: user.phone_number,
+          operatorId: user.user_id,
+          items: posCart,
+          paymentMethod,
+          isDebt,
+          depositByCurrency,
+          globalDiscountPercent: 0,
+          buyerName,
+          buyerPhone,
+          currency: businessCurrency,
+        });
+
+        dispatch(clearPosCart());
+        setCheckoutMode('full');
+        setDepositInputs({});
+        setBuyerName('');
+        setBuyerPhone('');
+
+        setCheckoutToast({
+          totalsByCurrency: result.totalsByCurrency,
+          receiptNumber: result.receiptNumber,
+          count: result.saleIds.length,
+        });
+        setTimeout(() => setCheckoutToast(null), 4000);
+      }
 
       // Refresh local stock & trigger immediate outbox sync if online
       await Promise.all([
@@ -322,13 +354,15 @@ export const PosCheckoutPage = () => {
     buyerName,
     buyerPhone,
     debtBreakdown,
-    discountPct,
     dispatch,
     isDebt,
+    isReservation,
     isValidating,
     loadCatalog,
+    needsDepositPanel,
     paymentMethod,
     posCart,
+    reservationDueDate,
     user.phone_number,
     user.user_id,
   ]);
@@ -410,7 +444,7 @@ export const PosCheckoutPage = () => {
                 variant={defaultSaleMode === 'retail' ? 'default' : 'ghost'}
                 onClick={() => setDefaultSaleMode('retail')}
               >
-                {t('retail')}
+                {t('retail_quantity')}
               </Button>
               <Button
                 type="button"
@@ -421,6 +455,57 @@ export const PosCheckoutPage = () => {
                 {t('wholesale_quantity')}
               </Button>
             </div>
+
+            {/* Category filter DropdownMenu */}
+            {categories.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <Tag className="w-3.5 h-3.5 shrink-0" />
+                    <span className="max-w-[140px] truncate">
+                      {selectedCategory === '__all__'
+                        ? `${t('category')}: ${t('all')}`
+                        : translateItemCategory(t, selectedCategory)}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-64 max-h-72 overflow-y-auto"
+                >
+                  <DropdownMenuItem
+                    onSelect={() => setSelectedCategory('__all__')}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="text-xs font-medium">{t('all')}</span>
+                    {selectedCategory === '__all__' && (
+                      <Check
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: 'var(--yambi-btn-bg)' }}
+                      />
+                    )}
+                  </DropdownMenuItem>
+                  {categories.map((cat) => (
+                    <DropdownMenuItem
+                      key={cat}
+                      onSelect={() => setSelectedCategory(cat)}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className="text-xs truncate">
+                        {translateItemCategory(t, cat)}
+                      </span>
+                      {selectedCategory === cat && (
+                        <Check
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: 'var(--yambi-btn-bg)' }}
+                        />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
             <Button
               type="button"
@@ -433,31 +518,6 @@ export const PosCheckoutPage = () => {
               {!loadingArticles && <RefreshCw className="w-4 h-4" />}
             </Button>
           </div>
-
-          {/* Category filter pills */}
-          {categories.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedCategory === '__all__' ? 'default' : 'secondary'}
-                onClick={() => setSelectedCategory('__all__')}
-              >
-                {t('articles')}
-              </Button>
-              {categories.map((cat) => (
-                <Button
-                  key={cat}
-                  type="button"
-                  size="sm"
-                  variant={selectedCategory === cat ? 'default' : 'secondary'}
-                  onClick={() => setSelectedCategory(cat)}
-                >
-                  {translateItemCategory(t, cat)}
-                </Button>
-              ))}
-            </div>
-          )}
         </YambiCard>
 
         {/* Product Grid */}
@@ -622,16 +682,16 @@ export const PosCheckoutPage = () => {
             />
           </div>
 
-          {/* Payment Status: Full Payment vs Debt / Partial Payment */}
+          {/* Payment Status: Full Payment vs Debt vs Reservation */}
           <div className="flex flex-col gap-1.5">
             <TextSmallYambi uppercase weight="semibold" text={t('payment_status')} />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               <Button
                 type="button"
                 size="sm"
-                variant={!isDebt ? 'default' : 'outline'}
-                onClick={() => setIsDebt(false)}
-                className="justify-center"
+                variant={checkoutMode === 'full' ? 'default' : 'outline'}
+                onClick={() => setCheckoutMode('full')}
+                className="justify-center px-2"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{t('full_payment')}</span>
@@ -639,12 +699,22 @@ export const PosCheckoutPage = () => {
               <Button
                 type="button"
                 size="sm"
-                variant={isDebt ? 'destructive' : 'outline'}
-                onClick={() => setIsDebt(true)}
-                className="justify-center"
+                variant={checkoutMode === 'debt' ? 'destructive' : 'outline'}
+                onClick={() => setCheckoutMode('debt')}
+                className="justify-center px-2"
               >
                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{t('debt')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={checkoutMode === 'reservation' ? 'default' : 'outline'}
+                onClick={() => setCheckoutMode('reservation')}
+                className="justify-center px-2"
+              >
+                <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t('reservations')}</span>
               </Button>
             </div>
           </div>
@@ -673,8 +743,8 @@ export const PosCheckoutPage = () => {
             </div>
           </div>
 
-          {/* Deposit / Partial Payment Inputs when Debt is selected */}
-          {isDebt && currencyTotals.length > 0 && (
+          {/* Deposit / Partial Payment Inputs when Debt or Reservation is selected */}
+          {needsDepositPanel && currencyTotals.length > 0 && (
             <div
               className="rounded-xl p-3 border flex flex-col gap-2"
               style={{
@@ -717,50 +787,23 @@ export const PosCheckoutPage = () => {
                   </span>
                 </div>
               ))}
+
+              {isReservation && (
+                <div className="flex flex-col gap-1 pt-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('expiry_date')}
+                  />
+                  <DatePicker
+                    value={reservationDueDate}
+                    onChange={setReservationDueDate}
+                    placeholder={t('expiry_date')}
+                  />
+                </div>
+              )}
             </div>
           )}
-
-          {/* Discount & Cash Received */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1">
-              <TextSmallYambi text={`${t('discount')} (%)`} />
-              <input
-                type="number"
-                min={0}
-                max={100}
-                value={globalDiscount}
-                onChange={(e) => setGlobalDiscount(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none"
-                style={{
-                  backgroundColor: 'var(--yambi-bg)',
-                  borderColor: 'var(--yambi-border)',
-                  color: 'var(--yambi-text)',
-                }}
-              />
-            </div>
-            {!isDebt && paymentMethod === 'cash' && (
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi text={t('payed_cash')} />
-                <input
-                  type="number"
-                  min={0}
-                  value={cashReceived}
-                  onChange={(e) => setCashReceived(e.target.value)}
-                  placeholder={
-                    singleCurrencyTotal
-                      ? `${singleCurrencyTotal.total} ${singleCurrencyTotal.currency}`
-                      : '0'
-                  }
-                  className="w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none"
-                  style={{
-                    backgroundColor: 'var(--yambi-bg)',
-                    borderColor: 'var(--yambi-border)',
-                    color: 'var(--yambi-text)',
-                  }}
-                />
-              </div>
-            )}
-          </div>
 
           {/* Multi-Currency Totals Summary */}
           <div
@@ -793,18 +836,6 @@ export const PosCheckoutPage = () => {
                 )}
               </div>
             </div>
-            {changeDue > 0 && singleCurrencyTotal && (
-              <div className="flex items-center justify-between">
-                <TextSmallYambi text={t('payed_cash')} />
-                <YambiText
-                  size="small"
-                  color="success"
-                  bold
-                  className="font-mono"
-                  text={`+${changeDue.toLocaleString()} ${singleCurrencyTotal.currency}`}
-                />
-              </div>
-            )}
             <div
               className="flex items-start justify-between gap-2 pt-2 mt-1 border-t"
               style={{ borderColor: 'var(--yambi-border)' }}
@@ -829,7 +860,7 @@ export const PosCheckoutPage = () => {
                 )}
               </div>
             </div>
-            {isDebt && debtBreakdown.length > 0 && (
+            {needsDepositPanel && debtBreakdown.length > 0 && (
               <div
                 className="flex flex-col gap-1 pt-2 mt-1 border-t"
                 style={{ borderColor: 'var(--yambi-border)' }}

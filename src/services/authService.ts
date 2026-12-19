@@ -431,20 +431,21 @@ export const syncAuthPayloadToSqliteAndStore = async ({
 
     // 3. Business Users
     for (const bu of businessUsers) {
+      const memberPhone = String(bu.user || bu.phone_number || '').trim();
       await db.execute(
         `INSERT OR REPLACE INTO business_users (
           _id, business_id, sales_point_id, user_id, user_names, phone_number,
           level, active, raw_json, createdAt, updatedAt
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [
           String(bu._id || ''),
           String(bu.business_id || ''),
           String(bu.sales_point_id || ''),
-          String(bu.user || bu.phone_number || ''),
+          memberPhone,
           String(bu.user_name || ''),
-          String(bu.phone_number || ''),
-          parseInt(String(bu.level ?? 0), 10) || 0,
-          parseInt(String(bu.user_active ?? 1), 10) || 1,
+          memberPhone,
+          parseInt(String(bu.level ?? 3), 10) || 3,
+          bu.user_active !== undefined ? parseInt(String(bu.user_active), 10) : 1,
           JSON.stringify(bu),
           String(bu.createdAt || ''),
           String(bu.updatedAt || ''),
@@ -483,7 +484,9 @@ export const syncAuthPayloadToSqliteAndStore = async ({
             sizes: it.sizes,
             weights: it.weights,
           }),
-          parseInt(String(it.item_active ?? 1), 10) || 1,
+          it.item_active !== undefined && it.item_active !== null && !Number.isNaN(parseInt(String(it.item_active), 10))
+            ? parseInt(String(it.item_active), 10)
+            : 1,
           1,
           JSON.stringify(it),
           String(it.createdAt || ''),

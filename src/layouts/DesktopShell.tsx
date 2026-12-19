@@ -12,7 +12,9 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
+  Settings,
   Sun,
+  UserCog,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -33,10 +35,14 @@ import { YambiAvatar, YambiBadge } from '../components/ui/YambiCard';
 import { YambiText } from '../components/ui/YambiText';
 import { isTauriRuntime } from '../db/client';
 import {
+  EMPTY_SIDEBAR_COUNTS,
   getBusinessesFromSqlite,
   getSellsPointsFromSqlite,
+  getSidebarCountsFromSqlite,
+  type SidebarSectionCounts,
 } from '../db/repositories/businessRepo';
 import { triggerManualSync } from '../services/syncEngine';
+import { formatUsername, isOpaqueUserId } from '../utils/userDisplay';
 import {
   BUSINESS_SECTIONS,
   YAMBI_MODULES,
@@ -83,9 +89,27 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
 
   const [businesses, setBusinesses] = useState<TBusiness[]>([]);
   const [sellsPoints, setSellsPoints] = useState<TSellsPoint[]>([]);
+  const [sectionCounts, setSectionCounts] =
+    useState<SidebarSectionCounts>(EMPTY_SIDEBAR_COUNTS);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const reserveMacTrafficLights = isTauriRuntime() && isMacOS();
+
+  // Load live sidebar counts for active business & sales point
+  useEffect(() => {
+    let active = true;
+    const loadCounts = async () => {
+      const counts = await getSidebarCountsFromSqlite(
+        activeBusinessId,
+        activeSalesPointId
+      );
+      if (active) setSectionCounts(counts);
+    };
+    void loadCounts();
+    return () => {
+      active = false;
+    };
+  }, [activeBusinessId, activeSalesPointId, activeBusinessSection, syncPendingCount]);
 
   // Load businesses from local assemble.db
   useEffect(() => {
@@ -343,18 +367,111 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
             style={{ backgroundColor: 'var(--yambi-border)' }}
           />
 
-          <button
-            type="button"
-            onClick={() => setLogoutOpen(true)}
-            title={`${user.user_names || 'Yambi'} — ${t('signout')}`}
-            className="cursor-pointer hover:opacity-85 transition-opacity"
-          >
-            <YambiAvatar
-              src={user.user_profile}
-              name={user.user_names}
-              size="sm"
-            />
-          </button>
+          {/* User Avatar DropdownMenu (Identity Card + Profile, Settings, Theme, Sign out) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                title={user.user_names || 'Yambi'}
+                className="cursor-pointer hover:opacity-85 transition-opacity rounded-full focus:outline-none"
+              >
+                <YambiAvatar
+                  src={user.user_profile}
+                  name={user.user_names}
+                  size="sm"
+                />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="right"
+              align="end"
+              sideOffset={12}
+              className="w-64 p-2"
+            >
+              {/* Identity Card */}
+              <div
+                className="rounded-xl p-3 mb-1.5 border flex items-center gap-3"
+                style={{
+                  backgroundColor: 'var(--yambi-bg)',
+                  borderColor: 'var(--yambi-border)',
+                }}
+              >
+                <YambiAvatar
+                  src={user.user_profile}
+                  name={user.user_names}
+                  size="md"
+                />
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <YambiText
+                    size="normal"
+                    bold
+                    text={user.user_names || 'Yambi'}
+                    numberLines={1}
+                  />
+                  {user.username && (
+                    <YambiText
+                      size="xsmall"
+                      color="high"
+                      weight="semibold"
+                      className="font-mono"
+                      text={formatUsername(user.username)}
+                      numberLines={1}
+                    />
+                  )}
+                  {(user.user_email ||
+                    (user.phone_number && !isOpaqueUserId(user.phone_number))) && (
+                    <YambiText
+                      size="xsmall"
+                      color="gray"
+                      className="font-mono"
+                      text={user.user_email || user.phone_number}
+                      numberLines={1}
+                    />
+                  )}
+                </div>
+              </div>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onSelect={() => handleSelectModule('settings')}
+                className="flex items-center gap-2.5 cursor-pointer"
+              >
+                <UserCog className="w-4 h-4 shrink-0" />
+                <span>{t('edit_profile')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onSelect={() => handleSelectModule('settings')}
+                className="flex items-center gap-2.5 cursor-pointer"
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+                <span>{t('settings')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onSelect={handleQuickThemeToggle}
+                className="flex items-center gap-2.5 cursor-pointer"
+              >
+                {currentTheme.dark ? (
+                  <Sun className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Moon className="w-4 h-4 shrink-0" />
+                )}
+                <span>{t('themes')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onSelect={() => setLogoutOpen(true)}
+                className="flex items-center gap-2.5 cursor-pointer text-[var(--yambi-error)] focus:text-[var(--yambi-error)]"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>{t('signout')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </aside>
 
@@ -603,6 +720,16 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                       const isSelected =
                         activeModule === 'business' &&
                         activeBusinessSection === sec.id;
+                      const countMap: Partial<Record<BusinessSectionId, number>> = {
+                        articles: sectionCounts.articles,
+                        sales: sectionCounts.sales,
+                        reservations: sectionCounts.reservations,
+                        inventory: sectionCounts.inventory,
+                        expenses: sectionCounts.expenses,
+                        staff: sectionCounts.staff,
+                        businesses: sectionCounts.businesses,
+                      };
+                      const countVal = countMap[sec.id];
                       return (
                         <button
                           key={sec.id}
@@ -637,60 +764,45 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                               numberLines={1}
                             />
                           </span>
-                          {sec.shortcut && (
-                            <span
-                              className="relative z-10 text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
-                              style={{
-                                backgroundColor: isSelected
-                                  ? 'rgba(255,255,255,0.2)'
-                                  : 'var(--yambi-like-border)',
-                              }}
-                            >
-                              {sec.shortcut}
-                            </span>
-                          )}
+                          <span className="relative z-10 flex items-center gap-1.5 shrink-0">
+                            {countVal !== undefined && countVal > 0 && (
+                              <span
+                                className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono font-semibold flex items-center justify-center"
+                                style={{
+                                  backgroundColor: isSelected
+                                    ? 'rgba(255,255,255,0.22)'
+                                    : sec.id === 'inventory'
+                                      ? 'rgba(245, 158, 11, 0.16)'
+                                      : 'var(--yambi-like-border)',
+                                  color: isSelected
+                                    ? 'var(--yambi-btn-fg)'
+                                    : sec.id === 'inventory'
+                                      ? '#d97706'
+                                      : 'var(--yambi-gray)',
+                                }}
+                              >
+                                {countVal > 999 ? '999+' : countVal}
+                              </span>
+                            )}
+                            {sec.shortcut && (
+                              <span
+                                className="text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
+                                style={{
+                                  backgroundColor: isSelected
+                                    ? 'rgba(255,255,255,0.2)'
+                                    : 'var(--yambi-like-border)',
+                                }}
+                              >
+                                {sec.shortcut}
+                              </span>
+                            )}
+                          </span>
                         </button>
                       );
                     })}
                   </nav>
                 </>
               )}
-            </div>
-
-            {/* Panel Footer: User quick sign-out */}
-            <div
-              className="p-3 border-t flex items-center justify-between gap-2 shrink-0"
-              style={{ borderColor: 'var(--yambi-border)' }}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <YambiAvatar
-                  src={user.user_profile}
-                  name={user.user_names}
-                  size="sm"
-                />
-                <div className="min-w-0 flex flex-col">
-                  <YambiText
-                    size="small"
-                    weight="semibold"
-                    text={user.user_names || 'Yambi'}
-                    numberLines={1}
-                  />
-                  <YambiText
-                    size="xsmall"
-                    color="gray"
-                    text={user.username || user.phone_number}
-                    numberLines={1}
-                  />
-                </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setLogoutOpen(true)}
-                title={t('signout')}
-              >
-                <LogOut className="w-4 h-4" style={{ color: 'var(--yambi-error)' }} />
-              </Button>
             </div>
           </motion.aside>
         )}

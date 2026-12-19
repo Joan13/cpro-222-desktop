@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Plus, RefreshCw, ShoppingBag, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import ReservationDetailModal from '../../components/business/ReservationDetailModal';
 import { ReservationRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/DatePicker';
@@ -16,7 +17,6 @@ import { TextBigYambi, TextSmallYambi } from '../../components/ui/YambiText';
 import {
   createReservationOfflineFirst,
   getReservationsFromSqlite,
-  updateReservationStatusLocal,
   type ReservationWithItem,
 } from '../../db/repositories/businessManagementRepo';
 import {
@@ -36,6 +36,8 @@ export const ReservationsPage = () => {
   const lang = resolveLanguageCode(langApp || undefined);
 
   const [reservations, setReservations] = useState<ReservationWithItem[]>([]);
+  const [selectedReservation, setSelectedReservation] =
+    useState<ReservationWithItem | null>(null);
   const [articles, setArticles] = useState<PosArticleWithPrice[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -105,21 +107,9 @@ export const ReservationsPage = () => {
     }
   };
 
-  const handleComplete = useCallback(
-    async (id: string) => {
-      await updateReservationStatusLocal(id, 3);
-      await loadData();
-    },
-    [loadData]
-  );
-
-  const handleCancel = useCallback(
-    async (id: string) => {
-      await updateReservationStatusLocal(id, 4);
-      await loadData();
-    },
-    [loadData]
-  );
+  const handleSelectReservation = useCallback((r: ReservationWithItem) => {
+    setSelectedReservation(r);
+  }, []);
 
   return (
     <div className="flex flex-col gap-4">
@@ -164,8 +154,7 @@ export const ReservationsPage = () => {
                 key={r._id}
                 reservation={r}
                 lang={lang}
-                onComplete={handleComplete}
-                onCancel={handleCancel}
+                onSelect={handleSelectReservation}
               />
             ))}
           </div>
@@ -314,6 +303,12 @@ export const ReservationsPage = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ReservationDetailModal
+        reservation={selectedReservation}
+        onClose={() => setSelectedReservation(null)}
+        onUpdated={() => void loadData()}
+      />
     </div>
   );
 };

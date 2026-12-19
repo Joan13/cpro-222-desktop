@@ -22,7 +22,10 @@ import {
   renderCurrency,
   resolveItemImageUrl,
 } from '../../config/Constants';
-import { deleteSaleOfflineFirst } from '../../db/repositories/businessManagementRepo';
+import {
+  deleteSaleOfflineFirst,
+  getBusinessUsersFromSqlite,
+} from '../../db/repositories/businessManagementRepo';
 import {
   addSalePaymentOfflineFirst,
   computeSalePaymentSummary,
@@ -31,10 +34,18 @@ import {
   type SalePaymentRow,
 } from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
+import {
+  printReceiptSmart,
+  RESPONSIVE_RECEIPT_CSS,
+} from '../../services/printService';
 import { useAppSelector } from '../../store/app/hooks';
-import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
+import {
+  defaultThermalPrinterConfig,
+  selectPersistedApp,
+} from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
-import type { TSale } from '../../types/types';
+import type { TBusinessUser, TSale } from '../../types/types';
+import { resolveUserDisplayLabel } from '../../utils/userDisplay';
 import { Button } from '../ui/button';
 import { YambiBadge } from '../ui/YambiCard';
 import {
@@ -64,7 +75,12 @@ export const SaleDetailModal = ({
 }: SaleDetailModalProps) => {
   const { t } = useTranslation();
   const user = useAppSelector(selectUser);
-  const { langApp } = useAppSelector(selectPersistedApp);
+  const { langApp, printerConfig: rawPrinterConfig } =
+    useAppSelector(selectPersistedApp);
+  const printerConfig = {
+    ...defaultThermalPrinterConfig,
+    ...(rawPrinterConfig || {}),
+  };
   const lang = resolveLanguageCode(langApp || undefined);
 
   const [imgFailed, setImgFailed] = useState(false);
@@ -74,12 +90,17 @@ export const SaleDetailModal = ({
 
   // Payments & installment state
   const [payments, setPayments] = useState<SalePaymentRow[]>([]);
+  const [staffList, setStaffList] = useState<TBusinessUser[]>([]);
   const [paymentAmountInput, setPaymentAmountInput] = useState('');
   const [installmentMethod, setInstallmentMethod] = useState<
     'cash' | 'mobile_money' | 'card'
   >('cash');
   const [savingPayment, setSavingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [pendingConfirmPayment, setPendingConfirmPayment] = useState<{
+    amount: number;
+    isFull: boolean;
+  } | null>(null);
 
   const loadPayments = useCallback(async (saleId: string) => {
     const rows = await getPaymentsForSaleFromSqlite(saleId);
@@ -92,13 +113,18 @@ export const SaleDetailModal = ({
     setDeleting(false);
     setCopied(false);
     setPaymentError('');
+    setPendingConfirmPayment(null);
     setInstallmentMethod('cash');
     if (sale?._id) {
       void loadPayments(sale._id);
+      if (sale.business_id) {
+        void getBusinessUsersFromSqlite(sale.business_id).then(setStaffList);
+      }
     } else {
       setPayments([]);
+      setStaffList([]);
     }
-  }, [loadPayments, sale?._id]);
+  }, [loadPayments, sale?._id, sale?.business_id]);
 
   const paymentSummary = useMemo(
     () => (sale ? computeSalePaymentSummary(sale, payments) : null),
@@ -113,7 +139,7 @@ export const SaleDetailModal = ({
     }
   }, [paymentSummary]);
 
-  const handleAddInstallment = async (payFull: boolean) => {
+  const requestConfirmInstallment = (payFull: boolean) => {
     if (!sale || !paymentSummary || savingPayment) return;
     const amt = payFull
       ? paymentSummary.remainingAmount
@@ -129,14 +155,24 @@ export const SaleDetailModal = ({
     }
 
     setPaymentError('');
+    setPendingConfirmPayment({
+      amount: Number(amt.toFixed(2)),
+      isFull: payFull || Math.round(amt * 100) >= Math.round(paymentSummary.remainingAmount * 100),
+    });
+  };
+
+  const executeConfirmedInstallment = async () => {
+    if (!sale || !pendingConfirmPayment || savingPayment) return;
+
     setSavingPayment(true);
     try {
       await addSalePaymentOfflineFirst({
         sale,
-        amount: amt,
+        amount: pendingConfirmPayment.amount,
         paymentMethod: installmentMethod,
         operatorPhone: user.phone_number,
       });
+      setPendingConfirmPayment(null);
       await loadPayments(sale._id);
       onDeleted?.();
     } finally {
@@ -153,7 +189,7 @@ export const SaleDetailModal = ({
     }
   };
 
-  const handlePrintReceipt = () => {
+  const handlePrintReceipt = async () => {
     if (!sale) return;
     const currency = renderCurrency(sale.currency);
     const dateStr = sale.createdAt
@@ -161,50 +197,74 @@ export const SaleDetailModal = ({
       : '';
     const payLabel = t(PAYMENT_LABEL_KEY[(sale.payment_method || 'cash').toLowerCase()] || 'cash');
 
+    const totals: Array<{ label: string; value: string }> = [
+      {
+        label: t('total_amount'),
+        value: `${sale.total_price.toLocaleString()} ${currency}`,
+      },
+    ];
+    if (paymentSummary && !paymentSummary.isPaid) {
+      totals.push({
+        label: t('amount_paid'),
+        value: `${paymentSummary.paidAmount.toLocaleString()} ${currency}`,
+      });
+      totals.push({
+        label: t('remaining_balance'),
+        value: `${paymentSummary.remainingAmount.toLocaleString()} ${currency}`,
+      });
+    }
+
     const receiptHtml = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
 <title>Yambi - ${sale._id}</title>
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #111; max-width: 340px; margin: 0 auto; }
-  h1 { font-size: 18px; margin: 0 0 4px; text-align: center; }
-  .sub { font-size: 12px; color: #666; text-align: center; margin-bottom: 16px; }
-  .row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px dashed #ddd; }
-  .total { font-size: 16px; font-weight: 700; border-bottom: none; padding-top: 10px; }
-  .mono { font-family: monospace; }
-</style>
+<style>${RESPONSIVE_RECEIPT_CSS}</style>
 </head>
 <body>
-  <h1>Yambi</h1>
-  <div class="sub">${dateStr}</div>
-  <div class="row"><span>${t('item_name')}</span><strong>${sale.item_name || sale.item_id}</strong></div>
-  <div class="row"><span>${t('quantity')}</span><span class="mono">x${sale.quantity}</span></div>
-  <div class="row"><span>${t('selling_price')}</span><span class="mono">${sale.unit_price.toLocaleString()} ${currency}</span></div>
-  ${sale.discount ? `<div class="row"><span>${t('discount')}</span><span class="mono">-${sale.discount.toLocaleString()} ${currency}</span></div>` : ''}
-  <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
-  ${sale.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><span>${sale.buyer_name}</span></div>` : ''}
-  ${sale.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${sale.buyer_phone}</span></div>` : ''}
-  <div class="row total"><span>${t('total_amount')}</span><span class="mono">${sale.total_price.toLocaleString()} ${currency}</span></div>
-  ${
-    paymentSummary && !paymentSummary.isPaid
-      ? `<div class="row"><span>${t('amount_paid')}</span><span class="mono">${paymentSummary.paidAmount.toLocaleString()} ${currency}</span></div>
-         <div class="row"><span>${t('remaining_balance')}</span><strong class="mono">${paymentSummary.remainingAmount.toLocaleString()} ${currency}</strong></div>`
-      : ''
-  }
-  <div class="sub mono" style="margin-top:16px;">${sale._id}</div>
-  <script>window.onload = function(){ window.print(); };</script>
+  <div class="receipt">
+    <h1>Yambi</h1>
+    <div class="sub">${dateStr}</div>
+    <div class="row"><span>${t('item_name')}</span><strong>${sale.item_name || sale.item_id}</strong></div>
+    <div class="row"><span>${t('quantity')}</span><span class="mono">x${sale.quantity}</span></div>
+    <div class="row"><span>${t('selling_price')}</span><span class="mono">${sale.unit_price.toLocaleString()} ${currency}</span></div>
+    ${sale.discount ? `<div class="row"><span>${t('discount')}</span><span class="mono">-${sale.discount.toLocaleString()} ${currency}</span></div>` : ''}
+    <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
+    ${sale.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><strong>${sale.buyer_name}</strong></div>` : ''}
+    ${sale.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${sale.buyer_phone}</span></div>` : ''}
+    <div class="row total"><span>${t('total_amount')}</span><span class="mono">${sale.total_price.toLocaleString()} ${currency}</span></div>
+    ${
+      paymentSummary && !paymentSummary.isPaid
+        ? `<div class="row"><span>${t('amount_paid')}</span><span class="mono">${paymentSummary.paidAmount.toLocaleString()} ${currency}</span></div>
+           <div class="row"><span>${t('remaining_balance')}</span><strong class="mono">${paymentSummary.remainingAmount.toLocaleString()} ${currency}</strong></div>`
+        : ''
+    }
+    <div class="sub mono" style="margin-top:12px;">${sale._id}</div>
+  </div>
 </body>
 </html>`;
 
-    const win = window.open('', '_blank', 'width=420,height=600');
-    if (win) {
-      win.document.open();
-      win.document.write(receiptHtml);
-      win.document.close();
-    } else {
-      window.print();
-    }
+    await printReceiptSmart(
+      printerConfig,
+      {
+        title: 'Yambi',
+        receipt_number: sale._id.slice(-8).toUpperCase(),
+        date_str: dateStr,
+        buyer_name: sale.buyer_name || undefined,
+        buyer_phone: sale.buyer_phone || undefined,
+        payment_method: `${t('payment_type')}: ${payLabel}`,
+        lines: [
+          {
+            name: sale.item_name || sale.item_id,
+            qty_price: `${sale.quantity} x ${sale.unit_price.toLocaleString()} ${currency}`,
+            total: `${sale.total_price.toLocaleString()} ${currency}`,
+          },
+        ],
+        totals,
+        footer: 'Yambi',
+      },
+      receiptHtml
+    );
   };
 
   const handleDelete = async () => {
@@ -381,7 +441,7 @@ export const SaleDetailModal = ({
                     variant="outline"
                     size="sm"
                     disabled={savingPayment}
-                    onClick={() => void handleAddInstallment(true)}
+                    onClick={() => requestConfirmInstallment(true)}
                     className="h-7 text-xs"
                   >
                     {t('full_payment')}
@@ -435,8 +495,8 @@ export const SaleDetailModal = ({
                   <Button
                     type="button"
                     size="sm"
-                    loading={savingPayment}
-                    onClick={() => void handleAddInstallment(false)}
+                    disabled={savingPayment}
+                    onClick={() => requestConfirmInstallment(false)}
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t('add')}</span>
@@ -579,7 +639,13 @@ export const SaleDetailModal = ({
               {sale.sale_operator && (
                 <div className="py-2.5 flex items-center justify-between gap-2">
                   <TextSmallYambi text={t('seller')} />
-                  <YambiText size="small" text={sale.sale_operator} />
+                  <YambiText
+                    size="small"
+                    text={resolveUserDisplayLabel(sale.sale_operator, {
+                      currentUser: user,
+                      staffList,
+                    })}
+                  />
                 </div>
               )}
               <div className="py-2.5 flex items-center justify-between gap-2">
@@ -623,7 +689,7 @@ export const SaleDetailModal = ({
                     loading={deleting}
                     onClick={() => void handleDelete()}
                   >
-                    {t('confirm')}
+                    {t('confirm_action')}
                   </Button>
                 </div>
               ) : (
@@ -643,10 +709,105 @@ export const SaleDetailModal = ({
                 type="button"
                 variant="default"
                 size="sm"
-                onClick={handlePrintReceipt}
+                onClick={() => void handlePrintReceipt()}
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{t('print')}</span>
+              </Button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+
+      {/* Confirmation modal for full or partial payment */}
+      {sale && pendingConfirmPayment && (
+        <motion.div
+          key="confirm-sale-payment"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => !savingPayment && setPendingConfirmPayment(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border shadow-2xl p-6 flex flex-col gap-4"
+            style={{
+              backgroundColor: 'var(--yambi-modal-bg)',
+              borderColor: 'var(--yambi-border)',
+            }}
+          >
+            <div className="flex flex-col gap-1">
+              <TextBigYambi bold text={t('confirm_payment')} />
+              <YambiText
+                size="small"
+                color="gray"
+                text={
+                  pendingConfirmPayment.isFull
+                    ? t('confirm_mark_paid')
+                    : t('partial_payment')
+                }
+              />
+            </div>
+
+            <div
+              className="rounded-xl p-3.5 border flex flex-col gap-1.5"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <TextSmallYambi text={t('payment_amount')} />
+                <YambiText
+                  size="normal"
+                  bold
+                  color="success"
+                  className="font-mono"
+                  text={`${pendingConfirmPayment.amount.toLocaleString()} ${currency}`}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <TextSmallYambi text={t('payment_method')} />
+                <YambiText
+                  size="small"
+                  weight="semibold"
+                  text={t(
+                    installmentMethod === 'mobile_money'
+                      ? 'mobile_money'
+                      : installmentMethod === 'card'
+                        ? 'card'
+                        : 'cash'
+                  )}
+                />
+              </div>
+            </div>
+
+            <div
+              className="flex items-center justify-end gap-2 pt-2 border-t"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={savingPayment}
+                onClick={() => setPendingConfirmPayment(null)}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                loading={savingPayment}
+                onClick={() => void executeConfirmedInstallment()}
+              >
+                {t('confirm_payment')}
               </Button>
             </div>
           </motion.div>

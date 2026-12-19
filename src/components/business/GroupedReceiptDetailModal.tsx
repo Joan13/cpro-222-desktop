@@ -3,11 +3,13 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Banknote,
   Check,
+  Clock,
   Copy,
   CreditCard,
   Layers,
   Package,
   Printer,
+  Slash,
   Smartphone,
   Trash2,
   X,
@@ -20,6 +22,7 @@ import {
   renderCurrency,
   resolveItemImageUrl,
 } from '../../config/Constants';
+import { getBusinessUsersFromSqlite } from '../../db/repositories/businessManagementRepo';
 import {
   deleteGroupedTransactionOfflineFirst,
   type GroupedReceiptWithItems,
@@ -28,12 +31,22 @@ import {
   addSalePaymentOfflineFirst,
   computeSalePaymentSummary,
   getPaymentsBySaleIdsFromSqlite,
+  normalizePaymentMethodCode,
   type SalePaymentRow,
 } from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
+import {
+  printReceiptSmart,
+  RESPONSIVE_RECEIPT_CSS,
+} from '../../services/printService';
 import { useAppSelector } from '../../store/app/hooks';
-import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
+import {
+  defaultThermalPrinterConfig,
+  selectPersistedApp,
+} from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
+import type { TBusinessUser } from '../../types/types';
+import { resolveUserDisplayLabel } from '../../utils/userDisplay';
 import { Button } from '../ui/button';
 import { YambiBadge } from '../ui/YambiCard';
 import {
@@ -63,7 +76,12 @@ export const GroupedReceiptDetailModal = ({
 }: GroupedReceiptDetailModalProps) => {
   const { t } = useTranslation();
   const user = useAppSelector(selectUser);
-  const { langApp } = useAppSelector(selectPersistedApp);
+  const { langApp, printerConfig: rawPrinterConfig } =
+    useAppSelector(selectPersistedApp);
+  const printerConfig = {
+    ...defaultThermalPrinterConfig,
+    ...(rawPrinterConfig || {}),
+  };
   const lang = resolveLanguageCode(langApp || undefined);
 
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -72,6 +90,7 @@ export const GroupedReceiptDetailModal = ({
   const [paymentsBySale, setPaymentsBySale] = useState<
     Map<string, SalePaymentRow[]>
   >(new Map());
+  const [staffList, setStaffList] = useState<TBusinessUser[]>([]);
   const [settlingAll, setSettlingAll] = useState(false);
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payMethod, setPayMethod] = useState<'cash' | 'mobile_money' | 'card'>(
@@ -94,8 +113,12 @@ export const GroupedReceiptDetailModal = ({
     setPayError('');
     if (receipt) {
       void loadReceiptPayments(receipt);
+      if (receipt.business_id) {
+        void getBusinessUsersFromSqlite(receipt.business_id).then(setStaffList);
+      }
     } else {
       setPaymentsBySale(new Map());
+      setStaffList([]);
     }
   }, [loadReceiptPayments, receipt]);
 
@@ -146,6 +169,55 @@ export const GroupedReceiptDetailModal = ({
       remainingByCurrency,
       unpaidSales,
     };
+  }, [paymentsBySale, receipt]);
+
+  const currencySections = useMemo(() => {
+    if (!receipt) return [];
+    const saleNameById = new Map<string, string>();
+    const map = new Map<
+      string,
+      {
+        currency: string;
+        sales: GroupedReceiptWithItems['sales'];
+        payments: Array<SalePaymentRow & { itemName: string }>;
+        total: number;
+        paid: number;
+        remaining: number;
+      }
+    >();
+
+    const ensure = (cur: string) => {
+      let sec = map.get(cur);
+      if (!sec) {
+        sec = { currency: cur, sales: [], payments: [], total: 0, paid: 0, remaining: 0 };
+        map.set(cur, sec);
+      }
+      return sec;
+    };
+
+    for (const s of receipt.sales) {
+      const cur = renderCurrency(s.currency);
+      saleNameById.set(s._id, s.item_name || s.item_id);
+      const sec = ensure(cur);
+      sec.sales.push(s);
+      sec.total = Number((sec.total + s.total_price).toFixed(2));
+      const pmts = paymentsBySale.get(s._id) || [];
+      const summary = computeSalePaymentSummary(s, pmts);
+      sec.paid = Number((sec.paid + summary.paidAmount).toFixed(2));
+      sec.remaining = Number((sec.remaining + summary.remainingAmount).toFixed(2));
+      for (const p of pmts) {
+        sec.payments.push({ ...p, itemName: saleNameById.get(s._id) || '' });
+      }
+    }
+
+    return Array.from(map.values()).map((sec) => ({
+      ...sec,
+      payments: sec.payments.sort((a, b) =>
+        (a.createdAt || '').localeCompare(b.createdAt || '')
+      ),
+      isFullyPaid: sec.remaining <= 0.009,
+      isPartial: sec.remaining > 0.009 && sec.paid > 0.009,
+    }));
   }, [paymentsBySale, receipt]);
 
   const openConfirmPaymentModal = () => {
@@ -239,7 +311,7 @@ export const GroupedReceiptDetailModal = ({
     }
   };
 
-  const handlePrintGroupedReceipt = () => {
+  const handlePrintGroupedReceipt = async () => {
     if (!receipt) return;
     const dateStr = receipt.createdAt
       ? `${getDateFormat(receipt.createdAt, lang, 1)} ${getHourFormat(receipt.createdAt, lang)}`
@@ -248,16 +320,35 @@ export const GroupedReceiptDetailModal = ({
       PAYMENT_LABEL_KEY[(receipt.payment_method || 'cash').toLowerCase()] || 'cash'
     );
 
+    const totals: Array<{ label: string; value: string }> = Object.entries(
+      receipt.totalsMap
+    ).map(([cur, amt]) => ({
+      label: `${t('total_amount')} (${cur})`,
+      value: `${amt.toLocaleString()} ${cur}`,
+    }));
+    if (!groupedPaymentStats.isFullyPaid) {
+      for (const [cur, rem] of Object.entries(
+        groupedPaymentStats.remainingByCurrency
+      )) {
+        if (rem > 0.009) {
+          totals.push({
+            label: `${t('remaining_balance')} (${cur})`,
+            value: `${rem.toLocaleString()} ${cur}`,
+          });
+        }
+      }
+    }
+
     const itemRowsHtml = receipt.sales
       .map((s) => {
         const cur = renderCurrency(s.currency);
         return `<tr>
-          <td style="padding:6px 0;border-bottom:1px dashed #ddd;">
+          <td>
             <strong>${s.item_name || s.item_id}</strong><br/>
             <span style="font-size:11px;color:#666;">${s.quantity} x ${s.unit_price.toLocaleString()} ${cur}</span>
           </td>
-          <td style="padding:6px 0;border-bottom:1px dashed #ddd;text-align:right;font-family:monospace;font-weight:600;">
-            ${s.total_price.toLocaleString()} ${cur}
+          <td style="text-align:right;" class="mono">
+            <strong>${s.total_price.toLocaleString()} ${cur}</strong>
           </td>
         </tr>`;
       })
@@ -270,43 +361,60 @@ export const GroupedReceiptDetailModal = ({
       )
       .join('');
 
+    const unpaidHtml = !groupedPaymentStats.isFullyPaid
+      ? Object.entries(groupedPaymentStats.remainingByCurrency)
+          .filter(([, rem]) => rem > 0.009)
+          .map(
+            ([cur, rem]) =>
+              `<div class="row"><span>${t('remaining_balance')} (${cur})</span><strong class="mono">${rem.toLocaleString()} ${cur}</strong></div>`
+          )
+          .join('')
+      : '';
+
     const html = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
 <title>Yambi - ${receipt.receipt_number || receipt._id}</title>
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; color: #111; max-width: 340px; margin: 0 auto; }
-  h1 { font-size: 18px; margin: 0 0 2px; text-align: center; }
-  .sub { font-size: 12px; color: #666; text-align: center; margin-bottom: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
-  .row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; }
-  .total { font-size: 15px; font-weight: 700; border-top: 1px solid #222; padding-top: 8px; margin-top: 4px; }
-  .mono { font-family: monospace; }
-</style>
+<style>${RESPONSIVE_RECEIPT_CSS}</style>
 </head>
 <body>
-  <h1>Yambi</h1>
-  <div class="sub mono">${receipt.receipt_number || receipt._id}</div>
-  <div class="sub">${dateStr}</div>
-  <table>${itemRowsHtml}</table>
-  ${receipt.discount_percentage ? `<div class="row"><span>${t('discount')}</span><span class="mono">-${receipt.discount_percentage}%</span></div>` : ''}
-  <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
-  ${receipt.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><span>${receipt.buyer_name}</span></div>` : ''}
-  ${receipt.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${receipt.buyer_phone}</span></div>` : ''}
-  ${totalsHtml}
-  <script>window.onload = function(){ window.print(); };</script>
+  <div class="receipt">
+    <h1>Yambi</h1>
+    <div class="sub mono"><strong>${receipt.receipt_number || receipt._id}</strong></div>
+    <div class="sub">${dateStr}</div>
+    ${receipt.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><strong>${receipt.buyer_name}</strong></div>` : ''}
+    ${receipt.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${receipt.buyer_phone}</span></div>` : ''}
+    <table>${itemRowsHtml}</table>
+    <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
+    ${totalsHtml}
+    ${unpaidHtml}
+  </div>
 </body>
 </html>`;
 
-    const win = window.open('', '_blank', 'width=420,height=640');
-    if (win) {
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
-    } else {
-      window.print();
-    }
+    await printReceiptSmart(
+      printerConfig,
+      {
+        title: 'Yambi',
+        receipt_number: receipt.receipt_number || receipt._id.slice(-8),
+        date_str: dateStr,
+        buyer_name: receipt.buyer_name || undefined,
+        buyer_phone: receipt.buyer_phone || undefined,
+        payment_method: `${t('payment_type')}: ${payLabel}`,
+        lines: receipt.sales.map((s) => {
+          const cur = renderCurrency(s.currency);
+          return {
+            name: s.item_name || s.item_id,
+            qty_price: `${s.quantity} x ${s.unit_price.toLocaleString()} ${cur}`,
+            total: `${s.total_price.toLocaleString()} ${cur}`,
+          };
+        }),
+        totals,
+        footer: 'Yambi',
+      },
+      html
+    );
   };
 
   const handleDelete = async () => {
@@ -326,7 +434,6 @@ export const GroupedReceiptDetailModal = ({
   const dateLabel = receipt?.createdAt
     ? `${getDateFormat(receipt.createdAt, lang)} · ${getHourFormat(receipt.createdAt, lang)}`
     : '';
-  const totalsEntries = receipt ? Object.entries(receipt.totalsMap) : [];
 
   return (
     <AnimatePresence>
@@ -415,160 +522,264 @@ export const GroupedReceiptDetailModal = ({
               </Button>
             </div>
 
-            {/* Totals by currency & Payment Status */}
-            <div
-              className="rounded-2xl p-4 border flex flex-col gap-3"
-              style={{
-                backgroundColor: 'var(--yambi-bg)',
-                borderColor: 'var(--yambi-border)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex flex-col gap-0.5">
-                  <TextSmallYambi text={t('total_amount')} />
-                  {totalsEntries.map(([cur, amt]) => (
-                    <TextTitleYambi
-                      key={cur}
-                      color={groupedPaymentStats.isFullyPaid ? 'success' : 'high'}
-                      className="font-mono"
-                      text={`${amt.toLocaleString()} ${cur}`}
-                    />
-                  ))}
-                </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <YambiBadge
-                    tone={
-                      groupedPaymentStats.isFullyPaid
-                        ? 'success'
-                        : groupedPaymentStats.hasAnyPaid
-                          ? 'warning'
-                          : 'error'
-                    }
-                  >
-                    {groupedPaymentStats.isFullyPaid
-                      ? t('paid')
+            {/* Status Strip + Settle Button */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <YambiBadge
+                  tone={
+                    groupedPaymentStats.isFullyPaid
+                      ? 'success'
                       : groupedPaymentStats.hasAnyPaid
-                        ? t('partially_paid')
-                        : t('debt')}
-                  </YambiBadge>
-                  <YambiBadge tone={receipt.uploaded ? 'success' : 'warning'}>
-                    {receipt.uploaded ? t('online') : t('waiting_for_network')}
-                  </YambiBadge>
-                </div>
-              </div>
-
-              {!groupedPaymentStats.isFullyPaid && (
-                <div
-                  className="pt-2.5 border-t flex items-center justify-between gap-3 flex-wrap"
-                  style={{ borderColor: 'var(--yambi-border)' }}
+                        ? 'warning'
+                        : 'error'
+                  }
                 >
-                  <div className="flex items-center gap-4 flex-wrap">
-                    <div className="flex flex-col">
-                      <TextSmallYambi text={t('amount_paid')} />
-                      {Object.entries(groupedPaymentStats.paidByCurrency).map(
-                        ([cur, amt]) => (
-                          <YambiText
-                            key={`gp-${cur}`}
-                            size="small"
-                            bold
-                            color="success"
-                            className="font-mono"
-                            text={`${amt.toLocaleString()} ${cur}`}
-                          />
-                        )
-                      )}
-                    </div>
-                    <div className="flex flex-col">
-                      <TextSmallYambi text={t('remaining_balance')} />
-                      {Object.entries(groupedPaymentStats.remainingByCurrency)
-                        .filter(([, amt]) => amt > 0)
-                        .map(([cur, amt]) => (
-                          <YambiText
-                            key={`gr-${cur}`}
-                            size="small"
-                            bold
-                            color="error"
-                            className="font-mono"
-                            text={`${amt.toLocaleString()} ${cur}`}
-                          />
-                        ))}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={settlingAll}
-                    onClick={openConfirmPaymentModal}
-                  >
-                    {t('mark_invoice_as_paid')}
-                  </Button>
-                </div>
+                  {groupedPaymentStats.isFullyPaid
+                    ? t('paid')
+                    : groupedPaymentStats.hasAnyPaid
+                      ? t('partially_paid')
+                      : t('debt')}
+                </YambiBadge>
+                <YambiBadge tone={receipt.uploaded ? 'success' : 'warning'}>
+                  {receipt.uploaded ? t('online') : t('waiting_for_network')}
+                </YambiBadge>
+              </div>
+              {!groupedPaymentStats.isFullyPaid && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={settlingAll}
+                  onClick={openConfirmPaymentModal}
+                >
+                  {t('mark_invoice_as_paid')}
+                </Button>
               )}
             </div>
 
-            {/* Itemized Articles List */}
-            <div className="flex flex-col gap-1">
-              <TextSmallYambi
-                uppercase
-                weight="semibold"
-                text={`${t('articles')} (${receipt.sales.length})`}
-              />
-              <div className="divide-y divide-[var(--yambi-border)]">
-                {receipt.sales.map((s) => {
-                  const thumbUrl = resolveItemImageUrl(s.item_image);
-                  return (
-                    <div
-                      key={s._id}
-                      className="py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="w-9 h-9 rounded-lg overflow-hidden border flex items-center justify-center shrink-0"
-                          style={{
-                            backgroundColor: 'var(--yambi-bg)',
-                            borderColor: 'var(--yambi-border)',
-                          }}
-                        >
-                          {thumbUrl ? (
-                            <img
-                              src={thumbUrl}
-                              alt={s.item_name || ''}
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              }}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Package
-                              className="w-4 h-4 opacity-45"
-                              style={{ color: 'var(--yambi-gray)' }}
-                            />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex flex-col">
-                          <YambiText
-                            size="small"
-                            weight="semibold"
-                            text={s.item_name || s.item_id}
-                            numberLines={1}
-                          />
-                          <TextSmallYambi
-                            className="font-mono"
-                            text={`${s.quantity} x ${s.unit_price.toLocaleString()} ${renderCurrency(s.currency)}`}
-                          />
-                        </div>
-                      </div>
-                      <YambiText
-                        size="small"
-                        bold
-                        className="font-mono shrink-0"
-                        text={`${s.total_price.toLocaleString()} ${renderCurrency(s.currency)}`}
+            {/* Strictly Separated Accounting Sections per Currency */}
+            <div className="flex flex-col gap-4">
+              {currencySections.map((sec) => (
+                <div
+                  key={`sec-${sec.currency}`}
+                  className="rounded-2xl p-4 border flex flex-col gap-3"
+                  style={{
+                    backgroundColor: 'var(--yambi-bg)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  {/* Currency Account Header */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <YambiBadge tone="primary" className="font-mono">
+                        {sec.currency}
+                      </YambiBadge>
+                      <TextTitleYambi
+                        color={sec.isFullyPaid ? 'success' : 'high'}
+                        className="font-mono"
+                        text={`${sec.total.toLocaleString()} ${sec.currency}`}
                       />
                     </div>
-                  );
-                })}
-              </div>
+                    <YambiBadge
+                      tone={
+                        sec.isFullyPaid
+                          ? 'success'
+                          : sec.isPartial
+                            ? 'warning'
+                            : 'error'
+                      }
+                    >
+                      {sec.isFullyPaid
+                        ? t('paid')
+                        : sec.isPartial
+                          ? t('partially_paid')
+                          : t('debt')}
+                    </YambiBadge>
+                  </div>
+
+                  {/* Paid / Remaining strictly in this currency */}
+                  {!sec.isFullyPaid && (
+                    <div
+                      className="grid grid-cols-2 gap-2 pt-2 border-t"
+                      style={{ borderColor: 'var(--yambi-border)' }}
+                    >
+                      <div className="flex flex-col">
+                        <TextSmallYambi text={t('amount_paid')} />
+                        <YambiText
+                          size="small"
+                          bold
+                          color="success"
+                          className="font-mono"
+                          text={`${sec.paid.toLocaleString()} ${sec.currency}`}
+                        />
+                      </div>
+                      <div className="flex flex-col text-right">
+                        <TextSmallYambi text={t('remaining_balance')} />
+                        <YambiText
+                          size="small"
+                          bold
+                          color="error"
+                          className="font-mono"
+                          text={`${sec.remaining.toLocaleString()} ${sec.currency}`}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Articles in this currency */}
+                  <div
+                    className="flex flex-col gap-1 pt-2 border-t"
+                    style={{ borderColor: 'var(--yambi-border)' }}
+                  >
+                    <TextSmallYambi
+                      uppercase
+                      weight="semibold"
+                      text={`${t('articles')} (${sec.sales.length}) · ${sec.currency}`}
+                    />
+                    <div className="divide-y divide-[var(--yambi-border)]">
+                      {sec.sales.map((s) => {
+                        const thumbUrl = resolveItemImageUrl(s.item_image);
+                        return (
+                          <div
+                            key={s._id}
+                            className="py-2 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className="w-9 h-9 rounded-lg overflow-hidden border flex items-center justify-center shrink-0"
+                                style={{
+                                  backgroundColor: 'var(--yambi-card)',
+                                  borderColor: 'var(--yambi-border)',
+                                }}
+                              >
+                                {thumbUrl ? (
+                                  <img
+                                    src={thumbUrl}
+                                    alt={s.item_name || ''}
+                                    onError={(e) => {
+                                      (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                    }}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Package
+                                    className="w-4 h-4 opacity-45"
+                                    style={{ color: 'var(--yambi-gray)' }}
+                                  />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex flex-col">
+                                <YambiText
+                                  size="small"
+                                  weight="semibold"
+                                  text={s.item_name || s.item_id}
+                                  numberLines={1}
+                                />
+                                <TextSmallYambi
+                                  className="font-mono"
+                                  text={`${s.quantity} x ${s.unit_price.toLocaleString()} ${sec.currency}`}
+                                />
+                              </div>
+                            </div>
+                            <YambiText
+                              size="small"
+                              bold
+                              className="font-mono shrink-0"
+                              text={`${s.total_price.toLocaleString()} ${sec.currency}`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Payments / Deposits strictly in this currency */}
+                  {sec.payments.length > 0 && (
+                    <div
+                      className="flex flex-col gap-1 pt-2 border-t"
+                      style={{ borderColor: 'var(--yambi-border)' }}
+                    >
+                      <TextSmallYambi
+                        uppercase
+                        weight="semibold"
+                        text={`${t('payment_history')} (${sec.payments.length}) · ${sec.currency}`}
+                      />
+                      <div className="divide-y divide-[var(--yambi-border)]">
+                        {sec.payments.map((pmt) => {
+                          const statusNum = Number(pmt.payment_status);
+                          const isSuccess = statusNum === 2;
+                          const isCancelled = statusNum === 4;
+                          const mCode = normalizePaymentMethodCode(pmt.payment_method);
+                          const methodLabel = isCancelled
+                            ? t('payment_cancelled')
+                            : isSuccess
+                              ? mCode === 2
+                                ? t('paid_mobile_money')
+                                : mCode === 3
+                                  ? t('paid_card')
+                                  : t('paid_cash')
+                              : t('payment_pending');
+                          const pmtDate = pmt.createdAt
+                            ? `${getDateFormat(pmt.createdAt, lang, 1)} ${getHourFormat(pmt.createdAt, lang)}`
+                            : '';
+                          return (
+                            <div
+                              key={pmt._id}
+                              className="py-2 flex items-center justify-between gap-2"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                                  style={{
+                                    backgroundColor: isCancelled
+                                      ? 'var(--yambi-card)'
+                                      : isSuccess
+                                        ? 'rgba(34, 197, 94, 0.14)'
+                                        : 'rgba(245, 158, 11, 0.14)',
+                                    color: isCancelled
+                                      ? 'var(--yambi-gray)'
+                                      : isSuccess
+                                        ? 'var(--yambi-success)'
+                                        : '#f59e0b',
+                                  }}
+                                >
+                                  {isCancelled ? (
+                                    <Slash className="w-3 h-3" />
+                                  ) : isSuccess ? (
+                                    <Check className="w-3 h-3" />
+                                  ) : (
+                                    <Clock className="w-3 h-3" />
+                                  )}
+                                </span>
+                                <div className="min-w-0 flex flex-col">
+                                  <YambiText
+                                    size="small"
+                                    weight="semibold"
+                                    text={`${methodLabel}${pmt.itemName ? ` · ${pmt.itemName}` : ''}`}
+                                    numberLines={1}
+                                  />
+                                  {pmtDate && (
+                                    <TextSmallYambi text={pmtDate} numberLines={1} />
+                                  )}
+                                </div>
+                              </div>
+                              <YambiText
+                                size="small"
+                                bold
+                                color={
+                                  isCancelled ? 'gray' : isSuccess ? 'success' : 'high'
+                                }
+                                className="font-mono shrink-0"
+                                text={`${Number(pmt.amount || 0).toLocaleString()} ${sec.currency}`}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
 
             {/* Metadata */}
@@ -603,7 +814,13 @@ export const GroupedReceiptDetailModal = ({
               {receipt.sale_operator && (
                 <div className="py-2 flex items-center justify-between gap-2">
                   <TextSmallYambi text={t('seller')} />
-                  <YambiText size="small" text={receipt.sale_operator} />
+                  <YambiText
+                    size="small"
+                    text={resolveUserDisplayLabel(receipt.sale_operator, {
+                      currentUser: user,
+                      staffList,
+                    })}
+                  />
                 </div>
               )}
             </div>
@@ -631,7 +848,7 @@ export const GroupedReceiptDetailModal = ({
                     loading={deleting}
                     onClick={() => void handleDelete()}
                   >
-                    {t('confirm')}
+                    {t('confirm_action')}
                   </Button>
                 </div>
               ) : (
@@ -651,7 +868,7 @@ export const GroupedReceiptDetailModal = ({
                 type="button"
                 variant="default"
                 size="sm"
-                onClick={handlePrintGroupedReceipt}
+                onClick={() => void handlePrintGroupedReceipt()}
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{t('print')}</span>

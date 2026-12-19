@@ -1,3 +1,4 @@
+import { getCurrencyCodeFromLabel } from '../../config/Constants';
 import { getDb } from '../client';
 import { generateObjectId } from '../objectId';
 import { flushSyncOutbox, refreshPendingOutboxBadge } from '../../services/syncEngine';
@@ -123,6 +124,20 @@ export const getPaymentsForSaleFromSqlite = async (
   );
 };
 
+export const getPaymentsForReservationFromSqlite = async (
+  reservationId: string
+): Promise<SalePaymentRow[]> => {
+  const db = await getDb();
+  if (!db || !reservationId) return [];
+
+  return db.select<SalePaymentRow[]>(
+    `SELECT * FROM payments
+     WHERE reservation_id = $1
+     ORDER BY createdAt ASC`,
+    [reservationId]
+  );
+};
+
 export const getPaymentsBySaleIdsFromSqlite = async (
   saleIds: string[]
 ): Promise<Map<string, SalePaymentRow[]>> => {
@@ -169,15 +184,26 @@ export const addSalePaymentOfflineFirst = async (
   const amountNum = Number((Number(input.amount) || 0).toFixed(2));
   if (amountNum <= 0) return null;
 
+  let resolvedSalesPointId = (input.sale.sales_point_id || '').trim();
+  if (!resolvedSalesPointId) {
+    const spRows = await db.select<Array<{ _id: string }>>(
+      `SELECT _id FROM sells_points WHERE business_id = $1 AND active != 2 LIMIT 1`,
+      [input.sale.business_id]
+    );
+    resolvedSalesPointId = spRows[0]?._id || '';
+  }
+
+  const currencyCode = getCurrencyCodeFromLabel(input.sale.currency);
+
   const mobilePayload = {
     _id: paymentId,
     sale_id: input.sale._id,
     reservation_id: '',
     item_id: input.sale.item_id,
     business_id: input.sale.business_id,
-    sales_point_id: input.sale.sales_point_id || '',
+    sales_point_id: resolvedSalesPointId,
     amount: String(amountNum),
-    currency: input.sale.currency,
+    currency: currencyCode,
     payment_method: methodCode,
     payment_status: 2, // Success
     payment_details: '{}',
@@ -231,6 +257,18 @@ export const addSalePaymentOfflineFirst = async (
     ]
   );
 
+  // If total confirmed payments now cover the full sale amount, clear the debt flag (`type_sale = 0`)
+  const updatedPayments = await getPaymentsForSaleFromSqlite(input.sale._id);
+  const updatedSummary = computeSalePaymentSummary(input.sale, updatedPayments);
+  if (updatedSummary.isPaid) {
+    await db.execute(
+      `UPDATE business_items_sale
+       SET type_sale = 0, updatedAt = $1
+       WHERE _id = $2`,
+      [now, input.sale._id]
+    );
+  }
+
   await refreshPendingOutboxBadge();
   void flushSyncOutbox();
 
@@ -278,7 +316,7 @@ export const cancelSalePaymentOfflineFirst = async (
     business_id: payment.business_id,
     sales_point_id: payment.sales_point_id || '',
     amount: String(payment.amount),
-    currency: payment.currency,
+    currency: getCurrencyCodeFromLabel(payment.currency),
     payment_method: normalizePaymentMethodCode(payment.payment_method),
     payment_status: 4, // Cancelled
     agent_paid: payment.operator_id || operatorPhone || '',

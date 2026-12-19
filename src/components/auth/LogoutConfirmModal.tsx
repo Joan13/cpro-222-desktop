@@ -134,7 +134,7 @@ export const LogoutConfirmModal = ({
                 loading={isLoggingOut}
                 onClick={() => void handleConfirmLogout()}
               >
-                {t('confirm')}
+                {t('confirm_action')}
               </Button>
             </div>
           </motion.div>

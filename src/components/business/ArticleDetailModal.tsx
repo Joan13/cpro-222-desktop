@@ -310,7 +310,7 @@ export const ArticleDetailModal = ({
                   borderColor: 'var(--yambi-border)',
                 }}
               >
-                <TextSmallYambi text={t('retail')} />
+                <TextSmallYambi text={t('retail_quantity')} />
                 <TextBigYambi
                   bold
                   color="high"
@@ -431,7 +431,7 @@ export const ArticleDetailModal = ({
                     loading={deleting}
                     onClick={() => void handleDelete()}
                   >
-                    {t('confirm')}
+                    {t('confirm_action')}
                   </Button>
                 </div>
               ) : (

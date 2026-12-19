@@ -52,7 +52,7 @@ export const PosCartRowItem = memo(function PosCartRowItem({
           text={`${item.unit_price.toLocaleString()} ${currencyLabel} · ${
             item.sale_mode === 'wholesale'
               ? t('wholesale_quantity')
-              : t('retail')
+              : t('retail_quantity')
           }`}
           numberLines={1}
         />

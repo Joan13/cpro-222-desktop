@@ -8,20 +8,28 @@ import { TextSmallYambi, YambiText } from '../ui/YambiText';
 
 interface SaleRowItemProps {
   sale: TSale;
+  paymentStatus?: 'paid' | 'partial' | 'debt';
   onSelect?: (sale: TSale) => void;
 }
 
 export const SaleRowItem = memo(function SaleRowItem({
   sale,
+  paymentStatus,
   onSelect,
 }: SaleRowItemProps) {
   const { t } = useTranslation();
   const [imgFailed, setImgFailed] = useState(false);
   const currencyLabel = renderCurrency(sale.currency);
   const imgUrl = resolveItemImageUrl(sale.item_image);
-  const isDebt =
-    Number(sale.type_sale) === 1 ||
-    String(sale.payment_method || '').toLowerCase() === 'credit';
+
+  const effectiveStatus: 'paid' | 'partial' | 'debt' =
+    paymentStatus ??
+    (Number(sale.type_sale) === 1 ||
+    String(sale.payment_method || '').toLowerCase() === 'credit'
+      ? 'debt'
+      : 'paid');
+  const isDebt = effectiveStatus === 'debt';
+  const isPartial = effectiveStatus === 'partial';
 
   return (
     <div
@@ -69,11 +77,14 @@ export const SaleRowItem = memo(function SaleRowItem({
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        {isDebt && <YambiBadge tone="warning">{t('debt')}</YambiBadge>}
+        {isPartial && (
+          <YambiBadge tone="warning">{t('partial_payment')}</YambiBadge>
+        )}
+        {isDebt && <YambiBadge tone="error">{t('debt')}</YambiBadge>}
         <YambiText
           size="normal"
           bold
-          color={isDebt ? 'high' : 'success'}
+          color={isDebt || isPartial ? 'high' : 'success'}
           className="font-mono"
           text={`${sale.total_price.toLocaleString()} ${currencyLabel}`}
         />
