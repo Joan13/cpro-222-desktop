@@ -7,11 +7,13 @@ import {
   Copy,
   Package,
   Pencil,
+  Share2,
   ShoppingCart,
   Trash2,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import ShareBusinessModal from './ShareBusinessModal';
 import {
   copyToClipboard,
   renderCurrency,
@@ -54,6 +56,7 @@ export const ArticleDetailModal = ({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const imageUrls = useMemo(
     () => (article ? resolveItemImageUrls(article.item_image) : []),
@@ -450,6 +453,15 @@ export const ArticleDetailModal = ({
               )}
 
               <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShareOpen(true)}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{t('share')}</span>
+                </Button>
                 {onSell && !outOfStock && (
                   <Button
                     type="button"
@@ -482,6 +494,16 @@ export const ArticleDetailModal = ({
             </div>
           </motion.div>
         </motion.div>
+      )}
+      {article && (
+        <ShareBusinessModal
+          open={shareOpen}
+          shareKind="item"
+          targetId={article._id}
+          title={article.item_name}
+          subtitle={`${article.selling_price.toLocaleString()} ${currency}`}
+          onClose={() => setShareOpen(false)}
+        />
       )}
     </AnimatePresence>
   );

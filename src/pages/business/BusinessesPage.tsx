@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Building2, ChevronDown, Crown, ImagePlus, Lock, MapPin, Plus, RefreshCw, X } from 'lucide-react';
+import { Building2, ChevronDown, Crown, ImagePlus, Lock, MapPin, Plus, RefreshCw, Share2, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import BusinessSubscribersModal from '../../components/business/BusinessSubscribersModal';
+import ShareBusinessModal from '../../components/business/ShareBusinessModal';
 import { BusinessRowCard } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import {
@@ -76,6 +78,10 @@ export const BusinessesPage = () => {
   const [spName, setSpName] = useState('');
   const [spAddress, setSpAddress] = useState('');
   const [savingSp, setSavingSp] = useState(false);
+
+  // Share QR & Subscribers modals
+  const [shareOpen, setShareOpen] = useState(false);
+  const [subscribersOpen, setSubscribersOpen] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -188,7 +194,29 @@ export const BusinessesPage = () => {
           <TextBigYambi bold text={t('businesses')} />
           <YambiBadge tone="default">{businesses.length}</YambiBadge>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {activeBusinessId && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSubscribersOpen(true)}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>{t('subscribers')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{t('share')}</span>
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -578,6 +606,32 @@ export const BusinessesPage = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Business Share QR Modal */}
+      {activeBusinessId && (
+        <ShareBusinessModal
+          open={shareOpen}
+          shareKind="business"
+          targetId={activeBusinessId}
+          title={
+            businesses.find((b) => b._id === activeBusinessId)?.business_name ||
+            t('business')
+          }
+          subtitle={
+            businesses.find((b) => b._id === activeBusinessId)?.business_address
+          }
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {/* Business Subscribers Modal */}
+      <BusinessSubscribersModal
+        open={subscribersOpen}
+        businessId={activeBusinessId}
+        businessName={
+          businesses.find((b) => b._id === activeBusinessId)?.business_name
+        }
+        onClose={() => setSubscribersOpen(false)}
+      />
     </div>
   );
 };
