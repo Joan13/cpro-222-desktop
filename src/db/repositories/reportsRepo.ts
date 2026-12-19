@@ -124,6 +124,7 @@ export const getBusinessReportFromSqlite = async (params: {
               notes, operator_id, uploaded, createdAt, updatedAt
        FROM expenses
        WHERE business_id = $1 ${spExpenseClause}
+         AND COALESCE(raw_json, '') NOT LIKE '%"expense_active":2%'
        ORDER BY createdAt DESC`,
       baseArgs
     ),

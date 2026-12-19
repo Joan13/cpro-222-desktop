@@ -34,6 +34,7 @@ import { GLOBAL_CURRENCIES, renderCurrency } from '../../config/Constants';
 import {
   createExpenseOfflineFirst,
   deleteExpenseLocal,
+  getBusinessUsersFromSqlite,
   getExpensesFromSqlite,
   syncExpensesFromServer,
 } from '../../db/repositories/businessManagementRepo';
@@ -109,14 +110,34 @@ export const ExpensesPage = () => {
     async (withServerSync = false) => {
       setLoading(true);
       try {
-        // Offline-first: ALWAYS read local SQLite immediately first
-        const [localList, bizList, activeSpList] = await Promise.all([
-          getExpensesFromSqlite(activeBusinessId, activeSalesPointId),
+        // Determine if current user is system admin or business owner (level 1)
+        const [bizList, activeSpList, staffList] = await Promise.all([
           getBusinessesFromSqlite(),
           activeBusinessId
             ? getSellsPointsFromSqlite(activeBusinessId)
             : Promise.resolve([]),
+          getBusinessUsersFromSqlite(activeBusinessId),
         ]);
+        const activeBiz = bizList.find((b) => b._id === activeBusinessId);
+        const myKeys = new Set(
+          [user.phone_number, user.user_id].filter(Boolean)
+        );
+        const isAdminOrOwner =
+          user.user_level === 2 ||
+          Boolean(activeBiz?.business_owner && myKeys.has(activeBiz.business_owner)) ||
+          staffList.some(
+            (s) =>
+              s.level === 1 &&
+              s.active !== 2 &&
+              (myKeys.has(s.user_id) || (s.phone_number ? myKeys.has(s.phone_number) : false))
+          );
+
+        // Offline-first: ALWAYS read local SQLite immediately first
+        const localList = await getExpensesFromSqlite(
+          activeBusinessId,
+          activeSalesPointId,
+          isAdminOrOwner
+        );
         setExpenses(localList);
         setBusinesses(bizList);
         setAllSalesPoints(activeSpList);
@@ -132,7 +153,8 @@ export const ExpensesPage = () => {
           if (synced) {
             const refreshed = await getExpensesFromSqlite(
               activeBusinessId,
-              activeSalesPointId
+              activeSalesPointId,
+              isAdminOrOwner
             );
             setExpenses(refreshed);
           }
@@ -141,7 +163,14 @@ export const ExpensesPage = () => {
         setLoading(false);
       }
     },
-    [activeBusinessId, activeSalesPointId, connected, user.phone_number, user.user_id]
+    [
+      activeBusinessId,
+      activeSalesPointId,
+      connected,
+      user.phone_number,
+      user.user_id,
+      user.user_level,
+    ]
   );
 
   useEffect(() => {
@@ -172,10 +201,11 @@ export const ExpensesPage = () => {
     };
   }, [selectedBusinessId]);
 
-  // Group totals strictly per currency (never mix currencies)
+  // Group totals strictly per currency (never mix currencies, exclude deleted expenses)
   const totalsByCurrency = useMemo(() => {
     const map = new Map<string, number>();
     for (const exp of expenses) {
+      if (exp.expense_active === 2) continue;
       const cur = renderCurrency(exp.currency_code || exp.currency);
       const qty = Math.max(1, Number(exp.quantity) || 1);
       const lineTotal = (Number(exp.amount) || 0) * qty;
@@ -319,7 +349,7 @@ export const ExpensesPage = () => {
           {totalsByCurrency.length > 0 ? (
             totalsByCurrency.map(([cur, total]) => (
               <YambiBadge key={cur} tone="error">
-                -{total.toLocaleString()} {cur}
+                {total.toLocaleString()} {cur}
               </YambiBadge>
             ))
           ) : (
@@ -1009,7 +1039,7 @@ export const ExpensesPage = () => {
               <YambiText
                 size="normal"
                 color="gray"
-                text={`${pendingDelete.title} (-${(
+                text={`${pendingDelete.title} (${(
                   (Number(pendingDelete.amount) || 0) *
                   Math.max(1, Number(pendingDelete.quantity) || 1)
                 ).toLocaleString()} ${renderCurrency(

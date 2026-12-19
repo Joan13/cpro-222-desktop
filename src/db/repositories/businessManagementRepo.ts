@@ -1148,7 +1148,8 @@ const parseExpenseRow = (
 
 export const getExpensesFromSqlite = async (
   businessId: string | null,
-  salesPointId?: string | null
+  salesPointId?: string | null,
+  includeDeleted = false
 ): Promise<TExpense[]> => {
   const db = await getDb();
   if (!db || !businessId) return [];
@@ -1168,7 +1169,7 @@ export const getExpensesFromSqlite = async (
 
   return rows
     .map(parseExpenseRow)
-    .filter((e) => e.expense_active !== 2)
+    .filter((e) => (includeDeleted ? true : e.expense_active !== 2))
     .sort(
       (a, b) =>
         (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)
@@ -1368,32 +1369,47 @@ export const deleteExpenseLocal = async (
     [expenseId]
   );
 
-  if (existing.length > 0 && operatorPhone) {
-    const parsed = parseExpenseRow(existing[0]);
-    const now = new Date().toISOString();
-    const deletePayload = {
-      _id: parsed._id,
-      title: parsed.title,
-      business_id: parsed.business_id || '',
-      sales_point_id: parsed.sales_point_id || '',
-      group_id: '',
-      paid_by: parsed.operator_id || operatorPhone,
-      approved_by: '',
-      receipt: '',
-      phone_number: parsed.operator_id || operatorPhone,
-      amount: String(parsed.amount),
-      quantity: parsed.quantity || 1,
-      currency: parsed.currency_code || getCurrencyCodeFromLabel(parsed.currency),
-      description: parsed.notes || '',
-      category: parsed.category_id || 0,
-      payment_type: parsed.payment_type ?? 1,
-      debt: parsed.debt ?? 0,
-      expense_active: 2,
-      wallet: parsed.wallet || 1,
-      createdAt: parsed.createdAt || now,
-      updatedAt: now,
-    };
+  if (existing.length === 0) return;
 
+  const parsed = parseExpenseRow(existing[0]);
+  const now = new Date().toISOString();
+  const deletePayload = {
+    _id: parsed._id,
+    title: parsed.title,
+    business_id: parsed.business_id || '',
+    sales_point_id: parsed.sales_point_id || '',
+    group_id: '',
+    paid_by: parsed.operator_id || operatorPhone || '',
+    approved_by: '',
+    receipt: '',
+    phone_number: parsed.operator_id || operatorPhone || '',
+    amount: String(parsed.amount),
+    quantity: parsed.quantity || 1,
+    currency: parsed.currency_code || getCurrencyCodeFromLabel(parsed.currency),
+    description: parsed.notes || '',
+    category: parsed.category_id || 0,
+    payment_type: parsed.payment_type ?? 1,
+    debt: parsed.debt ?? 0,
+    expense_active: 2,
+    wallet: parsed.wallet || 1,
+    createdAt: parsed.createdAt || now,
+    updatedAt: now,
+  };
+
+  // Soft-delete locally so admins can still view it with the `deleted` flag
+  // while excluding it from all totals and statistics.
+  await db.execute(
+    `UPDATE expenses
+     SET uploaded = 0, raw_json = $1, updatedAt = $2
+     WHERE _id = $3`,
+    [JSON.stringify(deletePayload), now, expenseId]
+  );
+
+  if (operatorPhone) {
+    await db.execute(
+      `DELETE FROM sync_outbox WHERE entity_type = 'expense' AND entity_id = $1 AND status IN ('pending', 'failed')`,
+      [expenseId]
+    );
     await db.execute(
       `INSERT INTO sync_outbox (
         entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
@@ -1412,10 +1428,6 @@ export const deleteExpenseLocal = async (
         now,
       ]
     );
-  }
-
-  await db.execute(`DELETE FROM expenses WHERE _id = $1`, [expenseId]);
-  if (operatorPhone) {
     await refreshPendingOutboxBadge();
     void flushSyncOutbox();
   }

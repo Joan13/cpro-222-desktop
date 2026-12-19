@@ -3492,5 +3492,6 @@
   "checking_user": "กำลังตรวจสอบผู้ใช้...",
   "user_found": "พบผู้ใช้ Yambi แล้ว",
   "user_not_found_yambi": "ไม่พบบัญชี Yambi สำหรับข้อมูลนี้",
-  "confirm_action": "ยืนยัน"
+  "confirm_action": "ยืนยัน",
+  "deleted": "ลบแล้ว"
 }

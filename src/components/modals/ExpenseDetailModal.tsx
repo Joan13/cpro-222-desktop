@@ -81,6 +81,7 @@ export const ExpenseDetailModal = ({
   const unitAmount = Number(expense.amount) || 0;
   const totalAmount = unitAmount * qty;
   const isDebt = expense.debt === 1;
+  const isDeleted = expense.expense_active === 2;
   const paymentType = expense.payment_type ?? (isDebt ? 0 : 1);
   const walletNum = Math.max(1, Number(expense.wallet) || 1);
 
@@ -133,7 +134,7 @@ export const ExpenseDetailModal = ({
     <div class="row"><span>${escapeHtml(t('wallet'))}</span><span>${escapeHtml(t('wallet'))} ${walletNum}${walletNum === 1 ? ` (${escapeHtml(t('primary'))})` : ''}</span></div>
     <div class="row"><span>${escapeHtml(t('amount'))}</span><span class="mono">${unitAmount.toLocaleString()} ${escapeHtml(currency)}</span></div>
     <div class="row"><span>${escapeHtml(t('quantity'))}</span><span class="mono">×${qty}</span></div>
-    <div class="row total"><span>${escapeHtml(t('total'))}</span><span class="mono">-${totalAmount.toLocaleString()} ${escapeHtml(currency)}</span></div>
+    <div class="row total"><span>${escapeHtml(t('total'))}</span><span class="mono">${totalAmount.toLocaleString()} ${escapeHtml(currency)}</span></div>
     ${expense.notes ? `<div class="row"><span>${escapeHtml(t('description'))}</span><span>${escapeHtml(expense.notes)}</span></div>` : ''}
   </div>
 </body>
@@ -151,13 +152,13 @@ export const ExpenseDetailModal = ({
             {
               name: expense.title,
               qty_price: `${qty} × ${unitAmount.toLocaleString()} ${currency}`,
-              total: `-${totalAmount.toLocaleString()} ${currency}`,
+              total: `${totalAmount.toLocaleString()} ${currency}`,
             },
           ],
           totals: [
             {
               label: t('total'),
-              value: `-${totalAmount.toLocaleString()} ${currency}`,
+              value: `${totalAmount.toLocaleString()} ${currency}`,
             },
           ],
           footer: expense.notes || undefined,
@@ -208,6 +209,9 @@ export const ExpenseDetailModal = ({
               <div className="min-w-0">
                 <TextBigYambi bold text={expense.title} numberLines={1} />
                 <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                  {isDeleted && (
+                    <YambiBadge tone="error">{t('deleted')}</YambiBadge>
+                  )}
                   {categoryLabel && (
                     <YambiBadge tone="default">{categoryLabel}</YambiBadge>
                   )}
@@ -254,9 +258,9 @@ export const ExpenseDetailModal = ({
               <YambiText
                 size="title"
                 bold
-                color="error"
-                className="font-mono"
-                text={`-${totalAmount.toLocaleString()} ${currency}`}
+                color={isDeleted ? 'gray' : 'error'}
+                className={`font-mono ${isDeleted ? 'line-through' : ''}`}
+                text={`${totalAmount.toLocaleString()} ${currency}`}
               />
             </div>
 
@@ -344,27 +348,33 @@ export const ExpenseDetailModal = ({
             className="flex items-center justify-between gap-2 px-6 py-4 border-t shrink-0 flex-wrap"
             style={{ borderColor: 'var(--yambi-border)' }}
           >
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="border-[var(--yambi-error)] text-[var(--yambi-error)] hover:bg-[var(--yambi-error)]/10"
-              onClick={() => onDelete(expense)}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>{t('delete')}</span>
-            </Button>
-
-            <div className="flex items-center gap-2">
+            {!isDeleted ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onEdit(expense)}
+                className="border-[var(--yambi-error)] text-[var(--yambi-error)] hover:bg-[var(--yambi-error)]/10"
+                onClick={() => onDelete(expense)}
               >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>{t('edit')}</span>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{t('delete')}</span>
               </Button>
+            ) : (
+              <div />
+            )}
+
+            <div className="flex items-center gap-2">
+              {!isDeleted && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onEdit(expense)}
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>{t('edit')}</span>
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"

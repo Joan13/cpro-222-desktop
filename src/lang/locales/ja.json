@@ -3492,5 +3492,6 @@
   "checking_user": "ユーザーを確認中...",
   "user_found": "Yambiユーザーが見つかりました",
   "user_not_found_yambi": "このIDに一致するYambiアカウントが見つかりません",
-  "confirm_action": "確認"
+  "confirm_action": "確認",
+  "deleted": "削除済み"
 }

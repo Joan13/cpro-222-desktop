@@ -3492,5 +3492,6 @@
   "checking_user": "Verifica utente in corso...",
   "user_found": "Utente Yambi trovato",
   "user_not_found_yambi": "Nessun account Yambi trovato per questo identificativo",
-  "confirm_action": "Conferma"
+  "confirm_action": "Conferma",
+  "deleted": "Eliminato"
 }

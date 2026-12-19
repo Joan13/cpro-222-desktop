@@ -3492,5 +3492,6 @@
   "checking_user": "Inakagua mtumiaji...",
   "user_found": "Mtumiaji wa Yambi amepatikana",
   "user_not_found_yambi": "Hakuna akaunti ya Yambi iliyopatikana kwa kitambulisho hiki",
-  "confirm_action": "Thibitisha"
+  "confirm_action": "Thibitisha",
+  "deleted": "Imefutwa"
 }

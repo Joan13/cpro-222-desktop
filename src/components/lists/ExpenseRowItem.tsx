@@ -32,6 +32,7 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
   const qty = Math.max(1, Number(expense.quantity) || 1);
   const totalAmount = (Number(expense.amount) || 0) * qty;
   const isDebt = expense.debt === 1;
+  const isDeleted = expense.expense_active === 2;
   const paymentType = expense.payment_type ?? (isDebt ? 0 : 1);
 
   const catOption =
@@ -66,7 +67,7 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
       }}
       className={`py-3 px-2 -mx-2 rounded-xl flex items-center justify-between gap-4 transition-colors ${
         onSelect ? 'cursor-pointer hover:bg-[var(--yambi-like-border)]/50' : ''
-      }`}
+      } ${isDeleted ? 'opacity-60' : ''}`}
     >
       <div className="flex items-center gap-3 min-w-0">
         <div
@@ -87,6 +88,7 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
               text={expense.title}
               numberLines={1}
             />
+            {isDeleted && <YambiBadge tone="error">{t('deleted')}</YambiBadge>}
             {categoryLabel && <YambiBadge tone="default">{categoryLabel}</YambiBadge>}
             {qty > 1 && <YambiBadge tone="primary">×{qty}</YambiBadge>}
             {isDebt ? (
@@ -124,9 +126,9 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
           <YambiText
             size="normal"
             bold
-            color="error"
-            className="font-mono"
-            text={`-${totalAmount.toLocaleString()} ${currency}`}
+            color={isDeleted ? 'gray' : 'error'}
+            className={`font-mono ${isDeleted ? 'line-through' : ''}`}
+            text={`${totalAmount.toLocaleString()} ${currency}`}
           />
           {qty > 1 && (
             <TextSmallYambi
@@ -135,7 +137,7 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
             />
           )}
         </div>
-        {onDelete && (
+        {onDelete && !isDeleted && (
           <Button
             type="button"
             variant="ghost"

@@ -3492,5 +3492,6 @@
   "checking_user": "उपयोगकर्ता की जाँच हो रही है...",
   "user_found": "Yambi उपयोगकर्ता मिल गया",
   "user_not_found_yambi": "इस पहचानकर्ता के लिए कोई Yambi खाता नहीं मिला",
-  "confirm_action": "पुष्टि करें"
+  "confirm_action": "पुष्टि करें",
+  "deleted": "हटाया गया"
 }

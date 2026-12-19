@@ -3492,5 +3492,6 @@
   "checking_user": "Benutzer wird überprüft...",
   "user_found": "Yambi-Benutzer gefunden",
   "user_not_found_yambi": "Kein Yambi-Konto für diese Kennung gefunden",
-  "confirm_action": "Bestätigen"
+  "confirm_action": "Bestätigen",
+  "deleted": "Gelöscht"
 }

@@ -160,10 +160,11 @@ export const getDashboardSummaryFromSqlite = async (
        WHERE business_id = $1 ${spFilter} AND status != 2 ${dateClause}`,
       periodParams
     ),
-    db.select<PeriodExpenseRow[]>(
-      `SELECT amount, currency, createdAt
+    db.select<Array<PeriodExpenseRow & { raw_json?: string }>>(
+      `SELECT amount, currency, raw_json, createdAt
        FROM expenses
-       WHERE business_id = $1 ${spFilter} ${dateClause}`,
+       WHERE business_id = $1 ${spFilter} ${dateClause}
+         AND COALESCE(raw_json, '') NOT LIKE '%"expense_active":2%'`,
       periodParams
     ),
     db.select<SalePaymentRow[]>(
@@ -307,8 +308,23 @@ export const getDashboardSummaryFromSqlite = async (
   }
 
   for (const exp of periodExpenses) {
+    let qty = 1;
+    let isDeleted = false;
+    if (exp.raw_json) {
+      try {
+        const parsed = JSON.parse(exp.raw_json) as {
+          quantity?: number | string;
+          expense_active?: number | string;
+        };
+        if (Number(parsed?.expense_active) === 2) isDeleted = true;
+        qty = Math.max(1, Number(parsed?.quantity) || 1);
+      } catch {
+        // Ignore
+      }
+    }
+    if (isDeleted) continue;
     const bucket = ensureBucket(exp.currency);
-    const amt = Number(exp.amount) || 0;
+    const amt = (Number(exp.amount) || 0) * qty;
     bucket.expenses = Number((bucket.expenses + amt).toFixed(2));
     const pt = ensureDayPoint(bucket.currency, exp.createdAt);
     pt.expenses = Number((pt.expenses + amt).toFixed(2));
@@ -404,7 +420,9 @@ export const getSidebarCountsFromSqlite = async (
       [businessId]
     ),
     db.select<Array<{ c: number }>>(
-      `SELECT COUNT(*) AS c FROM expenses WHERE business_id = $1 ${spClause}`,
+      `SELECT COUNT(*) AS c FROM expenses
+       WHERE business_id = $1 ${spClause}
+         AND COALESCE(raw_json, '') NOT LIKE '%"expense_active":2%'`,
       params
     ),
     db.select<Array<{ c: number }>>(

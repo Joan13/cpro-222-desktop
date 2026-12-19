@@ -3492,5 +3492,6 @@
   "checking_user": "正在验证用户...",
   "user_found": "已找到 Yambi 用户",
   "user_not_found_yambi": "未找到此标识对应的 Yambi 账号",
-  "confirm_action": "确认"
+  "confirm_action": "确认",
+  "deleted": "已删除"
 }

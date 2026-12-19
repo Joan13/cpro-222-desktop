@@ -3492,5 +3492,6 @@
   "checking_user": "در حال بررسی کاربر...",
   "user_found": "کاربر Yambi یافت شد",
   "user_not_found_yambi": "هیچ حساب Yambi با این شناسه یافت نشد",
-  "confirm_action": "تأیید"
+  "confirm_action": "تأیید",
+  "deleted": "حذف شده"
 }
