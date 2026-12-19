@@ -3487,5 +3487,6 @@
   "no_backups_yet": "ابھی کوئی بیک اپ موجود نہیں",
   "backup_created": "بیک اپ کامیابی سے بن گیا",
   "backup_restored": "ڈیٹا بیس کامیابی سے بحال ہو گیا",
-  "auto_backup_info": "خودکار روزانہ بیک اپ (7 دن کی گردش)"
+  "auto_backup_info": "خودکار روزانہ بیک اپ (7 دن کی گردش)",
+  "email_or_apple_id": "ای میل / Google / Apple ID"
 }

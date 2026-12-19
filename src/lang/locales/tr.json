@@ -3487,5 +3487,6 @@
   "no_backups_yet": "Henüz yedek yok",
   "backup_created": "Yedek başarıyla oluşturuldu",
   "backup_restored": "Veritabanı başarıyla geri yüklendi",
-  "auto_backup_info": "Otomatik günlük yedekleme (7 günlük rotasyon)"
+  "auto_backup_info": "Otomatik günlük yedekleme (7 günlük rotasyon)",
+  "email_or_apple_id": "E-posta / Google / Apple ID"
 }

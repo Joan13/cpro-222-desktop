@@ -3487,5 +3487,6 @@
   "no_backups_yet": "अभी कोई बैकअप नहीं है",
   "backup_created": "बैकअप सफलतापूर्वक बनाया गया",
   "backup_restored": "डेटाबेस सफलतापूर्वक रीस्टोर किया गया",
-  "auto_backup_info": "स्वचालित दैनिक बैकअप (7-दिन रोटेशन)"
+  "auto_backup_info": "स्वचालित दैनिक बैकअप (7-दिन रोटेशन)",
+  "email_or_apple_id": "ईमेल / Google / Apple ID"
 }

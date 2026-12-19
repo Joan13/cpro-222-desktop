@@ -3487,5 +3487,6 @@
   "no_backups_yet": "No backups yet",
   "backup_created": "Backup created successfully",
   "backup_restored": "Database restored successfully",
-  "auto_backup_info": "Automatic daily backup (7-day rotation)"
+  "auto_backup_info": "Automatic daily backup (7-day rotation)",
+  "email_or_apple_id": "Email / Google / Apple ID"
 }

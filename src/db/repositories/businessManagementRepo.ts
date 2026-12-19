@@ -965,14 +965,23 @@ export const saveBusinessUserOfflineFirst = async (params: {
     );
   }
 
-  void apiClient
-    .post(
+  try {
+    const res = await apiClient.post(
       isEdit ? '/yambi/API/edit_business_user' : '/yambi/API/new_business_user',
       isEdit
         ? { business_user: businessUserPayload, flag: 0 }
-        : businessUserPayload
-    )
-    .catch(() => {});
+        : { business_user: businessUserPayload }
+    );
+    const resolvedUser = String(res?.data?.resolved_user || '').trim();
+    if (db && resolvedUser && resolvedUser !== memberPhone) {
+      await db.execute(
+        `UPDATE business_users SET user_id = $1, phone_number = $1 WHERE _id = $2`,
+        [resolvedUser, id]
+      );
+    }
+  } catch {
+    // Offline-first: local SQLite record is preserved
+  }
 
   return id;
 };

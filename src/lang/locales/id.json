@@ -3487,5 +3487,6 @@
   "no_backups_yet": "Belum ada cadangan",
   "backup_created": "Cadangan berhasil dibuat",
   "backup_restored": "Database berhasil dipulihkan",
-  "auto_backup_info": "Cadangan harian otomatis (rotasi 7 hari)"
+  "auto_backup_info": "Cadangan harian otomatis (rotasi 7 hari)",
+  "email_or_apple_id": "Email / Google / Apple ID"
 }

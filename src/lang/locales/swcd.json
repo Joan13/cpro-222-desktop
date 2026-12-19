@@ -3487,5 +3487,6 @@
   "no_backups_yet": "Hakuna nakala za hifadhi bado",
   "backup_created": "Nakala ya hifadhi imehifadhiwa",
   "backup_restored": "Database imerejeshwa kikamilifu",
-  "auto_backup_info": "Hifadhi ya kila siku kiotomatiki (mzunguko wa siku 7)"
+  "auto_backup_info": "Hifadhi ya kila siku kiotomatiki (mzunguko wa siku 7)",
+  "email_or_apple_id": "Barua pepe / Google / Apple ID"
 }

@@ -3487,5 +3487,6 @@
   "no_backups_yet": "아직 백업이 없습니다",
   "backup_created": "백업이 생성되었습니다",
   "backup_restored": "데이터베이스가 복원되었습니다",
-  "auto_backup_info": "매일 자동 백업 (7일 순환 보관)"
+  "auto_backup_info": "매일 자동 백업 (7일 순환 보관)",
+  "email_or_apple_id": "이메일 / Google / Apple ID"
 }

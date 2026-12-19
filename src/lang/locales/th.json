@@ -3487,5 +3487,6 @@
   "no_backups_yet": "ยังไม่มีข้อมูลสำรอง",
   "backup_created": "สร้างข้อมูลสำรองสำเร็จ",
   "backup_restored": "กู้คืนฐานข้อมูลสำเร็จ",
-  "auto_backup_info": "สำรองข้อมูลรายวันอัตโนมัติ (หมุนเวียน 7 วัน)"
+  "auto_backup_info": "สำรองข้อมูลรายวันอัตโนมัติ (หมุนเวียน 7 วัน)",
+  "email_or_apple_id": "อีเมล / Google / Apple ID"
 }

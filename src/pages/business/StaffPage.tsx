@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   ChevronDown,
   Circle,
+  Mail,
   MapPin,
+  Phone,
   Plus,
   RefreshCw,
   Users,
@@ -58,6 +60,7 @@ export const StaffPage = () => {
   const [editingMember, setEditingMember] = useState<TBusinessUser | null>(null);
   const [memberName, setMemberName] = useState('');
   const [memberPhone, setMemberPhone] = useState('');
+  const [identifierMode, setIdentifierMode] = useState<'phone' | 'email'>('phone');
   const [memberLevel, setMemberLevel] = useState<number>(3);
   const [memberSalesPointId, setMemberSalesPointId] = useState<string>('');
   const [memberActive, setMemberActive] = useState<boolean>(true);
@@ -121,6 +124,7 @@ export const StaffPage = () => {
     setEditingMember(null);
     setMemberName('');
     setMemberPhone('');
+    setIdentifierMode('phone');
     setMemberLevel(3);
     setMemberSalesPointId(activeSalesPointId || salesPoints[0]?._id || '');
     setMemberActive(true);
@@ -129,9 +133,11 @@ export const StaffPage = () => {
   };
 
   const openEdit = useCallback((m: TBusinessUser) => {
+    const ident = m.user_id || m.phone_number || '';
     setEditingMember(m);
     setMemberName(m.user_names || '');
-    setMemberPhone(m.user_id || m.phone_number || '');
+    setMemberPhone(ident);
+    setIdentifierMode(ident.includes('@') ? 'email' : 'phone');
     setMemberLevel(Number(m.level) || 3);
     setMemberSalesPointId(m.sales_point_id || '');
     setMemberActive(Number(m.active) !== 0);
@@ -361,7 +367,37 @@ export const StaffPage = () => {
                 </div>
               )}
 
-              {/* Name & Phone */}
+              {/* Identifier Mode Selector (Phone vs Email / Google / Apple ID) when adding */}
+              {!editingMember && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={identifierMode === 'phone' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setIdentifierMode('phone');
+                      setMemberPhone('');
+                    }}
+                  >
+                    <Phone className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('phone_number')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={identifierMode === 'email' ? 'default' : 'outline'}
+                    onClick={() => {
+                      setIdentifierMode('email');
+                      setMemberPhone('');
+                    }}
+                  >
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('email_or_apple_id')}</span>
+                  </Button>
+                </div>
+              )}
+
+              {/* Name & Phone / Email */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
                   <TextSmallYambi
@@ -389,15 +425,23 @@ export const StaffPage = () => {
                   <TextSmallYambi
                     uppercase
                     weight="semibold"
-                    text={t('phone_number')}
+                    text={
+                      identifierMode === 'email'
+                        ? t('email_or_apple_id')
+                        : t('phone_number')
+                    }
                   />
                   <input
-                    type="tel"
+                    type={identifierMode === 'email' ? 'email' : 'text'}
                     required
                     disabled={Boolean(editingMember)}
                     value={memberPhone}
                     onChange={(e) => setMemberPhone(e.target.value)}
-                    placeholder={t('phone_number')}
+                    placeholder={
+                      identifierMode === 'email'
+                        ? t('placeholder_email')
+                        : t('phone_number')
+                    }
                     className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none disabled:opacity-65"
                     style={{
                       backgroundColor: 'var(--yambi-bg)',

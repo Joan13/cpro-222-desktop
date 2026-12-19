@@ -3487,5 +3487,6 @@
   "no_backups_yet": "暂无备份",
   "backup_created": "备份创建成功",
   "backup_restored": "数据库恢复成功",
-  "auto_backup_info": "每日自动备份（保留 7 天轮换）"
+  "auto_backup_info": "每日自动备份（保留 7 天轮换）",
+  "email_or_apple_id": "邮箱 / Google / Apple ID"
 }

@@ -3487,5 +3487,6 @@
   "no_backups_yet": "Резервных копий пока нет",
   "backup_created": "Резервная копия создана",
   "backup_restored": "База данных восстановлена",
-  "auto_backup_info": "Ежедневное автокопирование (ротация 7 дней)"
+  "auto_backup_info": "Ежедневное автокопирование (ротация 7 дней)",
+  "email_or_apple_id": "Email / Google / Apple ID"
 }

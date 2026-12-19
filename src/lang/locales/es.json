@@ -3487,5 +3487,6 @@
   "no_backups_yet": "Aún no hay respaldos",
   "backup_created": "Respaldo creado con éxito",
   "backup_restored": "Base de datos restaurada con éxito",
-  "auto_backup_info": "Respaldo diario automático (rotación de 7 días)"
+  "auto_backup_info": "Respaldo diario automático (rotación de 7 días)",
+  "email_or_apple_id": "Correo / Google / Apple ID"
 }

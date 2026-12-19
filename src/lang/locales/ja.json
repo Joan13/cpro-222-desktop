@@ -3487,5 +3487,6 @@
   "no_backups_yet": "バックアップはまだありません",
   "backup_created": "バックアップを作成しました",
   "backup_restored": "データベースを復元しました",
-  "auto_backup_info": "毎日自動バックアップ（7日間ローテーション）"
+  "auto_backup_info": "毎日自動バックアップ（7日間ローテーション）",
+  "email_or_apple_id": "メール / Google / Apple ID"
 }
