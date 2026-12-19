@@ -171,20 +171,53 @@ export const GroupedReceiptDetailModal = ({
     };
   }, [paymentsBySale, receipt]);
 
-  const allReceiptPayments = useMemo(() => {
+  const currencySections = useMemo(() => {
     if (!receipt) return [];
     const saleNameById = new Map<string, string>();
+    const map = new Map<
+      string,
+      {
+        currency: string;
+        sales: GroupedReceiptWithItems['sales'];
+        payments: Array<SalePaymentRow & { itemName: string }>;
+        total: number;
+        paid: number;
+        remaining: number;
+      }
+    >();
+
+    const ensure = (cur: string) => {
+      let sec = map.get(cur);
+      if (!sec) {
+        sec = { currency: cur, sales: [], payments: [], total: 0, paid: 0, remaining: 0 };
+        map.set(cur, sec);
+      }
+      return sec;
+    };
+
     for (const s of receipt.sales) {
+      const cur = renderCurrency(s.currency);
       saleNameById.set(s._id, s.item_name || s.item_id);
-    }
-    const list: Array<SalePaymentRow & { itemName: string }> = [];
-    for (const s of receipt.sales) {
+      const sec = ensure(cur);
+      sec.sales.push(s);
+      sec.total = Number((sec.total + s.total_price).toFixed(2));
       const pmts = paymentsBySale.get(s._id) || [];
+      const summary = computeSalePaymentSummary(s, pmts);
+      sec.paid = Number((sec.paid + summary.paidAmount).toFixed(2));
+      sec.remaining = Number((sec.remaining + summary.remainingAmount).toFixed(2));
       for (const p of pmts) {
-        list.push({ ...p, itemName: saleNameById.get(s._id) || '' });
+        sec.payments.push({ ...p, itemName: saleNameById.get(s._id) || '' });
       }
     }
-    return list.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+
+    return Array.from(map.values()).map((sec) => ({
+      ...sec,
+      payments: sec.payments.sort((a, b) =>
+        (a.createdAt || '').localeCompare(b.createdAt || '')
+      ),
+      isFullyPaid: sec.remaining <= 0.009,
+      isPartial: sec.remaining > 0.009 && sec.paid > 0.009,
+    }));
   }, [paymentsBySale, receipt]);
 
   const openConfirmPaymentModal = () => {
@@ -401,7 +434,6 @@ export const GroupedReceiptDetailModal = ({
   const dateLabel = receipt?.createdAt
     ? `${getDateFormat(receipt.createdAt, lang)} · ${getHourFormat(receipt.createdAt, lang)}`
     : '';
-  const totalsEntries = receipt ? Object.entries(receipt.totalsMap) : [];
 
   return (
     <AnimatePresence>
@@ -490,240 +522,265 @@ export const GroupedReceiptDetailModal = ({
               </Button>
             </div>
 
-            {/* Totals by currency & Payment Status */}
-            <div
-              className="rounded-2xl p-4 border flex flex-col gap-3"
-              style={{
-                backgroundColor: 'var(--yambi-bg)',
-                borderColor: 'var(--yambi-border)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex flex-col gap-0.5">
-                  <TextSmallYambi text={t('total_amount')} />
-                  {totalsEntries.map(([cur, amt]) => (
-                    <TextTitleYambi
-                      key={cur}
-                      color={groupedPaymentStats.isFullyPaid ? 'success' : 'high'}
-                      className="font-mono"
-                      text={`${amt.toLocaleString()} ${cur}`}
-                    />
-                  ))}
-                </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <YambiBadge
-                    tone={
-                      groupedPaymentStats.isFullyPaid
-                        ? 'success'
-                        : groupedPaymentStats.hasAnyPaid
-                          ? 'warning'
-                          : 'error'
-                    }
-                  >
-                    {groupedPaymentStats.isFullyPaid
-                      ? t('paid')
+            {/* Status Strip + Settle Button */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <YambiBadge
+                  tone={
+                    groupedPaymentStats.isFullyPaid
+                      ? 'success'
                       : groupedPaymentStats.hasAnyPaid
-                        ? t('partially_paid')
-                        : t('debt')}
-                  </YambiBadge>
-                  <YambiBadge tone={receipt.uploaded ? 'success' : 'warning'}>
-                    {receipt.uploaded ? t('online') : t('waiting_for_network')}
-                  </YambiBadge>
-                </div>
-              </div>
-
-              {!groupedPaymentStats.isFullyPaid && (
-                <div
-                  className="pt-2.5 border-t flex items-center justify-between gap-3 flex-wrap"
-                  style={{ borderColor: 'var(--yambi-border)' }}
+                        ? 'warning'
+                        : 'error'
+                  }
                 >
-                  <div className="flex items-center gap-4 flex-wrap">
-                    <div className="flex flex-col">
-                      <TextSmallYambi text={t('amount_paid')} />
-                      {Object.entries(groupedPaymentStats.paidByCurrency).map(
-                        ([cur, amt]) => (
-                          <YambiText
-                            key={`gp-${cur}`}
-                            size="small"
-                            bold
-                            color="success"
-                            className="font-mono"
-                            text={`${amt.toLocaleString()} ${cur}`}
-                          />
-                        )
-                      )}
-                    </div>
-                    <div className="flex flex-col">
-                      <TextSmallYambi text={t('remaining_balance')} />
-                      {Object.entries(groupedPaymentStats.remainingByCurrency)
-                        .filter(([, amt]) => amt > 0)
-                        .map(([cur, amt]) => (
-                          <YambiText
-                            key={`gr-${cur}`}
-                            size="small"
-                            bold
-                            color="error"
-                            className="font-mono"
-                            text={`${amt.toLocaleString()} ${cur}`}
-                          />
-                        ))}
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={settlingAll}
-                    onClick={openConfirmPaymentModal}
-                  >
-                    {t('mark_invoice_as_paid')}
-                  </Button>
-                </div>
+                  {groupedPaymentStats.isFullyPaid
+                    ? t('paid')
+                    : groupedPaymentStats.hasAnyPaid
+                      ? t('partially_paid')
+                      : t('debt')}
+                </YambiBadge>
+                <YambiBadge tone={receipt.uploaded ? 'success' : 'warning'}>
+                  {receipt.uploaded ? t('online') : t('waiting_for_network')}
+                </YambiBadge>
+              </div>
+              {!groupedPaymentStats.isFullyPaid && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={settlingAll}
+                  onClick={openConfirmPaymentModal}
+                >
+                  {t('mark_invoice_as_paid')}
+                </Button>
               )}
             </div>
 
-            {/* Itemized Articles List */}
-            <div className="flex flex-col gap-1">
-              <TextSmallYambi
-                uppercase
-                weight="semibold"
-                text={`${t('articles')} (${receipt.sales.length})`}
-              />
-              <div className="divide-y divide-[var(--yambi-border)]">
-                {receipt.sales.map((s) => {
-                  const thumbUrl = resolveItemImageUrl(s.item_image);
-                  return (
-                    <div
-                      key={s._id}
-                      className="py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className="w-9 h-9 rounded-lg overflow-hidden border flex items-center justify-center shrink-0"
-                          style={{
-                            backgroundColor: 'var(--yambi-bg)',
-                            borderColor: 'var(--yambi-border)',
-                          }}
-                        >
-                          {thumbUrl ? (
-                            <img
-                              src={thumbUrl}
-                              alt={s.item_name || ''}
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = 'none';
-                              }}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <Package
-                              className="w-4 h-4 opacity-45"
-                              style={{ color: 'var(--yambi-gray)' }}
-                            />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex flex-col">
-                          <YambiText
-                            size="small"
-                            weight="semibold"
-                            text={s.item_name || s.item_id}
-                            numberLines={1}
-                          />
-                          <TextSmallYambi
-                            className="font-mono"
-                            text={`${s.quantity} x ${s.unit_price.toLocaleString()} ${renderCurrency(s.currency)}`}
-                          />
-                        </div>
-                      </div>
-                      <YambiText
-                        size="small"
-                        bold
-                        className="font-mono shrink-0"
-                        text={`${s.total_price.toLocaleString()} ${renderCurrency(s.currency)}`}
+            {/* Strictly Separated Accounting Sections per Currency */}
+            <div className="flex flex-col gap-4">
+              {currencySections.map((sec) => (
+                <div
+                  key={`sec-${sec.currency}`}
+                  className="rounded-2xl p-4 border flex flex-col gap-3"
+                  style={{
+                    backgroundColor: 'var(--yambi-bg)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  {/* Currency Account Header */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <YambiBadge tone="primary" className="font-mono">
+                        {sec.currency}
+                      </YambiBadge>
+                      <TextTitleYambi
+                        color={sec.isFullyPaid ? 'success' : 'high'}
+                        className="font-mono"
+                        text={`${sec.total.toLocaleString()} ${sec.currency}`}
                       />
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                    <YambiBadge
+                      tone={
+                        sec.isFullyPaid
+                          ? 'success'
+                          : sec.isPartial
+                            ? 'warning'
+                            : 'error'
+                      }
+                    >
+                      {sec.isFullyPaid
+                        ? t('paid')
+                        : sec.isPartial
+                          ? t('partially_paid')
+                          : t('debt')}
+                    </YambiBadge>
+                  </div>
 
-            {/* Full Payment / Installment History across all items in this receipt */}
-            {allReceiptPayments.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi
-                  uppercase
-                  weight="semibold"
-                  text={`${t('payment_history')} (${allReceiptPayments.length})`}
-                />
-                <div className="divide-y divide-[var(--yambi-border)]">
-                  {allReceiptPayments.map((pmt) => {
-                    const statusNum = Number(pmt.payment_status);
-                    const isSuccess = statusNum === 2;
-                    const isCancelled = statusNum === 4;
-                    const mCode = normalizePaymentMethodCode(pmt.payment_method);
-                    const methodLabel = isCancelled
-                      ? t('payment_cancelled')
-                      : isSuccess
-                        ? mCode === 2
-                          ? t('paid_mobile_money')
-                          : mCode === 3
-                            ? t('paid_card')
-                            : t('paid_cash')
-                        : t('payment_pending');
-                    const pmtDate = pmt.createdAt
-                      ? `${getDateFormat(pmt.createdAt, lang, 1)} ${getHourFormat(pmt.createdAt, lang)}`
-                      : '';
-                    return (
-                      <div
-                        key={pmt._id}
-                        className="py-2 flex items-center justify-between gap-2"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
-                            style={{
-                              backgroundColor: isCancelled
-                                ? 'var(--yambi-bg)'
-                                : isSuccess
-                                  ? 'rgba(34, 197, 94, 0.14)'
-                                  : 'rgba(245, 158, 11, 0.14)',
-                              color: isCancelled
-                                ? 'var(--yambi-gray)'
-                                : isSuccess
-                                  ? 'var(--yambi-success)'
-                                  : '#f59e0b',
-                            }}
-                          >
-                            {isCancelled ? (
-                              <Slash className="w-3 h-3" />
-                            ) : isSuccess ? (
-                              <Check className="w-3 h-3" />
-                            ) : (
-                              <Clock className="w-3 h-3" />
-                            )}
-                          </span>
-                          <div className="min-w-0 flex flex-col">
-                            <YambiText
-                              size="small"
-                              weight="semibold"
-                              text={`${methodLabel}${pmt.itemName ? ` · ${pmt.itemName}` : ''}`}
-                              numberLines={1}
-                            />
-                            {pmtDate && <TextSmallYambi text={pmtDate} numberLines={1} />}
-                          </div>
-                        </div>
+                  {/* Paid / Remaining strictly in this currency */}
+                  {!sec.isFullyPaid && (
+                    <div
+                      className="grid grid-cols-2 gap-2 pt-2 border-t"
+                      style={{ borderColor: 'var(--yambi-border)' }}
+                    >
+                      <div className="flex flex-col">
+                        <TextSmallYambi text={t('amount_paid')} />
                         <YambiText
                           size="small"
                           bold
-                          color={isCancelled ? 'gray' : isSuccess ? 'success' : 'high'}
-                          className="font-mono shrink-0"
-                          text={`${Number(pmt.amount || 0).toLocaleString()} ${renderCurrency(pmt.currency)}`}
+                          color="success"
+                          className="font-mono"
+                          text={`${sec.paid.toLocaleString()} ${sec.currency}`}
                         />
                       </div>
-                    );
-                  })}
+                      <div className="flex flex-col text-right">
+                        <TextSmallYambi text={t('remaining_balance')} />
+                        <YambiText
+                          size="small"
+                          bold
+                          color="error"
+                          className="font-mono"
+                          text={`${sec.remaining.toLocaleString()} ${sec.currency}`}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Articles in this currency */}
+                  <div
+                    className="flex flex-col gap-1 pt-2 border-t"
+                    style={{ borderColor: 'var(--yambi-border)' }}
+                  >
+                    <TextSmallYambi
+                      uppercase
+                      weight="semibold"
+                      text={`${t('articles')} (${sec.sales.length}) · ${sec.currency}`}
+                    />
+                    <div className="divide-y divide-[var(--yambi-border)]">
+                      {sec.sales.map((s) => {
+                        const thumbUrl = resolveItemImageUrl(s.item_image);
+                        return (
+                          <div
+                            key={s._id}
+                            className="py-2 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className="w-9 h-9 rounded-lg overflow-hidden border flex items-center justify-center shrink-0"
+                                style={{
+                                  backgroundColor: 'var(--yambi-card)',
+                                  borderColor: 'var(--yambi-border)',
+                                }}
+                              >
+                                {thumbUrl ? (
+                                  <img
+                                    src={thumbUrl}
+                                    alt={s.item_name || ''}
+                                    onError={(e) => {
+                                      (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                    }}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Package
+                                    className="w-4 h-4 opacity-45"
+                                    style={{ color: 'var(--yambi-gray)' }}
+                                  />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex flex-col">
+                                <YambiText
+                                  size="small"
+                                  weight="semibold"
+                                  text={s.item_name || s.item_id}
+                                  numberLines={1}
+                                />
+                                <TextSmallYambi
+                                  className="font-mono"
+                                  text={`${s.quantity} x ${s.unit_price.toLocaleString()} ${sec.currency}`}
+                                />
+                              </div>
+                            </div>
+                            <YambiText
+                              size="small"
+                              bold
+                              className="font-mono shrink-0"
+                              text={`${s.total_price.toLocaleString()} ${sec.currency}`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Payments / Deposits strictly in this currency */}
+                  {sec.payments.length > 0 && (
+                    <div
+                      className="flex flex-col gap-1 pt-2 border-t"
+                      style={{ borderColor: 'var(--yambi-border)' }}
+                    >
+                      <TextSmallYambi
+                        uppercase
+                        weight="semibold"
+                        text={`${t('payment_history')} (${sec.payments.length}) · ${sec.currency}`}
+                      />
+                      <div className="divide-y divide-[var(--yambi-border)]">
+                        {sec.payments.map((pmt) => {
+                          const statusNum = Number(pmt.payment_status);
+                          const isSuccess = statusNum === 2;
+                          const isCancelled = statusNum === 4;
+                          const mCode = normalizePaymentMethodCode(pmt.payment_method);
+                          const methodLabel = isCancelled
+                            ? t('payment_cancelled')
+                            : isSuccess
+                              ? mCode === 2
+                                ? t('paid_mobile_money')
+                                : mCode === 3
+                                  ? t('paid_card')
+                                  : t('paid_cash')
+                              : t('payment_pending');
+                          const pmtDate = pmt.createdAt
+                            ? `${getDateFormat(pmt.createdAt, lang, 1)} ${getHourFormat(pmt.createdAt, lang)}`
+                            : '';
+                          return (
+                            <div
+                              key={pmt._id}
+                              className="py-2 flex items-center justify-between gap-2"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                                  style={{
+                                    backgroundColor: isCancelled
+                                      ? 'var(--yambi-card)'
+                                      : isSuccess
+                                        ? 'rgba(34, 197, 94, 0.14)'
+                                        : 'rgba(245, 158, 11, 0.14)',
+                                    color: isCancelled
+                                      ? 'var(--yambi-gray)'
+                                      : isSuccess
+                                        ? 'var(--yambi-success)'
+                                        : '#f59e0b',
+                                  }}
+                                >
+                                  {isCancelled ? (
+                                    <Slash className="w-3 h-3" />
+                                  ) : isSuccess ? (
+                                    <Check className="w-3 h-3" />
+                                  ) : (
+                                    <Clock className="w-3 h-3" />
+                                  )}
+                                </span>
+                                <div className="min-w-0 flex flex-col">
+                                  <YambiText
+                                    size="small"
+                                    weight="semibold"
+                                    text={`${methodLabel}${pmt.itemName ? ` · ${pmt.itemName}` : ''}`}
+                                    numberLines={1}
+                                  />
+                                  {pmtDate && (
+                                    <TextSmallYambi text={pmtDate} numberLines={1} />
+                                  )}
+                                </div>
+                              </div>
+                              <YambiText
+                                size="small"
+                                bold
+                                color={
+                                  isCancelled ? 'gray' : isSuccess ? 'success' : 'high'
+                                }
+                                className="font-mono shrink-0"
+                                text={`${Number(pmt.amount || 0).toLocaleString()} ${sec.currency}`}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
 
             {/* Metadata */}
             <div className="divide-y divide-[var(--yambi-border)]">
