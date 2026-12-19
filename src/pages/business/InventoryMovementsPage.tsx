@@ -59,6 +59,7 @@ export const InventoryMovementsPage = () => {
   const [unitMode, setUnitMode] = useState<'retail' | 'wholesale'>('retail');
   const [quantity, setQuantity] = useState('1');
   const [reason, setReason] = useState('');
+  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -129,6 +130,7 @@ export const InventoryMovementsPage = () => {
     if (!canManageStock || !activeBusinessId || !selectedItemId || effectiveUnits <= 0) {
       return;
     }
+    setFormError('');
     setSaving(true);
     try {
       const modeTag =
@@ -153,6 +155,8 @@ export const InventoryMovementsPage = () => {
       setUnitMode('retail');
       setModalOpen(false);
       await loadData();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
     }
@@ -404,6 +408,10 @@ export const InventoryMovementsPage = () => {
                     }}
                   />
                 </div>
+
+                {formError && (
+                  <YambiText size="small" color="error" text={formError} />
+                )}
               </div>
 
               <div

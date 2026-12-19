@@ -461,6 +461,21 @@ export const recordInventoryMovementOfflineFirst = async (params: {
   const stockBefore = Number(rows[0].items_number_stock || 0);
   const warehouseBefore = Number(rows[0].items_number_warehouse || 0);
 
+  const ACTION_TO_BACKEND_TYPE: Record<StockMovementAction, number> = {
+    restock_warehouse: 1,
+    restock_store: 2,
+    transfer_store_to_warehouse: 3,
+    transfer_warehouse_to_store: 4,
+  };
+
+  // Validate transfer availability clearly before mutating
+  if (params.action === 'transfer_warehouse_to_store' && warehouseBefore < params.quantity) {
+    throw new Error(`Insufficient warehouse stock (${warehouseBefore})`);
+  }
+  if (params.action === 'transfer_store_to_warehouse' && stockBefore < params.quantity) {
+    throw new Error(`Insufficient store stock (${stockBefore})`);
+  }
+
   let stockAfter = stockBefore;
   let warehouseAfter = warehouseBefore;
 
@@ -469,13 +484,11 @@ export const recordInventoryMovementOfflineFirst = async (params: {
   } else if (params.action === 'restock_warehouse') {
     warehouseAfter = warehouseBefore + params.quantity;
   } else if (params.action === 'transfer_warehouse_to_store') {
-    const moved = Math.min(params.quantity, warehouseBefore);
-    warehouseAfter = warehouseBefore - moved;
-    stockAfter = stockBefore + moved;
+    warehouseAfter = warehouseBefore - params.quantity;
+    stockAfter = stockBefore + params.quantity;
   } else if (params.action === 'transfer_store_to_warehouse') {
-    const moved = Math.min(params.quantity, stockBefore);
-    stockAfter = stockBefore - moved;
-    warehouseAfter = warehouseBefore + moved;
+    stockAfter = stockBefore - params.quantity;
+    warehouseAfter = warehouseBefore + params.quantity;
   }
 
   let parsedItemRaw: Record<string, unknown> = {};
@@ -527,7 +540,27 @@ export const recordInventoryMovementOfflineFirst = async (params: {
     ]
   );
 
-  // Enqueue `newItems` in sync_outbox so stock updates sync to server & other devices
+  // Sync to backend `/yambi/API/add_inventory_movement` using exact numeric movement_type (1..4)
+  try {
+    const res = await apiClient.post('/yambi/API/add_inventory_movement', {
+      phone_number: params.operatorPhone,
+      business_id: params.businessId,
+      item_id: params.itemId,
+      movement_type: ACTION_TO_BACKEND_TYPE[params.action],
+      quantity: Math.round(params.quantity),
+      description: params.reason?.trim() || '',
+    });
+    if (res?.data?.success === '1') {
+      await db.execute(
+        `UPDATE inventory_movements SET uploaded = 1 WHERE _id = $1`,
+        [movementId]
+      );
+    }
+  } catch {
+    // Offline-first: local movement & stock remain saved; newItems outbox will sync stock
+  }
+
+  // Always enqueue `newItems` in sync_outbox so other devices receive `itemsChanged` in real time
   await db.execute(
     `INSERT INTO sync_outbox (
       entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
@@ -549,23 +582,6 @@ export const recordInventoryMovementOfflineFirst = async (params: {
 
   await refreshPendingOutboxBadge();
   void flushSyncOutbox();
-
-  void apiClient
-    .post('/yambi/API/add_inventory_movement', {
-      _id: movementId,
-      business_id: params.businessId,
-      sales_point_id: params.salesPointId || '',
-      item_id: params.itemId,
-      movement_type: params.action,
-      quantity: params.quantity,
-      stock_before: stockBefore,
-      stock_after: stockAfter,
-      warehouse_before: warehouseBefore,
-      warehouse_after: warehouseAfter,
-      reason: params.reason?.trim() || '',
-      operator: params.operatorPhone,
-    })
-    .catch(() => {});
 };
 
 // ============================================================================
