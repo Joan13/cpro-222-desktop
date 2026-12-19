@@ -333,8 +333,8 @@ export const StaffPage = () => {
     }
 
     const canonicalIdentifier = editingMember
-      ? foundAccount?._id ||
-        editingMember.user_id ||
+      ? editingMember.user_id ||
+        foundAccount?._id ||
         editingMember.phone_number ||
         memberPhone.trim()
       : foundAccount
