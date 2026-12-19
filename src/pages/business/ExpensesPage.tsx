@@ -22,6 +22,10 @@ import { ExpenseRowItem } from '../../components/lists';
 import { ExpenseDetailModal } from '../../components/modals/ExpenseDetailModal';
 import { Button } from '../../components/ui/button';
 import {
+  DateRangePicker,
+  type DateRangeValue,
+} from '../../components/ui/DatePicker';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -67,6 +71,7 @@ export const ExpensesPage = () => {
   const [expenses, setExpenses] = useState<TExpense[]>([]);
   const [businesses, setBusinesses] = useState<TBusiness[]>([]);
   const [salesPoints, setSalesPoints] = useState<TSellsPoint[]>([]);
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ from: '', to: '' });
   const [loading, setLoading] = useState(false);
 
   // Add / Edit Expense Modal state (full parity with Yambi Mobile AddExpense.tsx)
@@ -201,10 +206,21 @@ export const ExpensesPage = () => {
     };
   }, [selectedBusinessId]);
 
+  const filteredExpenses = useMemo(() => {
+    if (!dateRange.from && !dateRange.to) return expenses;
+    const start = dateRange.from || dateRange.to;
+    const end = dateRange.to || dateRange.from;
+    return expenses.filter((exp) => {
+      const day = (exp.createdAt || '').slice(0, 10);
+      if (!day) return false;
+      return day >= start && day <= end;
+    });
+  }, [dateRange.from, dateRange.to, expenses]);
+
   // Group totals strictly per currency (never mix currencies, exclude deleted expenses)
   const totalsByCurrency = useMemo(() => {
     const map = new Map<string, number>();
-    for (const exp of expenses) {
+    for (const exp of filteredExpenses) {
       if (exp.expense_active === 2) continue;
       const cur = renderCurrency(exp.currency_code || exp.currency);
       const qty = Math.max(1, Number(exp.quantity) || 1);
@@ -212,7 +228,7 @@ export const ExpensesPage = () => {
       map.set(cur, (map.get(cur) || 0) + lineTotal);
     }
     return Array.from(map.entries());
-  }, [expenses]);
+  }, [filteredExpenses]);
 
   const openAddModal = () => {
     setEditingExpense(null);
@@ -356,7 +372,12 @@ export const ExpensesPage = () => {
             <YambiBadge tone="default">0</YambiBadge>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <DateRangePicker
+            value={dateRange}
+            onChange={setDateRange}
+            placeholder={t('filter_by_date')}
+          />
           <Button
             type="button"
             variant="outline"
@@ -380,13 +401,13 @@ export const ExpensesPage = () => {
       </YambiCard>
 
       <YambiCard>
-        {expenses.length === 0 ? (
+        {filteredExpenses.length === 0 ? (
           <div className="py-12 text-center">
             <TextSmallYambi text={t('expenses')} />
           </div>
         ) : (
           <div className="divide-y divide-[var(--yambi-border)]">
-            {expenses.map((exp) => (
+            {filteredExpenses.map((exp) => (
               <ExpenseRowItem
                 key={exp._id}
                 expense={exp}

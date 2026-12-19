@@ -5,6 +5,10 @@ import GroupedReceiptDetailModal from '../../components/business/GroupedReceiptD
 import SaleDetailModal from '../../components/business/SaleDetailModal';
 import { GroupedReceiptRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
+import {
+  DateRangePicker,
+  type DateRangeValue,
+} from '../../components/ui/DatePicker';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
   TextBigYambi,
@@ -55,6 +59,7 @@ export const SalesHistoryPage = () => {
   const [selectedReceipt, setSelectedReceipt] =
     useState<GroupedReceiptWithItems | null>(null);
   const [localSearch, setLocalSearch] = useState('');
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ from: '', to: '' });
   const [loading, setLoading] = useState(false);
 
   const handleSelectSale = useCallback((sale: TSale) => {
@@ -148,27 +153,43 @@ export const SalesHistoryPage = () => {
 
   const query = (localSearch || text_business_search).trim().toLowerCase();
 
+  const matchesDateRange = useCallback(
+    (iso?: string) => {
+      if (!dateRange.from && !dateRange.to) return true;
+      const start = dateRange.from || dateRange.to;
+      const end = dateRange.to || dateRange.from;
+      const day = (iso || '').slice(0, 10);
+      if (!day) return false;
+      return day >= start && day <= end;
+    },
+    [dateRange.from, dateRange.to]
+  );
+
   const filteredSales = useMemo(() => {
-    if (!query) return sales;
-    return sales.filter(
-      (s) =>
+    return sales.filter((s) => {
+      if (!matchesDateRange(s.createdAt)) return false;
+      if (!query) return true;
+      return (
         (s.item_name || '').toLowerCase().includes(query) ||
         (s.buyer_name || '').toLowerCase().includes(query) ||
         (s.buyer_phone || '').toLowerCase().includes(query) ||
         (s.payment_method || '').toLowerCase().includes(query)
-    );
-  }, [query, sales]);
+      );
+    });
+  }, [matchesDateRange, query, sales]);
 
   const filteredReceipts = useMemo(() => {
-    if (!query) return groupedReceipts;
-    return groupedReceipts.filter(
-      (r) =>
+    return groupedReceipts.filter((r) => {
+      if (!matchesDateRange(r.createdAt)) return false;
+      if (!query) return true;
+      return (
         (r.receipt_number || '').toLowerCase().includes(query) ||
         (r.buyer_name || '').toLowerCase().includes(query) ||
         (r.buyer_phone || '').toLowerCase().includes(query) ||
         r.sales.some((s) => (s.item_name || '').toLowerCase().includes(query))
-    );
-  }, [groupedReceipts, query]);
+      );
+    });
+  }, [groupedReceipts, matchesDateRange, query]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -210,12 +231,17 @@ export const SalesHistoryPage = () => {
               tone={viewMode === 'grouped' ? 'default' : 'primary'}
               className={viewMode === 'grouped' ? 'bg-white/20 text-white' : ''}
             >
-              {groupedReceipts.length}
+              {filteredReceipts.length}
             </YambiBadge>
           </Button>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <DateRangePicker
+            value={dateRange}
+            onChange={setDateRange}
+            placeholder={t('filter_by_date')}
+          />
           <Button
             type="button"
             variant="outline"

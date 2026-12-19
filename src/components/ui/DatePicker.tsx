@@ -108,4 +108,110 @@ export const DatePicker = ({
   );
 };
 
+export interface DateRangeValue {
+  /** ISO date string `YYYY-MM-DD` or empty string */
+  from: string;
+  /** ISO date string `YYYY-MM-DD` or empty string */
+  to: string;
+}
+
+interface DateRangePickerProps {
+  value: DateRangeValue;
+  onChange: (range: DateRangeValue) => void;
+  placeholder?: string;
+  clearable?: boolean;
+  disabled?: boolean;
+  className?: string;
+}
+
+/**
+ * Reusable Yambi DateRangePicker built on shadcn Calendar (`mode="range"`) + Popover.
+ * Supports picking either a single day (`from` only) or a start→end range (`from`..`to`).
+ */
+export const DateRangePicker = ({
+  value,
+  onChange,
+  placeholder = 'YYYY-MM-DD',
+  clearable = true,
+  disabled = false,
+  className,
+}: DateRangePickerProps) => {
+  const [open, setOpen] = useState(false);
+  const { langApp } = useAppSelector(selectPersistedApp);
+  const activeLang = resolveLanguageCode(langApp || undefined);
+
+  const fromDate = parseIsoDate(value.from);
+  const toDate = parseIsoDate(value.to);
+
+  const displayLabel = value.from
+    ? value.to && value.to !== value.from
+      ? `${getDateFormat(value.from, activeLang)} → ${getDateFormat(value.to, activeLang)}`
+      : getDateFormat(value.from, activeLang)
+    : '';
+
+  const hasValue = Boolean(value.from || value.to);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          className={`justify-between font-normal px-3 h-9 gap-2 ${className || ''}`}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <CalendarIcon
+              className="w-3.5 h-3.5 shrink-0"
+              style={{
+                color: hasValue ? 'var(--yambi-accent)' : 'var(--yambi-gray)',
+              }}
+            />
+            <YambiText
+              size="small"
+              color={displayLabel ? 'default' : 'gray'}
+              weight={displayLabel ? 'medium' : 'normal'}
+              text={displayLabel || placeholder}
+              numberLines={1}
+            />
+          </span>
+
+          {clearable && hasValue && !disabled && (
+            <span
+              role="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange({ from: '', to: '' });
+              }}
+              className="p-0.5 rounded hover:opacity-75 shrink-0"
+              style={{ color: 'var(--yambi-gray)' }}
+            >
+              <X className="w-3.5 h-3.5" />
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-auto p-0">
+        <Calendar
+          mode="range"
+          numberOfMonths={2}
+          selected={fromDate ? { from: fromDate, to: toDate } : undefined}
+          defaultMonth={fromDate}
+          onSelect={(range) => {
+            if (!range || !range.from) {
+              onChange({ from: '', to: '' });
+              return;
+            }
+            const nextFrom = formatDateToIso(range.from);
+            const nextTo = range.to ? formatDateToIso(range.to) : '';
+            onChange({ from: nextFrom, to: nextTo });
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 export default DatePicker;
