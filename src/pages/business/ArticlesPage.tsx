@@ -26,7 +26,10 @@ import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import { TextBigYambi, TextSmallYambi } from '../../components/ui/YambiText';
 import { renderCurrency } from '../../config/Constants';
 import { translateItemCategory } from '../../lang/categories';
+import { getBusinessUsersFromSqlite } from '../../db/repositories/businessManagementRepo';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
+import { selectUser } from '../../store/reducers/userSlice';
+import { resolveBusinessPermissions } from '../../utils/businessPermissions';
 import {
   getPosArticlesFromSqlite,
   type PosArticleWithPrice,
@@ -48,8 +51,10 @@ import {
 export const ArticlesPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
+  const user = useAppSelector(selectUser);
   const { connected, text_business_search } = useAppSelector(selectApp);
   const { activeBusinessId, business_subscriptions } = useAppSelector(selectPersistedApp);
+  const [canEditArticles, setCanEditArticles] = useState(true);
   const planInfo = useMemo(
     () => getBusinessPlanLimits(activeBusinessId, business_subscriptions || []),
     [activeBusinessId, business_subscriptions]
@@ -139,6 +144,23 @@ export const ArticlesPage = () => {
   }, [articles]);
 
   const query = (localSearch || text_business_search).trim().toLowerCase();
+
+  useEffect(() => {
+    let active = true;
+    if (!activeBusinessId) return;
+    void Promise.all([
+      getBusinessesFromSqlite(),
+      getBusinessUsersFromSqlite(activeBusinessId),
+    ]).then(([bizList, staff]) => {
+      if (!active) return;
+      const biz = bizList.find((b) => b._id === activeBusinessId);
+      const perms = resolveBusinessPermissions(user, biz, staff);
+      setCanEditArticles(perms.canEditArticles);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeBusinessId, user]);
 
   const unlockedIds = useMemo(
     () => getUnlockedItemIds(articles, planInfo.plan.maxArticles),
@@ -254,7 +276,7 @@ export const ArticlesPage = () => {
               {!loading && <RefreshCw className="w-3.5 h-3.5" />}
               <span>{t('refresh')}</span>
             </Button>
-            {atArticleLimit ? (
+            {canEditArticles && (atArticleLimit ? (
               <Button
                 type="button"
                 variant="outline"
@@ -279,7 +301,7 @@ export const ArticlesPage = () => {
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t('add')}</span>
               </Button>
-            )}
+            ))}
             <Button
               type="button"
               size="sm"
@@ -384,7 +406,7 @@ export const ArticlesPage = () => {
       <ArticleDetailModal
         article={selectedArticle}
         onClose={() => setSelectedArticle(null)}
-        onEdit={openEditModal}
+        onEdit={canEditArticles ? openEditModal : undefined}
         onSell={handleQuickSellFromDetail}
         onDeleted={() => void loadArticles()}
       />

@@ -34,7 +34,7 @@ import {
 interface ArticleDetailModalProps {
   article: PosArticleWithPrice | null;
   onClose: () => void;
-  onEdit: (article: PosArticleWithPrice) => void;
+  onEdit?: (article: PosArticleWithPrice) => void;
   onSell?: (article: PosArticleWithPrice) => void;
   onDeleted?: () => void;
 }
@@ -434,7 +434,7 @@ export const ArticleDetailModal = ({
                     {t('confirm_action')}
                   </Button>
                 </div>
-              ) : (
+              ) : onEdit ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -445,6 +445,8 @@ export const ArticleDetailModal = ({
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{t('delete')}</span>
                 </Button>
+              ) : (
+                <div />
               )}
 
               <div className="flex items-center gap-2">
@@ -462,18 +464,20 @@ export const ArticleDetailModal = ({
                     <span>{t('new_sale')}</span>
                   </Button>
                 )}
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  onClick={() => {
-                    onClose();
-                    onEdit(article);
-                  }}
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>{t('edit')}</span>
-                </Button>
+                {onEdit && (
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      onEdit(article);
+                    }}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>{t('edit')}</span>
+                  </Button>
+                )}
               </div>
             </div>
           </motion.div>
