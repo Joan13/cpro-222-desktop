@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "Mostrar más ({count} restantes)",
   "wa_stickers_import_alert_title": "Importación",
   "wa_stickers_invalid_files_error": "Algunos archivos no son stickers válidos.",
-  "wa_stickers_none_found": "No se encontraron stickers (.webp) en esta carpeta."
+  "wa_stickers_none_found": "No se encontraron stickers (.webp) en esta carpeta.",
+  "grouped_receipts": "Recibos agrupados",
+  "confirm_sale_without_buyer_title": "¿Registrar venta sin nombre del comprador?",
+  "confirm_sale_without_buyer_message": "Está a punto de registrar un recibo sin el nombre del comprador. Agregar el nombre facilita el seguimiento de los recibos.",
+  "barcode": "Código de barras"
 }

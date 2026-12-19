@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "더 보기 ({count}개 남음)",
   "wa_stickers_import_alert_title": "가져오기",
   "wa_stickers_invalid_files_error": "일부 파일은 유효한 스티커가 아닙니다.",
-  "wa_stickers_none_found": "이 폴더에서 스티커(.webp)를 찾을 수 없습니다."
+  "wa_stickers_none_found": "이 폴더에서 스티커(.webp)를 찾을 수 없습니다.",
+  "grouped_receipts": "묶음 영수증",
+  "confirm_sale_without_buyer_title": "구매자 이름 없이 판매를 기록할까요?",
+  "confirm_sale_without_buyer_message": "구매자 이름 없이 영수증을 기록하려고 합니다. 이름을 추가하면 영수증 추적이 쉬워집니다.",
+  "barcode": "바코드"
 }

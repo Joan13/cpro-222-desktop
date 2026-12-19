@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "மேலும் காட்டு ({count} மீதமுள்ளன)",
   "wa_stickers_import_alert_title": "இறக்குமதி",
   "wa_stickers_invalid_files_error": "சில கோப்புகள் சரியான ஸ்டிக்கர்கள் அல்ல.",
-  "wa_stickers_none_found": "இந்தக் கோப்புறையில் ஸ்டிக்கர்கள் (.webp) எதுவும் இல்லை."
+  "wa_stickers_none_found": "இந்தக் கோப்புறையில் ஸ்டிக்கர்கள் (.webp) எதுவும் இல்லை.",
+  "grouped_receipts": "ஒருங்கிணைந்த ரசீதுகள்",
+  "confirm_sale_without_buyer_title": "வாங்குபவர் பெயர் இல்லாமல் விற்பனையைப் பதிவு செய்யவா?",
+  "confirm_sale_without_buyer_message": "வாங்குபவர் பெயர் இல்லாமல் ரசீதைப் பதிவு செய்ய உள்ளீர்கள். பெயரைச் சேர்ப்பது ரசீதுகளைக் கண்காணிக்க உதவும்.",
+  "barcode": "பார்கோடு"
 }

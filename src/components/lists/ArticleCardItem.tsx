@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import { Images, Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { renderCurrency, resolveItemImageUrls } from '../../config/Constants';
+import { translateItemCategory } from '../../lang/categories';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
 import { YambiBadge, YambiCard } from '../ui/YambiCard';
 import { TextSmallYambi, YambiText } from '../ui/YambiText';
@@ -75,7 +76,10 @@ export const ArticleCardItem = memo(function ArticleCardItem({
           numberLines={2}
         />
         {article.item_category && (
-          <TextSmallYambi text={article.item_category} numberLines={1} />
+          <TextSmallYambi
+            text={translateItemCategory(t, article.item_category)}
+            numberLines={1}
+          />
         )}
       </div>
 

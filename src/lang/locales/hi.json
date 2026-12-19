@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "और दिखाएँ ({count} शेष)",
   "wa_stickers_import_alert_title": "आयात",
   "wa_stickers_invalid_files_error": "कुछ फ़ाइलें मान्य स्टिकर नहीं हैं।",
-  "wa_stickers_none_found": "इस फ़ोल्डर में कोई स्टिकर (.webp) नहीं मिला।"
+  "wa_stickers_none_found": "इस फ़ोल्डर में कोई स्टिकर (.webp) नहीं मिला।",
+  "grouped_receipts": "समूहीकृत रसीदें",
+  "confirm_sale_without_buyer_title": "खरीदार के नाम के बिना बिक्री दर्ज करें?",
+  "confirm_sale_without_buyer_message": "आप खरीदार के नाम के बिना रसीद दर्ज करने जा रहे हैं। नाम जोड़ने से रसीदों को ट्रैक करना आसान होता है।",
+  "barcode": "बारकोड"
 }

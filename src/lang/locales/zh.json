@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "显示更多（剩余 {count} 个）",
   "wa_stickers_import_alert_title": "导入",
   "wa_stickers_invalid_files_error": "部分文件不是有效的贴纸。",
-  "wa_stickers_none_found": "在此文件夹中未找到贴纸 (.webp)。"
+  "wa_stickers_none_found": "在此文件夹中未找到贴纸 (.webp)。",
+  "grouped_receipts": "合并收据",
+  "confirm_sale_without_buyer_title": "不填买家姓名直接记录销售？",
+  "confirm_sale_without_buyer_message": "您即将记录一张没有买家姓名的收据。填写买家姓名有助于后续追踪收据。",
+  "barcode": "条形码"
 }

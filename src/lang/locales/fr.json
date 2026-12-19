@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "Afficher plus ({count} restants)",
   "wa_stickers_import_alert_title": "Importation",
   "wa_stickers_invalid_files_error": "Certains fichiers ne sont pas des stickers valides.",
-  "wa_stickers_none_found": "Aucun sticker (.webp) trouvé dans ce dossier."
+  "wa_stickers_none_found": "Aucun sticker (.webp) trouvé dans ce dossier.",
+  "grouped_receipts": "Reçus groupés",
+  "confirm_sale_without_buyer_title": "Enregistrer sans nom de l'acheteur ?",
+  "confirm_sale_without_buyer_message": "Vous allez enregistrer une vente sans le nom de l'acheteur. L'ajout du nom est important pour le suivi des reçus.",
+  "barcode": "Code-barres"
 }

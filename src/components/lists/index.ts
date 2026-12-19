@@ -1,6 +1,7 @@
 export { ArticleCardItem } from './ArticleCardItem';
 export { BusinessRowCard } from './BusinessRowCard';
 export { ExpenseRowItem } from './ExpenseRowItem';
+export { GroupedReceiptRowItem } from './GroupedReceiptRowItem';
 export { InventoryMovementRowItem } from './InventoryMovementRowItem';
 export { LowStockRowItem } from './LowStockRowItem';
 export { PaymentBreakdownRowItem } from './PaymentBreakdownRowItem';

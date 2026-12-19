@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "مزید دکھائیں ({count} باقی)",
   "wa_stickers_import_alert_title": "درآمد",
   "wa_stickers_invalid_files_error": "کچھ فائلیں درست اسٹیکرز نہیں ہیں۔",
-  "wa_stickers_none_found": "اس فولڈر میں کوئی اسٹیکر (.webp) نہیں ملا۔"
+  "wa_stickers_none_found": "اس فولڈر میں کوئی اسٹیکر (.webp) نہیں ملا۔",
+  "grouped_receipts": "مجموعی رسیدیں",
+  "confirm_sale_without_buyer_title": "خریدار کے نام کے بغیر فروخت درج کریں؟",
+  "confirm_sale_without_buyer_message": "آپ خریدار کے نام کے بغیر رسید درج کرنے والے ہیں۔ نام شامل کرنے سے رسیدوں کا سراغ لگانا آسان ہوتا ہے۔",
+  "barcode": "بارکوڈ"
 }

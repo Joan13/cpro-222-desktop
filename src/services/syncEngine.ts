@@ -32,6 +32,7 @@ const markEntitiesUploaded = async (
     item: 'business_articles',
     reservation: 'reservations',
     expense: 'expenses',
+    grouped_transaction: 'grouped_transactions',
   };
 
   const table = tableMap[entityType];

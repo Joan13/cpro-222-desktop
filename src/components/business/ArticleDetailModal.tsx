@@ -17,6 +17,7 @@ import {
   renderCurrency,
   resolveItemImageUrls,
 } from '../../config/Constants';
+import { translateItemCategory } from '../../lang/categories';
 import { deleteArticleOfflineFirst } from '../../db/repositories/businessManagementRepo';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
 import { useAppSelector } from '../../store/app/hooks';
@@ -147,20 +148,29 @@ export const ArticleDetailModal = ({
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                  className="w-12 h-12 rounded-xl overflow-hidden border flex items-center justify-center shrink-0"
                   style={{
                     backgroundColor: 'var(--yambi-like-border)',
+                    borderColor: 'var(--yambi-border)',
                     color: 'var(--yambi-accent)',
                   }}
                 >
-                  <Package className="w-5 h-5" />
+                  {activeImgUrl ? (
+                    <img
+                      src={activeImgUrl}
+                      alt={article.item_name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Package className="w-5 h-5" />
+                  )}
                 </div>
                 <div className="min-w-0 flex flex-col gap-0.5">
                   <TextTitleYambi text={article.item_name} numberLines={2} />
                   <div className="flex items-center gap-2 flex-wrap">
                     {article.item_category && (
                       <YambiBadge tone="default">
-                        {article.item_category}
+                        {translateItemCategory(t, article.item_category)}
                       </YambiBadge>
                     )}
                     <YambiBadge

@@ -36,6 +36,9 @@ export interface CheckoutInput {
   operatorId: string;
   items: TCartItem[];
   paymentMethod: PosPaymentMethod;
+  isDebt?: boolean;
+  /** Optional upfront deposit amount per ISO currency (e.g. { USD: 10, CDF: 5000 }) */
+  depositByCurrency?: Record<string, number>;
   globalDiscountPercent: number;
   buyerName?: string;
   buyerPhone?: string;
@@ -45,15 +48,18 @@ export interface CheckoutInput {
 export interface CheckoutResult {
   saleIds: string[];
   paymentIds: string[];
+  groupedTransactionId: string;
+  receiptNumber: string;
   totalAmount: number;
+  totalsByCurrency: Record<string, number>;
   savedToSqlite: boolean;
 }
 
 const PAYMENT_METHOD_CODE: Record<PosPaymentMethod, number> = {
-  cash: 0,
-  mobile_money: 1,
-  card: 2,
-  credit: 3,
+  cash: 1,
+  mobile_money: 2,
+  card: 3,
+  credit: 1,
 };
 
 interface RawArticleRow {
@@ -194,6 +200,15 @@ export const recordPosCheckoutOffline = async (
   const saleIds: string[] = [];
   const paymentIds: string[] = [];
   let grandTotal = 0;
+  const totalsByCurrency: Record<string, number> = {};
+  const isDebtSale = Boolean(input.isDebt || input.paymentMethod === 'credit');
+  const remainingDepositByCurrency: Record<string, number> = {};
+  if (isDebtSale && input.depositByCurrency) {
+    for (const [cur, amt] of Object.entries(input.depositByCurrency)) {
+      const n = Number(amt) || 0;
+      if (n > 0) remainingDepositByCurrency[renderCurrency(cur)] = n;
+    }
+  }
 
   const db = await getDb();
   const salesPayloadItems: Record<string, unknown>[] = [];
@@ -204,15 +219,41 @@ export const recordPosCheckoutOffline = async (
     const paymentId = generateObjectId();
     const movementId = generateObjectId();
 
+    const lineCurrency = renderCurrency(item.currency || input.currency);
     const lineGross = item.unit_price * item.quantity;
     const lineAfterItemDiscount =
       lineGross * (1 - Math.max(0, Math.min(100, item.discount || 0)) / 100);
     const lineNet = Number((lineAfterItemDiscount * discountFactor).toFixed(2));
     const lineDiscountValue = Number((lineGross - lineNet).toFixed(2));
     grandTotal = Number((grandTotal + lineNet).toFixed(2));
+    totalsByCurrency[lineCurrency] = Number(
+      ((totalsByCurrency[lineCurrency] || 0) + lineNet).toFixed(2)
+    );
 
-    const typeSale = item.sale_mode === 'wholesale' ? 1 : 0;
-    const paymentMethodCode = PAYMENT_METHOD_CODE[input.paymentMethod] ?? 0;
+    // Matches Yambi Mobile convention: type_sale 0 = Paid, 1 = Debt / Credit
+    const typeSale = isDebtSale ? 1 : 0;
+    const paymentMethodCode = PAYMENT_METHOD_CODE[input.paymentMethod] ?? 1;
+
+    // Allocate upfront deposit (if any) across items of the same currency
+    let paymentAmount = lineNet;
+    let paymentStatus = 2; // 2 = Success (Paid)
+    let agentPaid = input.operatorPhone || input.operatorId;
+
+    if (isDebtSale) {
+      const availableDeposit = remainingDepositByCurrency[lineCurrency] || 0;
+      if (availableDeposit > 0) {
+        const allocated = Number(Math.min(lineNet, availableDeposit).toFixed(2));
+        remainingDepositByCurrency[lineCurrency] = Number(
+          Math.max(0, availableDeposit - allocated).toFixed(2)
+        );
+        paymentAmount = allocated;
+        paymentStatus = 2; // Partial (or full line) upfront payment succeeded
+      } else {
+        paymentAmount = lineNet;
+        paymentStatus = 1; // 1 = Pending (Unpaid debt)
+        agentPaid = '';
+      }
+    }
 
     saleIds.push(saleId);
     paymentIds.push(paymentId);
@@ -228,11 +269,12 @@ export const recordPosCheckoutOffline = async (
       selling_price: item.unit_price,
       discount_price: lineDiscountValue,
       type_sale: typeSale,
+      sale_mode: item.sale_mode,
       buyer_name: input.buyerName?.trim() || '',
       buyer_phone: input.buyerPhone?.trim() || '',
       currency: item.currency || input.currency,
       payment_method: input.paymentMethod,
-      agent_paid: input.operatorPhone || input.operatorId,
+      agent_paid: agentPaid,
       sale_active: 1,
       createdAt: now,
       updatedAt: now,
@@ -245,16 +287,17 @@ export const recordPosCheckoutOffline = async (
       item_id: item.item_id,
       business_id: input.businessId,
       sales_point_id: input.salesPointId || '',
-      amount: lineNet,
+      amount: String(paymentAmount),
       currency: item.currency || input.currency,
       payment_method: paymentMethodCode,
-      payment_status: input.paymentMethod === 'credit' ? 0 : 1,
+      payment_status: paymentStatus,
       payment_details: JSON.stringify({
         method: input.paymentMethod,
+        is_debt: isDebtSale,
         buyer_name: input.buyerName?.trim() || '',
         buyer_phone: input.buyerPhone?.trim() || '',
       }),
-      agent_paid: input.operatorPhone || input.operatorId,
+      agent_paid: agentPaid,
       createdAt: now,
       updatedAt: now,
     };
@@ -308,11 +351,11 @@ export const recordPosCheckoutOffline = async (
           input.salesPointId || '',
           saleId,
           '',
-          lineNet,
+          paymentAmount,
           item.currency || input.currency,
           input.paymentMethod,
-          input.paymentMethod === 'credit' ? 0 : 1,
-          input.operatorPhone || input.operatorId,
+          paymentStatus,
+          agentPaid,
           mobilePaymentPayload.payment_details,
           0,
           JSON.stringify(mobilePaymentPayload),
@@ -363,8 +406,59 @@ export const recordPosCheckoutOffline = async (
     }
   }
 
-  // 4. Enqueue Socket.IO sync events in persistent sync_outbox
+  // 4. Always create a GroupedTransaction (multi-article receipt) for this POS checkout
+  const groupedTransactionId = generateObjectId();
+  const datePart = now.slice(0, 10).replace(/-/g, '');
+  const shortSuffix = groupedTransactionId.slice(-4).toUpperCase();
+  const receiptNumber = `REC-${datePart}-${shortSuffix}`;
+
+  const groupedPayload = {
+    _id: groupedTransactionId,
+    receipt_number: receiptNumber,
+    business_id: input.businessId,
+    sales_point_id: input.salesPointId || '',
+    transactions: JSON.stringify(saleIds),
+    payments: JSON.stringify(paymentIds),
+    totals_by_currency: JSON.stringify(totalsByCurrency),
+    discount_percentage: input.globalDiscountPercent || 0,
+    payment_method: input.paymentMethod,
+    buyer_name: input.buyerName?.trim() || '',
+    buyer_phone: input.buyerPhone?.trim() || '',
+    sale_operator: input.operatorPhone || input.operatorId,
+    status: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+
   if (db && salesPayloadItems.length > 0) {
+    await db.execute(
+      `INSERT INTO grouped_transactions (
+        _id, receipt_number, business_id, sales_point_id, transactions, payments,
+        totals_by_currency, discount_percentage, payment_method, buyer_name,
+        buyer_phone, sale_operator, status, uploaded, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+      [
+        groupedPayload._id,
+        groupedPayload.receipt_number,
+        groupedPayload.business_id,
+        groupedPayload.sales_point_id,
+        groupedPayload.transactions,
+        groupedPayload.payments,
+        groupedPayload.totals_by_currency,
+        groupedPayload.discount_percentage,
+        groupedPayload.payment_method,
+        groupedPayload.buyer_name,
+        groupedPayload.buyer_phone,
+        groupedPayload.sale_operator,
+        1,
+        0,
+        JSON.stringify(groupedPayload),
+        now,
+        now,
+      ]
+    );
+
+    // 5. Enqueue Socket.IO sync events in persistent sync_outbox
     const outboxSalesPayload = JSON.stringify({
       phone_number: input.operatorPhone || input.operatorId,
       items: salesPayloadItems,
@@ -404,12 +498,34 @@ export const recordPosCheckoutOffline = async (
         now,
       ]
     );
+
+    await db.execute(
+      `INSERT INTO sync_outbox (
+        entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        'grouped_transaction',
+        groupedTransactionId,
+        'newGroupedTransactions',
+        JSON.stringify({
+          phone_number: input.operatorPhone || input.operatorId,
+          items: [groupedPayload],
+        }),
+        0,
+        'pending',
+        now,
+        now,
+      ]
+    );
   }
 
   return {
     saleIds,
     paymentIds,
+    groupedTransactionId,
+    receiptNumber,
     totalAmount: grandTotal,
+    totalsByCurrency,
     savedToSqlite: Boolean(db),
   };
 };

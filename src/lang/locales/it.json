@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "Mostra altri ({count} rimanenti)",
   "wa_stickers_import_alert_title": "Importazione",
   "wa_stickers_invalid_files_error": "Alcuni file non sono adesivi validi.",
-  "wa_stickers_none_found": "Nessun adesivo (.webp) trovato in questa cartella."
+  "wa_stickers_none_found": "Nessun adesivo (.webp) trovato in questa cartella.",
+  "grouped_receipts": "Ricevute raggruppate",
+  "confirm_sale_without_buyer_title": "Registrare la vendita senza nome acquirente?",
+  "confirm_sale_without_buyer_message": "Stai per registrare una ricevuta senza il nome dell'acquirente. Aggiungere il nome facilita il tracciamento delle ricevute.",
+  "barcode": "Codice a barre"
 }

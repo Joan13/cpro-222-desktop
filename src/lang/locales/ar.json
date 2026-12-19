@@ -3467,5 +3467,9 @@
   "wa_stickers_show_more": "عرض المزيد (متبقي {count})",
   "wa_stickers_import_alert_title": "استيراد",
   "wa_stickers_invalid_files_error": "بعض الملفات ليست ملصقات صالحة.",
-  "wa_stickers_none_found": "لم يتم العثور على ملصقات (.webp) في هذا المجلد."
+  "wa_stickers_none_found": "لم يتم العثور على ملصقات (.webp) في هذا المجلد.",
+  "grouped_receipts": "الإيصالات المجمعة",
+  "confirm_sale_without_buyer_title": "تسجيل البيع بدون اسم المشتري؟",
+  "confirm_sale_without_buyer_message": "أنت على وشك تسجيل إيصال بدون اسم المشتري. إضافة الاسم تساعد في تتبع الإيصالات لاحقاً.",
+  "barcode": "الباركود"
 }

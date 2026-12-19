@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,11 @@ import {
 } from '../../config/Constants';
 import { saveArticleWithPriceOfflineFirst } from '../../db/repositories/businessManagementRepo';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
+import {
+  getLocalizedItemCategories,
+  translateItemCategory,
+  translateItemSubcategory,
+} from '../../lang/categories';
 import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
@@ -108,6 +113,12 @@ export const EditArticleModal = ({
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
 
   const [saving, setSaving] = useState(false);
+
+  const localizedCategories = useMemo(() => getLocalizedItemCategories(t), [t]);
+  const activeCategoryObj = useMemo(
+    () => localizedCategories.find((c) => c.id === itemCategory) || null,
+    [itemCategory, localizedCategories]
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -308,30 +319,110 @@ export const EditArticleModal = ({
 
               <div className="flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('category')} />
-                <input
-                  type="text"
-                  value={itemCategory}
-                  onChange={(e) => setItemCategory(e.target.value)}
-                  placeholder={t('category')}
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
-                  style={inputStyle}
-                />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-between"
+                    >
+                      <span className="truncate">
+                        {itemCategory
+                          ? translateItemCategory(t, itemCategory)
+                          : t('category')}
+                      </span>
+                      <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    className="w-64 max-h-72 overflow-y-auto"
+                  >
+                    {localizedCategories.map((cat) => {
+                      const selected = cat.id === itemCategory;
+                      return (
+                        <DropdownMenuItem
+                          key={cat.id}
+                          onSelect={() => {
+                            setItemCategory(cat.id);
+                            if (
+                              !cat.subcategories.some((s) => s.id === itemSubcategory)
+                            ) {
+                              setItemSubcategory('');
+                            }
+                          }}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate text-xs">{cat.name}</span>
+                          {selected && (
+                            <Check
+                              className="w-3.5 h-3.5 shrink-0"
+                              style={{ color: 'var(--yambi-btn-bg)' }}
+                            />
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
 
               <div className="flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('subcategory')} />
-                <input
-                  type="text"
-                  value={itemSubcategory}
-                  onChange={(e) => setItemSubcategory(e.target.value)}
-                  placeholder={t('subcategory')}
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
-                  style={inputStyle}
-                />
+                {activeCategoryObj && activeCategoryObj.subcategories.length > 0 ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full justify-between"
+                      >
+                        <span className="truncate">
+                          {itemSubcategory
+                            ? translateItemSubcategory(t, itemCategory, itemSubcategory)
+                            : t('subcategory')}
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="start"
+                      className="w-64 max-h-72 overflow-y-auto"
+                    >
+                      {activeCategoryObj.subcategories.map((sub) => {
+                        const selected = sub.id === itemSubcategory;
+                        return (
+                          <DropdownMenuItem
+                            key={sub.id}
+                            onSelect={() => setItemSubcategory(sub.id)}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <span className="truncate text-xs">{sub.name}</span>
+                            {selected && (
+                              <Check
+                                className="w-3.5 h-3.5 shrink-0"
+                                style={{ color: 'var(--yambi-btn-bg)' }}
+                              />
+                            )}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <input
+                    type="text"
+                    value={itemSubcategory}
+                    onChange={(e) => setItemSubcategory(e.target.value)}
+                    placeholder={t('subcategory')}
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none"
+                    style={inputStyle}
+                  />
+                )}
               </div>
 
               <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text="Barcode" />
+                <TextSmallYambi uppercase weight="semibold" text={t('barcode')} />
                 <input
                   type="text"
                   value={itemBarcode}
