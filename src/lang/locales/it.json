@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Ricevute raggruppate",
   "confirm_sale_without_buyer_title": "Registrare la vendita senza nome acquirente?",
   "confirm_sale_without_buyer_message": "Stai per registrare una ricevuta senza il nome dell'acquirente. Aggiungere il nome facilita il tracciamento delle ricevute.",
-  "barcode": "Codice a barre"
+  "barcode": "Codice a barre",
+  "thermal_printer": "Stampante termica (ESC/POS)",
+  "printer_mode_network": "Rete (IP / Porta 9100)",
+  "printer_mode_system": "Stampante di sistema / USB",
+  "printer_host": "IP stampante",
+  "printer_port": "Porta",
+  "paper_width": "Larghezza carta",
+  "open_cash_drawer": "Apri cassetto cassa",
+  "test_print": "Stampa di prova",
+  "database_backup": "Backup e ripristino database",
+  "backup_now": "Esegui backup ora",
+  "restore_backup": "Ripristina",
+  "restore_backup_confirm": "Ripristinare questo backup? Verrà creata automaticamente una copia di sicurezza prima.",
+  "no_backups_yet": "Nessun backup disponibile",
+  "backup_created": "Backup creato con successo",
+  "backup_restored": "Database ripristinato con successo",
+  "auto_backup_info": "Backup giornaliero automatico (rotazione 7 giorni)"
 }

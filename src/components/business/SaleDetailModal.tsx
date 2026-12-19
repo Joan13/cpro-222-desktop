@@ -31,8 +31,12 @@ import {
   type SalePaymentRow,
 } from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
+import { printEscPosReceipt } from '../../services/nativeDesktopService';
 import { useAppSelector } from '../../store/app/hooks';
-import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
+import {
+  defaultThermalPrinterConfig,
+  selectPersistedApp,
+} from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TSale } from '../../types/types';
 import { Button } from '../ui/button';
@@ -64,7 +68,12 @@ export const SaleDetailModal = ({
 }: SaleDetailModalProps) => {
   const { t } = useTranslation();
   const user = useAppSelector(selectUser);
-  const { langApp } = useAppSelector(selectPersistedApp);
+  const { langApp, printerConfig: rawPrinterConfig } =
+    useAppSelector(selectPersistedApp);
+  const printerConfig = {
+    ...defaultThermalPrinterConfig,
+    ...(rawPrinterConfig || {}),
+  };
   const lang = resolveLanguageCode(langApp || undefined);
 
   const [imgFailed, setImgFailed] = useState(false);
@@ -153,13 +162,51 @@ export const SaleDetailModal = ({
     }
   };
 
-  const handlePrintReceipt = () => {
+  const handlePrintReceipt = async () => {
     if (!sale) return;
     const currency = renderCurrency(sale.currency);
     const dateStr = sale.createdAt
       ? `${getDateFormat(sale.createdAt, lang, 1)} ${getHourFormat(sale.createdAt, lang)}`
       : '';
     const payLabel = t(PAYMENT_LABEL_KEY[(sale.payment_method || 'cash').toLowerCase()] || 'cash');
+
+    // If ESC/POS thermal printer is enabled in Settings, print directly via Rust
+    if (printerConfig.enabled) {
+      const totals: Array<{ label: string; value: string }> = [
+        {
+          label: t('total_amount'),
+          value: `${sale.total_price.toLocaleString()} ${currency}`,
+        },
+      ];
+      if (paymentSummary && !paymentSummary.isPaid) {
+        totals.push({
+          label: t('amount_paid'),
+          value: `${paymentSummary.paidAmount.toLocaleString()} ${currency}`,
+        });
+        totals.push({
+          label: t('remaining_balance'),
+          value: `${paymentSummary.remainingAmount.toLocaleString()} ${currency}`,
+        });
+      }
+      const res = await printEscPosReceipt(printerConfig, {
+        title: 'Yambi',
+        receipt_number: sale._id.slice(-8).toUpperCase(),
+        date_str: dateStr,
+        buyer_name: sale.buyer_name || undefined,
+        buyer_phone: sale.buyer_phone || undefined,
+        payment_method: `${t('payment_type')}: ${payLabel}`,
+        lines: [
+          {
+            name: sale.item_name || sale.item_id,
+            qty_price: `${sale.quantity} x ${sale.unit_price.toLocaleString()} ${currency}`,
+            total: `${sale.total_price.toLocaleString()} ${currency}`,
+          },
+        ],
+        totals,
+        footer: 'Yambi',
+      });
+      if (res.ok) return;
+    }
 
     const receiptHtml = `<!doctype html>
 <html>
@@ -643,7 +690,7 @@ export const SaleDetailModal = ({
                 type="button"
                 variant="default"
                 size="sm"
-                onClick={handlePrintReceipt}
+                onClick={() => void handlePrintReceipt()}
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{t('print')}</span>

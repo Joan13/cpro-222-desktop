@@ -3471,5 +3471,21 @@
   "grouped_receipts": "একত্রিত রসিদ",
   "confirm_sale_without_buyer_title": "ক্রেতার নাম ছাড়াই বিক্রয় সংরক্ষণ করবেন?",
   "confirm_sale_without_buyer_message": "আপনি ক্রেতার নাম ছাড়াই একটি রসিদ সংরক্ষণ করতে যাচ্ছেন। ক্রেতার নাম যোগ করলে পরে রসিদ ট্র্যাক করতে সুবিধা হয়।",
-  "barcode": "বারকোড"
+  "barcode": "বারকোড",
+  "thermal_printer": "থার্মাল প্রিন্টার (ESC/POS)",
+  "printer_mode_network": "নেটওয়ার্ক (IP / পোর্ট 9100)",
+  "printer_mode_system": "সিস্টেম প্রিন্টার / USB",
+  "printer_host": "প্রিন্টার IP",
+  "printer_port": "পোর্ট",
+  "paper_width": "কাগজের প্রস্থ",
+  "open_cash_drawer": "ক্যাশ ড্রয়ার খুলুন",
+  "test_print": "টেস্ট প্রিন্ট",
+  "database_backup": "ডেটাবেস ব্যাকআপ ও পুনরুদ্ধার",
+  "backup_now": "এখনই ব্যাকআপ করুন",
+  "restore_backup": "পুনরুদ্ধার",
+  "restore_backup_confirm": "এই ব্যাকআপটি পুনরুদ্ধার করবেন? পুনরুদ্ধারের আগে একটি নিরাপত্তা স্ন্যাপশট স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে।",
+  "no_backups_yet": "এখনো কোনো ব্যাকআপ নেই",
+  "backup_created": "ব্যাকআপ সফলভাবে তৈরি হয়েছে",
+  "backup_restored": "ডেটাবেস সফলভাবে পুনরুদ্ধার হয়েছে",
+  "auto_backup_info": "স্বয়ংক্রিয় দৈনিক ব্যাকআপ (৭ দিনের রোটেশন)"
 }

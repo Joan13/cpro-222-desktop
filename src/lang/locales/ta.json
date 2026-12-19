@@ -3471,5 +3471,21 @@
   "grouped_receipts": "ஒருங்கிணைந்த ரசீதுகள்",
   "confirm_sale_without_buyer_title": "வாங்குபவர் பெயர் இல்லாமல் விற்பனையைப் பதிவு செய்யவா?",
   "confirm_sale_without_buyer_message": "வாங்குபவர் பெயர் இல்லாமல் ரசீதைப் பதிவு செய்ய உள்ளீர்கள். பெயரைச் சேர்ப்பது ரசீதுகளைக் கண்காணிக்க உதவும்.",
-  "barcode": "பார்கோடு"
+  "barcode": "பார்கோடு",
+  "thermal_printer": "தெர்மல் பிரிண்டர் (ESC/POS)",
+  "printer_mode_network": "நெட்வொர்க் (IP / போர்ட் 9100)",
+  "printer_mode_system": "சிஸ்டம் பிரிண்டர் / USB",
+  "printer_host": "பிரிண்டர் IP",
+  "printer_port": "போர்ட்",
+  "paper_width": "காகித அகலம்",
+  "open_cash_drawer": "பணப்பெட்டியைத் திற",
+  "test_print": "சோதனை அச்சு",
+  "database_backup": "தரவுத்தள காப்பு & மீட்டெடுப்பு",
+  "backup_now": "இப்போது காப்பு எடு",
+  "restore_backup": "மீட்டெடு",
+  "restore_backup_confirm": "இந்த காப்பை மீட்டெடுக்கவா? முன்னதாக பாதுகாப்பு நகல் தானாக சேமிக்கப்படும்.",
+  "no_backups_yet": "காப்புகள் எதுவும் இல்லை",
+  "backup_created": "காப்பு வெற்றிகரமாக உருவாக்கப்பட்டது",
+  "backup_restored": "தரவுத்தளம் வெற்றிகரமாக மீட்டெடுக்கப்பட்டது",
+  "auto_backup_info": "தானியங்கி தினசரி காப்பு (7-நாள் சுழற்சி)"
 }

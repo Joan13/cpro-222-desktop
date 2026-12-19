@@ -3471,5 +3471,21 @@
   "grouped_receipts": "묶음 영수증",
   "confirm_sale_without_buyer_title": "구매자 이름 없이 판매를 기록할까요?",
   "confirm_sale_without_buyer_message": "구매자 이름 없이 영수증을 기록하려고 합니다. 이름을 추가하면 영수증 추적이 쉬워집니다.",
-  "barcode": "바코드"
+  "barcode": "바코드",
+  "thermal_printer": "감열식 프린터 (ESC/POS)",
+  "printer_mode_network": "네트워크 (IP / 포트 9100)",
+  "printer_mode_system": "시스템 프린터 / USB",
+  "printer_host": "프린터 IP",
+  "printer_port": "포트",
+  "paper_width": "용지 너비",
+  "open_cash_drawer": "현금 서랍 열기",
+  "test_print": "테스트 인쇄",
+  "database_backup": "데이터베이스 백업 및 복원",
+  "backup_now": "지금 백업",
+  "restore_backup": "복원",
+  "restore_backup_confirm": "이 백업을 복원하시겠습니까? 복원 전 안전 스냅샷이 자동으로 생성됩니다.",
+  "no_backups_yet": "아직 백업이 없습니다",
+  "backup_created": "백업이 생성되었습니다",
+  "backup_restored": "데이터베이스가 복원되었습니다",
+  "auto_backup_info": "매일 자동 백업 (7일 순환 보관)"
 }

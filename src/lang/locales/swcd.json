@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Risiti zilizounganishwa",
   "confirm_sale_without_buyer_title": "Andikisha mauzo bila jina la mnunuzi?",
   "confirm_sale_without_buyer_message": "Unakaribia kuandikisha risiti bila jina la mnunuzi. Kuweka jina la mnunuzi kunasaidia kufuatilia risiti.",
-  "barcode": "Msimbo pau"
+  "barcode": "Msimbo pau",
+  "thermal_printer": "Printa ya joto (ESC/POS)",
+  "printer_mode_network": "Mtandao (IP / Port 9100)",
+  "printer_mode_system": "Printa ya mfumo / USB",
+  "printer_host": "IP ya printa",
+  "printer_port": "Port",
+  "paper_width": "Upana wa karatasi",
+  "open_cash_drawer": "Fungua droo ya pesa",
+  "test_print": "Jaribu kuchapisha",
+  "database_backup": "Hifadhi na Urejesho wa Database",
+  "backup_now": "Hifadhi sasa",
+  "restore_backup": "Rejesha",
+  "restore_backup_confirm": "Rejesha nakala hii? Nakala ya usalama itahifadhiwa kwanza kiotomatiki.",
+  "no_backups_yet": "Hakuna nakala za hifadhi bado",
+  "backup_created": "Nakala ya hifadhi imehifadhiwa",
+  "backup_restored": "Database imerejeshwa kikamilifu",
+  "auto_backup_info": "Hifadhi ya kila siku kiotomatiki (mzunguko wa siku 7)"
 }

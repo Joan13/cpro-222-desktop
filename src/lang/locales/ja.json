@@ -3471,5 +3471,21 @@
   "grouped_receipts": "まとめ領収書",
   "confirm_sale_without_buyer_title": "購入者名なしで売上を記録しますか？",
   "confirm_sale_without_buyer_message": "購入者名を入力せずにレシートを記録しようとしています。名前を追加すると後でレシートを追跡しやすくなります。",
-  "barcode": "バーコード"
+  "barcode": "バーコード",
+  "thermal_printer": "サーマルプリンター (ESC/POS)",
+  "printer_mode_network": "ネットワーク (IP / ポート 9100)",
+  "printer_mode_system": "システムプリンター / USB",
+  "printer_host": "プリンターIP",
+  "printer_port": "ポート",
+  "paper_width": "用紙幅",
+  "open_cash_drawer": "キャッシュドロワーを開く",
+  "test_print": "テスト印刷",
+  "database_backup": "データベースのバックアップと復元",
+  "backup_now": "今すぐバックアップ",
+  "restore_backup": "復元",
+  "restore_backup_confirm": "このバックアップを復元しますか？復元前に安全なスナップショットが自動作成されます。",
+  "no_backups_yet": "バックアップはまだありません",
+  "backup_created": "バックアップを作成しました",
+  "backup_restored": "データベースを復元しました",
+  "auto_backup_info": "毎日自動バックアップ（7日間ローテーション）"
 }

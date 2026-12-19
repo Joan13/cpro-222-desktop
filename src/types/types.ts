@@ -155,6 +155,16 @@ export interface TAppDescription {
   enable_sales_reminder_notifications: boolean;
 }
 
+export interface TThermalPrinterConfig {
+  enabled: boolean;
+  mode: 'network' | 'system';
+  host: string;
+  port: number;
+  printerName: string;
+  paperWidthMm: 58 | 80;
+  openDrawer: boolean;
+}
+
 export interface TPersistedStore {
   langApp: string;
   theme_set: boolean;
@@ -170,6 +180,7 @@ export interface TPersistedStore {
   global_chat_settings: TChatSettings;
   global_group_chat_settings: TChatSettings;
   chat_settings: Record<string, TChatSettings>;
+  printerConfig?: TThermalPrinterConfig;
 }
 
 export interface TAppStore {

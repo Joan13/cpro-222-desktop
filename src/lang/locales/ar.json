@@ -3471,5 +3471,21 @@
   "grouped_receipts": "الإيصالات المجمعة",
   "confirm_sale_without_buyer_title": "تسجيل البيع بدون اسم المشتري؟",
   "confirm_sale_without_buyer_message": "أنت على وشك تسجيل إيصال بدون اسم المشتري. إضافة الاسم تساعد في تتبع الإيصالات لاحقاً.",
-  "barcode": "الباركود"
+  "barcode": "الباركود",
+  "thermal_printer": "طابعة حرارية (ESC/POS)",
+  "printer_mode_network": "شبكة (IP / المنفذ 9100)",
+  "printer_mode_system": "طابعة النظام / USB",
+  "printer_host": "عنوان IP للطابعة",
+  "printer_port": "المنفذ",
+  "paper_width": "عرض الورق",
+  "open_cash_drawer": "فتح درج النقود",
+  "test_print": "طباعة تجريبية",
+  "database_backup": "النسخ الاحتياطي واستعادة قاعدة البيانات",
+  "backup_now": "نسخ احتياطي الآن",
+  "restore_backup": "استعادة",
+  "restore_backup_confirm": "استعادة هذه النسخة الاحتياطية؟ سيتم حفظ نسخة أمان تلقائياً قبل الاستعادة.",
+  "no_backups_yet": "لا توجد نسخ احتياطية بعد",
+  "backup_created": "تم إنشاء النسخة الاحتياطية بنجاح",
+  "backup_restored": "تمت استعادة قاعدة البيانات بنجاح",
+  "auto_backup_info": "نسخ احتياطي يومي تلقائي (تدوير 7 أيام)"
 }

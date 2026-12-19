@@ -3471,5 +3471,21 @@
   "grouped_receipts": "رسیدهای گروهی",
   "confirm_sale_without_buyer_title": "ثبت فروش بدون نام خریدار؟",
   "confirm_sale_without_buyer_message": "شما در حال ثبت رسید بدون نام خریدار هستید. افزودن نام خریدار پیگیری رسیدها را آسان‌تر می‌کند.",
-  "barcode": "بارکد"
+  "barcode": "بارکد",
+  "thermal_printer": "چاپگر حرارتی (ESC/POS)",
+  "printer_mode_network": "شبکه (IP / پورت 9100)",
+  "printer_mode_system": "چاپگر سیستم / USB",
+  "printer_host": "آدرس IP چاپگر",
+  "printer_port": "پورت",
+  "paper_width": "عرض کاغذ",
+  "open_cash_drawer": "باز کردن کشوی پول",
+  "test_print": "چاپ آزمایشی",
+  "database_backup": "پشتیبان‌گیری و بازیابی پایگاه داده",
+  "backup_now": "پشتیبان‌گیری اکنون",
+  "restore_backup": "بازیابی",
+  "restore_backup_confirm": "این نسخه پشتیبان بازیابی شود؟ پیش از بازیابی یک نسخه ایمن خودکار ذخیره می‌شود.",
+  "no_backups_yet": "هنوز نسخه پشتیبانی وجود ندارد",
+  "backup_created": "نسخه پشتیبان با موفقیت ایجاد شد",
+  "backup_restored": "پایگاه داده با موفقیت بازیابی شد",
+  "auto_backup_info": "پشتیبان‌گیری روزانه خودکار (چرخش ۷ روزه)"
 }

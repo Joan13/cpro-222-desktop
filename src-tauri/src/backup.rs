@@ -1,0 +1,254 @@
+use serde::Serialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager};
+
+const DB_FILENAME: &str = "assemble.db";
+const BACKUPS_DIR_NAME: &str = "backups";
+const MAX_AUTO_BACKUPS: usize = 7;
+
+#[derive(Debug, Serialize, Clone)]
+pub struct BackupFileInfo {
+    pub filename: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub modified_epoch_ms: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DatabaseInfo {
+    pub db_path: String,
+    pub db_exists: bool,
+    pub db_size_bytes: u64,
+    pub backups_dir: String,
+    pub backups: Vec<BackupFileInfo>,
+}
+
+fn now_epoch_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Convert UNIX timestamp (seconds) into (year, month, day, hour, min, sec) in UTC
+fn epoch_to_utc_parts(secs: u64) -> (i64, u32, u32, u32, u32, u32) {
+    let sec = (secs % 60) as u32;
+    let total_mins = secs / 60;
+    let min = (total_mins % 60) as u32;
+    let total_hours = total_mins / 60;
+    let hour = (total_hours % 24) as u32;
+    let z = (total_hours / 24) as i64 + 719468;
+
+    // Howard Hinnant's civil-from-days algorithm
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = (z - era * 146097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    let year = if m <= 2 { y + 1 } else { y };
+    (year, m, d, hour, min, sec)
+}
+
+fn resolve_paths(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app_data_dir: {}", e))?;
+    let db_path = data_dir.join(DB_FILENAME);
+    let backups_dir = data_dir.join(BACKUPS_DIR_NAME);
+    Ok((db_path, backups_dir))
+}
+
+fn list_backups_in_dir(backups_dir: &Path) -> Vec<BackupFileInfo> {
+    let mut items = Vec::new();
+    let Ok(entries) = fs::read_dir(backups_dir) else {
+        return items;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if !name.ends_with(".db") {
+            continue;
+        }
+        let meta = match entry.metadata() {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let modified_epoch_ms = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+
+        items.push(BackupFileInfo {
+            filename: name.to_string(),
+            path: path.to_string_lossy().to_string(),
+            size_bytes: meta.len(),
+            modified_epoch_ms,
+        });
+    }
+
+    // Newest first
+    items.sort_by(|a, b| b.modified_epoch_ms.cmp(&a.modified_epoch_ms));
+    items
+}
+
+fn rotate_auto_backups(backups_dir: &Path) {
+    let mut auto_files: Vec<BackupFileInfo> = list_backups_in_dir(backups_dir)
+        .into_iter()
+        .filter(|b| b.filename.starts_with("assemble-auto-"))
+        .collect();
+
+    if auto_files.len() > MAX_AUTO_BACKUPS {
+        for old in auto_files.drain(MAX_AUTO_BACKUPS..) {
+            let _ = fs::remove_file(&old.path);
+        }
+    }
+}
+
+/// Runs once at startup: creates today's automatic backup of `assemble.db`
+/// if it doesn't exist yet, and enforces a 7-day rotation.
+pub fn run_daily_auto_backup(app: &AppHandle) {
+    let Ok((db_path, backups_dir)) = resolve_paths(app) else {
+        return;
+    };
+    if !db_path.exists() {
+        return;
+    }
+    if fs::create_dir_all(&backups_dir).is_err() {
+        return;
+    }
+
+    let (y, m, d, _, _, _) = epoch_to_utc_parts(now_epoch_secs());
+    let daily_name = format!("assemble-auto-{:04}-{:02}-{:02}.db", y, m, d);
+    let dest = backups_dir.join(daily_name);
+    if !dest.exists() {
+        let _ = fs::copy(&db_path, &dest);
+    }
+    rotate_auto_backups(&backups_dir);
+}
+
+#[tauri::command]
+pub fn get_database_info(app: AppHandle) -> Result<DatabaseInfo, String> {
+    let (db_path, backups_dir) = resolve_paths(&app)?;
+    let _ = fs::create_dir_all(&backups_dir);
+
+    let (db_exists, db_size_bytes) = match fs::metadata(&db_path) {
+        Ok(m) => (true, m.len()),
+        Err(_) => (false, 0),
+    };
+
+    let backups = list_backups_in_dir(&backups_dir);
+
+    Ok(DatabaseInfo {
+        db_path: db_path.to_string_lossy().to_string(),
+        db_exists,
+        db_size_bytes,
+        backups_dir: backups_dir.to_string_lossy().to_string(),
+        backups,
+    })
+}
+
+#[tauri::command]
+pub fn create_database_backup(
+    app: AppHandle,
+    label: Option<String>,
+) -> Result<BackupFileInfo, String> {
+    let (db_path, backups_dir) = resolve_paths(&app)?;
+    if !db_path.exists() {
+        return Err("assemble.db does not exist yet".to_string());
+    }
+    fs::create_dir_all(&backups_dir)
+        .map_err(|e| format!("Failed creating backups folder: {}", e))?;
+
+    let (y, m, d, hh, mm, ss) = epoch_to_utc_parts(now_epoch_secs());
+    let safe_label = label
+        .unwrap_or_else(|| "manual".to_string())
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .take(20)
+        .collect::<String>();
+    let prefix = if safe_label.is_empty() {
+        "manual".to_string()
+    } else {
+        safe_label
+    };
+    let filename = format!(
+        "assemble-{}-{:04}{:02}{:02}-{:02}{:02}{:02}.db",
+        prefix, y, m, d, hh, mm, ss
+    );
+    let dest = backups_dir.join(&filename);
+    fs::copy(&db_path, &dest).map_err(|e| format!("Backup copy failed: {}", e))?;
+
+    let meta = fs::metadata(&dest).map_err(|e| format!("Failed reading backup metadata: {}", e))?;
+    let modified_epoch_ms = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+
+    Ok(BackupFileInfo {
+        filename,
+        path: dest.to_string_lossy().to_string(),
+        size_bytes: meta.len(),
+        modified_epoch_ms,
+    })
+}
+
+#[tauri::command]
+pub fn restore_database_backup(app: AppHandle, filename: String) -> Result<String, String> {
+    if filename.contains('/') || filename.contains('\\') || filename.contains("..") {
+        return Err("Invalid backup filename".to_string());
+    }
+
+    let (db_path, backups_dir) = resolve_paths(&app)?;
+    let source = backups_dir.join(&filename);
+    if !source.exists() {
+        return Err("Backup file not found".to_string());
+    }
+
+    // Create a safety pre-restore snapshot first
+    if db_path.exists() {
+        let (y, m, d, hh, mm, ss) = epoch_to_utc_parts(now_epoch_secs());
+        let safety_name = format!(
+            "assemble-pre-restore-{:04}{:02}{:02}-{:02}{:02}{:02}.db",
+            y, m, d, hh, mm, ss
+        );
+        let _ = fs::copy(&db_path, backups_dir.join(safety_name));
+    }
+
+    // Remove WAL/SHM sidecar files if present so SQLite opens the restored DB cleanly
+    let wal_path = db_path.with_extension("db-wal");
+    let shm_path = db_path.with_extension("db-shm");
+    let _ = fs::remove_file(wal_path);
+    let _ = fs::remove_file(shm_path);
+
+    fs::copy(&source, &db_path).map_err(|e| format!("Restore copy failed: {}", e))?;
+    Ok(format!("Restored {}", filename))
+}
+
+#[tauri::command]
+pub fn delete_database_backup(app: AppHandle, filename: String) -> Result<(), String> {
+    if filename.contains('/') || filename.contains('\\') || filename.contains("..") {
+        return Err("Invalid backup filename".to_string());
+    }
+    let (_, backups_dir) = resolve_paths(&app)?;
+    let target = backups_dir.join(&filename);
+    if target.exists() {
+        fs::remove_file(&target).map_err(|e| format!("Failed deleting backup: {}", e))?;
+    }
+    Ok(())
+}

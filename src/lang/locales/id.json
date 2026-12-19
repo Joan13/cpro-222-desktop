@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Struk gabungan",
   "confirm_sale_without_buyer_title": "Catat penjualan tanpa nama pembeli?",
   "confirm_sale_without_buyer_message": "Anda akan mencatat struk tanpa nama pembeli. Menambahkan nama pembeli memudahkan pelacakan struk.",
-  "barcode": "Kode batang"
+  "barcode": "Kode batang",
+  "thermal_printer": "Printer Termal (ESC/POS)",
+  "printer_mode_network": "Jaringan (IP / Port 9100)",
+  "printer_mode_system": "Printer Sistem / USB",
+  "printer_host": "IP Printer",
+  "printer_port": "Port",
+  "paper_width": "Lebar Kertas",
+  "open_cash_drawer": "Buka Laci Kas",
+  "test_print": "Cetak Uji",
+  "database_backup": "Cadangan & Pemulihan Database",
+  "backup_now": "Cadangkan Sekarang",
+  "restore_backup": "Pulihkan",
+  "restore_backup_confirm": "Pulihkan cadangan ini? Salinan pengaman akan dibuat otomatis terlebih dahulu.",
+  "no_backups_yet": "Belum ada cadangan",
+  "backup_created": "Cadangan berhasil dibuat",
+  "backup_restored": "Database berhasil dipulihkan",
+  "auto_backup_info": "Cadangan harian otomatis (rotasi 7 hari)"
 }

@@ -3471,5 +3471,21 @@
   "grouped_receipts": "مجموعی رسیدیں",
   "confirm_sale_without_buyer_title": "خریدار کے نام کے بغیر فروخت درج کریں؟",
   "confirm_sale_without_buyer_message": "آپ خریدار کے نام کے بغیر رسید درج کرنے والے ہیں۔ نام شامل کرنے سے رسیدوں کا سراغ لگانا آسان ہوتا ہے۔",
-  "barcode": "بارکوڈ"
+  "barcode": "بارکوڈ",
+  "thermal_printer": "تھرمل پرنٹر (ESC/POS)",
+  "printer_mode_network": "نیٹ ورک (IP / پورٹ 9100)",
+  "printer_mode_system": "سسٹم پرنٹر / USB",
+  "printer_host": "پرنٹر IP",
+  "printer_port": "پورٹ",
+  "paper_width": "کاغذ کی چوڑائی",
+  "open_cash_drawer": "کیش دراز کھولیں",
+  "test_print": "ٹیسٹ پرنٹ",
+  "database_backup": "ڈیٹا بیس بیک اپ اور بحالی",
+  "backup_now": "ابھی بیک اپ لیں",
+  "restore_backup": "بحال کریں",
+  "restore_backup_confirm": "کیا یہ بیک اپ بحال کریں؟ پہلے ایک حفاظتی کاپی خودکار محفوظ کی جائے گی۔",
+  "no_backups_yet": "ابھی کوئی بیک اپ موجود نہیں",
+  "backup_created": "بیک اپ کامیابی سے بن گیا",
+  "backup_restored": "ڈیٹا بیس کامیابی سے بحال ہو گیا",
+  "auto_backup_info": "خودکار روزانہ بیک اپ (7 دن کی گردش)"
 }

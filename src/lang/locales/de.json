@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Sammelbelege",
   "confirm_sale_without_buyer_title": "Verkauf ohne Käufernamen speichern?",
   "confirm_sale_without_buyer_message": "Sie sind dabei, einen Beleg ohne den Namen des Käufers zu speichern. Der Name erleichtert die spätere Nachverfolgung von Belegen.",
-  "barcode": "Barcode"
+  "barcode": "Barcode",
+  "thermal_printer": "Thermodrucker (ESC/POS)",
+  "printer_mode_network": "Netzwerk (IP / Port 9100)",
+  "printer_mode_system": "Systemdrucker / USB",
+  "printer_host": "Drucker-IP",
+  "printer_port": "Port",
+  "paper_width": "Papierbreite",
+  "open_cash_drawer": "Kassenlade öffnen",
+  "test_print": "Testdruck",
+  "database_backup": "Datenbank-Backup & Wiederherstellung",
+  "backup_now": "Jetzt sichern",
+  "restore_backup": "Wiederherstellen",
+  "restore_backup_confirm": "Dieses Backup wiederherstellen? Vorher wird automatisch eine Sicherheitskopie erstellt.",
+  "no_backups_yet": "Noch keine Backups vorhanden",
+  "backup_created": "Backup erfolgreich erstellt",
+  "backup_restored": "Datenbank erfolgreich wiederhergestellt",
+  "auto_backup_info": "Automatisches tägliches Backup (7-Tage-Rotation)"
 }

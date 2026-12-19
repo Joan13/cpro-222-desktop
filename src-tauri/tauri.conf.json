@@ -30,6 +30,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "category": "Business",
+    "shortDescription": "Yambi Desktop — Offline-first Business POS & Management",
+    "longDescription": "Yambi Desktop brings Yambi Business POS, inventory, multi-currency grouped receipts, debt tracking, and reports to macOS and Windows with offline-first SQLite synchronization.",
+    "copyright": "Copyright © Yambi",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -37,6 +41,14 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
     "android": {
       "debugApplicationIdSuffix": ".debug"
     }

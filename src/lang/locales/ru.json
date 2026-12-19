@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Сводные чеки",
   "confirm_sale_without_buyer_title": "Сохранить продажу без имени покупателя?",
   "confirm_sale_without_buyer_message": "Вы собираетесь записать чек без имени покупателя. Указание имени упрощает отслеживание чеков.",
-  "barcode": "Штрих-код"
+  "barcode": "Штрих-код",
+  "thermal_printer": "Термопринтер (ESC/POS)",
+  "printer_mode_network": "Сеть (IP / Порт 9100)",
+  "printer_mode_system": "Системный принтер / USB",
+  "printer_host": "IP принтера",
+  "printer_port": "Порт",
+  "paper_width": "Ширина бумаги",
+  "open_cash_drawer": "Открыть денежный ящик",
+  "test_print": "Пробная печать",
+  "database_backup": "Резервное копирование и восстановление БД",
+  "backup_now": "Создать копию",
+  "restore_backup": "Восстановить",
+  "restore_backup_confirm": "Восстановить эту копию? Перед восстановлением будет автоматически создана страховочная копия.",
+  "no_backups_yet": "Резервных копий пока нет",
+  "backup_created": "Резервная копия создана",
+  "backup_restored": "База данных восстановлена",
+  "auto_backup_info": "Ежедневное автокопирование (ротация 7 дней)"
 }

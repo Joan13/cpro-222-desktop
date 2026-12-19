@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Reçus groupés",
   "confirm_sale_without_buyer_title": "Enregistrer sans nom de l'acheteur ?",
   "confirm_sale_without_buyer_message": "Vous allez enregistrer une vente sans le nom de l'acheteur. L'ajout du nom est important pour le suivi des reçus.",
-  "barcode": "Code-barres"
+  "barcode": "Code-barres",
+  "thermal_printer": "Imprimante thermique (ESC/POS)",
+  "printer_mode_network": "Réseau (IP / Port 9100)",
+  "printer_mode_system": "Imprimante système / USB",
+  "printer_host": "IP de l'imprimante",
+  "printer_port": "Port",
+  "paper_width": "Largeur du papier",
+  "open_cash_drawer": "Ouvrir le tiroir-caisse",
+  "test_print": "Impression test",
+  "database_backup": "Sauvegarde & Restauration (assemble.db)",
+  "backup_now": "Sauvegarder maintenant",
+  "restore_backup": "Restaurer",
+  "restore_backup_confirm": "Restaurer cette sauvegarde ? Une copie de sécurité sera créée automatiquement avant.",
+  "no_backups_yet": "Aucune sauvegarde disponible",
+  "backup_created": "Sauvegarde créée avec succès",
+  "backup_restored": "Base de données restaurée avec succès",
+  "auto_backup_info": "Sauvegarde automatique quotidienne (rotation 7 jours)"
 }

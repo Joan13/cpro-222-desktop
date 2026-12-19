@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Hóa đơn gộp",
   "confirm_sale_without_buyer_title": "Lưu giao dịch không có tên người mua?",
   "confirm_sale_without_buyer_message": "Bạn sắp lưu biên lai mà không có tên người mua. Thêm tên người mua giúp theo dõi biên lai dễ dàng hơn.",
-  "barcode": "Mã vạch"
+  "barcode": "Mã vạch",
+  "thermal_printer": "Máy in nhiệt (ESC/POS)",
+  "printer_mode_network": "Mạng (IP / Cổng 9100)",
+  "printer_mode_system": "Máy in hệ thống / USB",
+  "printer_host": "IP máy in",
+  "printer_port": "Cổng",
+  "paper_width": "Khổ giấy",
+  "open_cash_drawer": "Mở ngăn kéo tiền",
+  "test_print": "In thử",
+  "database_backup": "Sao lưu & Khôi phục cơ sở dữ liệu",
+  "backup_now": "Sao lưu ngay",
+  "restore_backup": "Khôi phục",
+  "restore_backup_confirm": "Khôi phục bản sao lưu này? Một bản sao an toàn sẽ được tạo tự động trước đó.",
+  "no_backups_yet": "Chưa có bản sao lưu nào",
+  "backup_created": "Đã tạo bản sao lưu thành công",
+  "backup_restored": "Đã khôi phục cơ sở dữ liệu thành công",
+  "auto_backup_info": "Tự động sao lưu hằng ngày (xoay vòng 7 ngày)"
 }

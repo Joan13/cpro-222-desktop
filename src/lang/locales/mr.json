@@ -3471,5 +3471,21 @@
   "grouped_receipts": "एकत्रित पावत्या",
   "confirm_sale_without_buyer_title": "खरेदीदाराच्या नावाशिवाय विक्री नोंदवायची का?",
   "confirm_sale_without_buyer_message": "तुम्ही खरेदीदाराच्या नावाशिवाय पावती नोंदवणार आहात. नाव जोडल्याने पावत्यांचा मागोवा घेणे सोपे होते.",
-  "barcode": "बारकोड"
+  "barcode": "बारकोड",
+  "thermal_printer": "थर्मल प्रिंटर (ESC/POS)",
+  "printer_mode_network": "नेटवर्क (IP / पोर्ट 9100)",
+  "printer_mode_system": "सिस्टम प्रिंटर / USB",
+  "printer_host": "प्रिंटर IP",
+  "printer_port": "पोर्ट",
+  "paper_width": "कागदाची रुंदी",
+  "open_cash_drawer": "कॅश ड्रॉवर उघडा",
+  "test_print": "चाचणी प्रिंट",
+  "database_backup": "डेटाबेस बॅकअप आणि रिस्टोअर",
+  "backup_now": "आत्ता बॅकअप घ्या",
+  "restore_backup": "रिस्टोअर करा",
+  "restore_backup_confirm": "हा बॅकअप रिस्टोअर करायचा का? रिस्टोअरपूर्वी सुरक्षा प्रत आपोआप जतन केली जाईल.",
+  "no_backups_yet": "अद्याप कोणतेही बॅकअप नाहीत",
+  "backup_created": "बैकअप यशस्वीरित्या तयार झाला",
+  "backup_restored": "डेटाबेस यशस्वीरित्या रिस्टोअर झाला",
+  "auto_backup_info": "स्वयंचलित दैनिक बॅकअप (७ दिवस रोटेशन)"
 }

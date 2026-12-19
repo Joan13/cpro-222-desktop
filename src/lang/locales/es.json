@@ -3471,5 +3471,21 @@
   "grouped_receipts": "Recibos agrupados",
   "confirm_sale_without_buyer_title": "¿Registrar venta sin nombre del comprador?",
   "confirm_sale_without_buyer_message": "Está a punto de registrar un recibo sin el nombre del comprador. Agregar el nombre facilita el seguimiento de los recibos.",
-  "barcode": "Código de barras"
+  "barcode": "Código de barras",
+  "thermal_printer": "Impresora térmica (ESC/POS)",
+  "printer_mode_network": "Red (IP / Puerto 9100)",
+  "printer_mode_system": "Impresora del sistema / USB",
+  "printer_host": "IP de impresora",
+  "printer_port": "Puerto",
+  "paper_width": "Ancho del papel",
+  "open_cash_drawer": "Abrir cajón de dinero",
+  "test_print": "Impresión de prueba",
+  "database_backup": "Respaldo y restauración de base de datos",
+  "backup_now": "Respaldar ahora",
+  "restore_backup": "Restaurar",
+  "restore_backup_confirm": "¿Restaurar este respaldo? Se guardará una copia de seguridad automáticamente antes.",
+  "no_backups_yet": "Aún no hay respaldos",
+  "backup_created": "Respaldo creado con éxito",
+  "backup_restored": "Base de datos restaurada con éxito",
+  "auto_backup_info": "Respaldo diario automático (rotación de 7 días)"
 }
