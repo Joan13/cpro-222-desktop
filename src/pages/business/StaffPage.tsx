@@ -71,7 +71,7 @@ export const StaffPage = () => {
 
   // Live backend verification that the user exists before allowing Save (when adding)
   const [lookupStatus, setLookupStatus] = useState<
-    'idle' | 'checking' | 'found' | 'not_found'
+    'idle' | 'checking' | 'found' | 'not_found' | 'unavailable'
   >('idle');
   const [foundAccount, setFoundAccount] = useState<{
     _id: string;
@@ -193,11 +193,37 @@ export const StaffPage = () => {
           setFoundAccount(null);
           setLookupStatus('not_found');
         }
-      } catch {
-        if (!cancelled) {
-          setFoundAccount(null);
-          setLookupStatus('not_found');
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        // Fallback to already-deployed `/yambi/API/check_phone_number` for phone numbers if 404
+        if (status === 404 && !trimmed.includes('@')) {
+          try {
+            const fb = await apiClient.post('/yambi/API/check_phone_number', {
+              phone_number: trimmed,
+            });
+            if (cancelled) return;
+            if (fb?.data?.success === '1') {
+              setFoundAccount({
+                _id: trimmed,
+                phone_number: trimmed,
+                user_names: '',
+                username: '',
+                user_email: '',
+                user_profile: '',
+              });
+              setLookupStatus('found');
+              return;
+            }
+            setFoundAccount(null);
+            setLookupStatus('not_found');
+            return;
+          } catch {
+            // Fall through to unavailable
+          }
         }
+        setFoundAccount(null);
+        setLookupStatus('unavailable');
       }
     }, 450);
 
@@ -603,6 +629,19 @@ export const StaffPage = () => {
                         size="small"
                         color="error"
                         text={t('user_not_found_yambi')}
+                      />
+                    </>
+                  )}
+                  {lookupStatus === 'unavailable' && (
+                    <>
+                      <AlertTriangle
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: '#f59e0b' }}
+                      />
+                      <YambiText
+                        size="small"
+                        color="gray"
+                        text={t('connection_failed')}
                       />
                     </>
                   )}
