@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, ImagePlus, Lock, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   getCurrencyCodeFromLabel,
   GLOBAL_CURRENCIES,
   renderCurrency,
+  resolveItemImageUrls,
 } from '../../config/Constants';
 import { saveArticleWithPriceOfflineFirst } from '../../db/repositories/businessManagementRepo';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
@@ -14,9 +15,11 @@ import {
   translateItemCategory,
   translateItemSubcategory,
 } from '../../lang/categories';
+import { uploadArticleImages } from '../../services/mediaUploadService';
 import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
+import { getBusinessPlanLimits } from '../../utils/subscriptionRules';
 import { Button } from '../ui/button';
 import { DatePicker } from '../ui/DatePicker';
 import {
@@ -74,8 +77,15 @@ export const EditArticleModal = ({
 }: EditArticleModalProps) => {
   const { t } = useTranslation();
   const user = useAppSelector(selectUser);
-  const { activeBusinessId, activeSalesPointId } =
+  const { activeBusinessId, activeSalesPointId, business_subscriptions } =
     useAppSelector(selectPersistedApp);
+  const planInfo = useMemo(
+    () => getBusinessPlanLimits(activeBusinessId, business_subscriptions || []),
+    [activeBusinessId, business_subscriptions]
+  );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [pendingPreviews, setPendingPreviews] = useState<string[]>([]);
 
   // General
   const [itemName, setItemName] = useState('');
@@ -120,7 +130,14 @@ export const EditArticleModal = ({
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPendingFiles([]);
+      setPendingPreviews([]);
+      return;
+    }
+
+    setPendingFiles([]);
+    setPendingPreviews([]);
 
     if (!article) {
       setItemName('');
@@ -203,12 +220,45 @@ export const EditArticleModal = ({
     );
   };
 
+  const existingImageUrls = useMemo(
+    () => resolveItemImageUrls(article?.item_image || ''),
+    [article?.item_image]
+  );
+
+  const handleSelectPhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0 || !planInfo.plan.imagesAllowed) return;
+    const remainingSlots = Math.max(
+      0,
+      planInfo.plan.maxImagesPerArticle -
+        existingImageUrls.length -
+        pendingFiles.length
+    );
+    const accepted = files.slice(0, remainingSlots);
+    if (accepted.length === 0) return;
+    setPendingFiles((prev) => [...prev, ...accepted]);
+    setPendingPreviews((prev) => [
+      ...prev,
+      ...accepted.map((f) => URL.createObjectURL(f)),
+    ]);
+  };
+
+  const removePendingPhoto = (idx: number) => {
+    setPendingFiles((prev) => prev.filter((_, i) => i !== idx));
+    setPendingPreviews((prev) => {
+      const target = prev[idx];
+      if (target) URL.revokeObjectURL(target);
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemName.trim() || !activeBusinessId) return;
     setSaving(true);
     try {
-      await saveArticleWithPriceOfflineFirst({
+      const savedItemId = await saveArticleWithPriceOfflineFirst({
         _id: article?._id,
         business_id: activeBusinessId,
         sales_point_id: activeSalesPointId,
@@ -236,6 +286,15 @@ export const EditArticleModal = ({
         colors: selectedColors,
         sizes: selectedSizes,
       });
+
+      if (pendingFiles.length > 0 && planInfo.plan.imagesAllowed) {
+        await uploadArticleImages({
+          itemId: savedItemId,
+          existingImages: article?.item_image || '',
+          files: pendingFiles,
+        });
+      }
+
       onSaved();
       onClose();
     } finally {
@@ -284,6 +343,87 @@ export const EditArticleModal = ({
               >
                 <X className="w-4 h-4" />
               </Button>
+            </div>
+
+            {/* 0. Photos Section (strictly limited by subscription plan) */}
+            <div
+              className="rounded-2xl border p-3.5 flex flex-col gap-2.5"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <TextSmallYambi
+                  uppercase
+                  weight="semibold"
+                  text={`${t('upload_photo')} (${existingImageUrls.length + pendingFiles.length}/${planInfo.plan.maxImagesPerArticle})`}
+                />
+                {planInfo.plan.imagesAllowed ? (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      multiple
+                      className="hidden"
+                      onChange={handleSelectPhotos}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        existingImageUrls.length + pendingFiles.length >=
+                        planInfo.plan.maxImagesPerArticle
+                      }
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>{t('upload_photo')}</span>
+                    </Button>
+                  </>
+                ) : (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs"
+                    style={{ color: 'var(--yambi-error)' }}
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>{t('no_images_allowed')}</span>
+                  </span>
+                )}
+              </div>
+
+              {(existingImageUrls.length > 0 || pendingPreviews.length > 0) && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  {existingImageUrls.map((url, idx) => (
+                    <img
+                      key={`existing-${idx}`}
+                      src={url}
+                      alt=""
+                      className="w-16 h-16 rounded-xl object-cover border"
+                      style={{ borderColor: 'var(--yambi-border)' }}
+                    />
+                  ))}
+                  {pendingPreviews.map((url, idx) => (
+                    <div key={`pending-${idx}`} className="relative">
+                      <img
+                        src={url}
+                        alt=""
+                        className="w-16 h-16 rounded-xl object-cover border"
+                        style={{ borderColor: 'var(--yambi-accent)' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removePendingPhoto(idx)}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center bg-red-600 text-white shadow cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* 1. General Info */}
