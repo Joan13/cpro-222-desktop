@@ -26,6 +26,7 @@ export interface DashboardSummary {
   lowStockCount: number;
   pendingReservationsCount: number;
   currency: string;
+  availableCurrencies: string[];
   currencyStats: CurrencyDashboardStat[];
   recentSales: TSale[];
   lowStockItems: TItem[];
@@ -37,6 +38,7 @@ export const EMPTY_DASHBOARD_SUMMARY: DashboardSummary = {
   lowStockCount: 0,
   pendingReservationsCount: 0,
   currency: 'USD',
+  availableCurrencies: [],
   currencyStats: [],
   recentSales: [],
   lowStockItems: [],
@@ -189,7 +191,7 @@ export const getDashboardSummaryFromSqlite = async (
        LEFT JOIN business_articles a ON a._id = s.item_id
        WHERE s.business_id = $1 ${spSalesJoinFilter} AND s.status != 2
        ORDER BY s.createdAt DESC
-       LIMIT 6`,
+       LIMIT 40`,
       baseParams
     ),
     db.select<TItem[]>(
@@ -287,17 +289,25 @@ export const getDashboardSummaryFromSqlite = async (
     })
     .sort((a, b) => b.salesCount - a.salesCount || b.revenue - a.revenue);
 
+  const normalizedRecent = recentSales.map((s) => ({
+    ...s,
+    currency: renderCurrency(s.currency || normalizedCurrency),
+  }));
+
+  const currencySet = new Set<string>();
+  for (const c of currencyStats) currencySet.add(c.currency);
+  for (const s of normalizedRecent) currencySet.add(s.currency);
+  if (currencySet.size === 0) currencySet.add(normalizedCurrency);
+
   return {
     periodSalesCount: periodSales.length,
     totalArticles: Number(articleRows[0]?.count || 0),
     lowStockCount: Number(lowStockCountRows[0]?.count || 0),
     pendingReservationsCount: Number(resRows[0]?.count || 0),
     currency: normalizedCurrency,
+    availableCurrencies: Array.from(currencySet),
     currencyStats,
-    recentSales: recentSales.map((s) => ({
-      ...s,
-      currency: renderCurrency(s.currency || normalizedCurrency),
-    })),
+    recentSales: normalizedRecent,
     lowStockItems,
   };
 };

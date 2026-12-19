@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { DateTime } from 'luxon';
 import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  Check,
+  ChevronDown,
   Coins,
   Package,
   Receipt,
@@ -18,6 +20,12 @@ import { useTranslation } from 'react-i18next';
 import SaleDetailModal from '../../components/business/SaleDetailModal';
 import { LowStockRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
   TextBigYambi,
@@ -58,6 +66,7 @@ export const HomeDashboardPage = () => {
     useAppSelector(selectPersistedApp);
 
   const [period, setPeriod] = useState<DashboardPeriod>('today');
+  const [selectedCurrency, setSelectedCurrency] = useState<string>('__all__');
   const [summary, setSummary] = useState<DashboardSummary>(EMPTY_DASHBOARD_SUMMARY);
   const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
   const [businessName, setBusinessName] = useState<string>('');
@@ -103,11 +112,32 @@ export const HomeDashboardPage = () => {
     dispatch(setActiveBusinessSection(section));
   };
 
+  const visibleCurrencyStats = useMemo(() => {
+    if (selectedCurrency === '__all__') return summary.currencyStats;
+    return summary.currencyStats.filter((c) => c.currency === selectedCurrency);
+  }, [selectedCurrency, summary.currencyStats]);
+
+  const visibleRecentSales = useMemo(() => {
+    const base =
+      selectedCurrency === '__all__'
+        ? summary.recentSales
+        : summary.recentSales.filter((s) => s.currency === selectedCurrency);
+    return base.slice(0, 8);
+  }, [selectedCurrency, summary.recentSales]);
+
+  const visibleSalesCount = useMemo(() => {
+    if (selectedCurrency === '__all__') return summary.periodSalesCount;
+    return visibleCurrencyStats.reduce((sum, c) => sum + c.salesCount, 0);
+  }, [selectedCurrency, summary.periodSalesCount, visibleCurrencyStats]);
+
   const countCards = [
     {
       id: 'sales',
-      label: t('sales'),
-      value: String(summary.periodSalesCount),
+      label:
+        selectedCurrency === '__all__'
+          ? t('sales')
+          : `${t('sales')} (${selectedCurrency})`,
+      value: String(visibleSalesCount),
       icon: Receipt,
       accent: 'var(--yambi-accent)',
       onClick: () => navigateBusiness('sales'),
@@ -183,24 +213,79 @@ export const HomeDashboardPage = () => {
           </div>
         </div>
 
-        {/* Period Filter */}
+        {/* Period & Currency Filters */}
         <div
           className="flex items-center justify-between gap-3 flex-wrap pt-3 border-t"
           style={{ borderColor: 'var(--yambi-border)' }}
         >
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {PERIODS.map((p) => (
-              <Button
-                key={p.id}
-                type="button"
-                size="sm"
-                variant={period === p.id ? 'default' : 'secondary'}
-                onClick={() => setPeriod(p.id)}
-              >
-                {t(p.labelKey)}
-              </Button>
-            ))}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {PERIODS.map((p) => (
+                <Button
+                  key={p.id}
+                  type="button"
+                  size="sm"
+                  variant={period === p.id ? 'default' : 'secondary'}
+                  onClick={() => setPeriod(p.id)}
+                >
+                  {t(p.labelKey)}
+                </Button>
+              ))}
+            </div>
+
+            {/* Currency Filter DropdownMenu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="outline">
+                  <Coins className="w-3.5 h-3.5" />
+                  <span>
+                    {selectedCurrency === '__all__'
+                      ? `${t('currency')}: ${t('all')}`
+                      : selectedCurrency}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52">
+                <DropdownMenuItem
+                  onSelect={() => setSelectedCurrency('__all__')}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs font-medium">{t('all')}</span>
+                  {selectedCurrency === '__all__' && (
+                    <Check
+                      className="w-3.5 h-3.5"
+                      style={{ color: 'var(--yambi-btn-bg)' }}
+                    />
+                  )}
+                </DropdownMenuItem>
+                {summary.availableCurrencies.map((cur) => {
+                  const fullLabel = t(`${cur.toLowerCase()}_full`, {
+                    defaultValue: '',
+                  });
+                  return (
+                    <DropdownMenuItem
+                      key={cur}
+                      onSelect={() => setSelectedCurrency(cur)}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className="text-xs truncate">
+                        <strong className="font-mono">{cur}</strong>
+                        {fullLabel ? ` — ${fullLabel}` : ''}
+                      </span>
+                      {selectedCurrency === cur && (
+                        <Check
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: 'var(--yambi-btn-bg)' }}
+                        />
+                      )}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
+
           <Button
             variant="ghost"
             size="sm"
@@ -220,14 +305,14 @@ export const HomeDashboardPage = () => {
           <TextBigYambi bold text={t('business_overview')} />
         </div>
 
-        {summary.currencyStats.length === 0 ? (
+        {visibleCurrencyStats.length === 0 ? (
           <YambiCard padding="md" className="flex items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">
               <YambiText
                 size="normal"
                 bold
                 className="font-mono"
-                text={`0 ${summary.currency}`}
+                text={`0 ${selectedCurrency === '__all__' ? summary.currency : selectedCurrency}`}
               />
               <TextSmallYambi text={t('sales')} />
             </div>
@@ -239,10 +324,10 @@ export const HomeDashboardPage = () => {
         ) : (
           <div
             className={`grid grid-cols-1 ${
-              summary.currencyStats.length > 1 ? 'xl:grid-cols-2' : ''
+              visibleCurrencyStats.length > 1 ? 'xl:grid-cols-2' : ''
             } gap-4`}
           >
-            {summary.currencyStats.map((stat, idx) => {
+            {visibleCurrencyStats.map((stat, idx) => {
               const profitPositive = stat.profit >= 0;
               return (
                 <motion.div
@@ -428,6 +513,9 @@ export const HomeDashboardPage = () => {
             <div className="flex items-center gap-2">
               <Receipt className="w-4 h-4" style={{ color: 'var(--yambi-accent)' }} />
               <TextBigYambi text={t('sales')} />
+              {selectedCurrency !== '__all__' && (
+                <YambiBadge tone="primary">{selectedCurrency}</YambiBadge>
+              )}
             </div>
             <Button
               variant="ghost"
@@ -439,7 +527,7 @@ export const HomeDashboardPage = () => {
             </Button>
           </div>
 
-          {summary.recentSales.length === 0 ? (
+          {visibleRecentSales.length === 0 ? (
             <div
               className="rounded-xl border border-dashed p-8 flex flex-col items-center justify-center text-center gap-3"
               style={{ borderColor: 'var(--yambi-border)' }}
@@ -455,7 +543,7 @@ export const HomeDashboardPage = () => {
             </div>
           ) : (
             <div className="divide-y divide-[var(--yambi-border)]">
-              {summary.recentSales.map((sale) => (
+              {visibleRecentSales.map((sale) => (
                 <SaleRowItem
                   key={sale._id}
                   sale={sale}
