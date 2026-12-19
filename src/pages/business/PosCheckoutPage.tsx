@@ -5,7 +5,9 @@ import {
   Banknote,
   Barcode,
   CalendarClock,
+  Check,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Package,
   RefreshCw,
@@ -13,6 +15,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Smartphone,
+  Tag,
   Trash2,
   User,
 } from 'lucide-react';
@@ -20,6 +23,12 @@ import { useTranslation } from 'react-i18next';
 import { PosArticleCardItem, PosCartRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import { DatePicker } from '../../components/ui/DatePicker';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
   TextBigYambi,
@@ -444,6 +453,57 @@ export const PosCheckoutPage = () => {
               </Button>
             </div>
 
+            {/* Category filter DropdownMenu */}
+            {categories.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <Tag className="w-3.5 h-3.5 shrink-0" />
+                    <span className="max-w-[140px] truncate">
+                      {selectedCategory === '__all__'
+                        ? `${t('category')}: ${t('all')}`
+                        : translateItemCategory(t, selectedCategory)}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-64 max-h-72 overflow-y-auto"
+                >
+                  <DropdownMenuItem
+                    onSelect={() => setSelectedCategory('__all__')}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="text-xs font-medium">{t('all')}</span>
+                    {selectedCategory === '__all__' && (
+                      <Check
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: 'var(--yambi-btn-bg)' }}
+                      />
+                    )}
+                  </DropdownMenuItem>
+                  {categories.map((cat) => (
+                    <DropdownMenuItem
+                      key={cat}
+                      onSelect={() => setSelectedCategory(cat)}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className="text-xs truncate">
+                        {translateItemCategory(t, cat)}
+                      </span>
+                      {selectedCategory === cat && (
+                        <Check
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: 'var(--yambi-btn-bg)' }}
+                        />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+
             <Button
               type="button"
               variant="outline"
@@ -455,31 +515,6 @@ export const PosCheckoutPage = () => {
               {!loadingArticles && <RefreshCw className="w-4 h-4" />}
             </Button>
           </div>
-
-          {/* Category filter pills */}
-          {categories.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedCategory === '__all__' ? 'default' : 'secondary'}
-                onClick={() => setSelectedCategory('__all__')}
-              >
-                {t('articles')}
-              </Button>
-              {categories.map((cat) => (
-                <Button
-                  key={cat}
-                  type="button"
-                  size="sm"
-                  variant={selectedCategory === cat ? 'default' : 'secondary'}
-                  onClick={() => setSelectedCategory(cat)}
-                >
-                  {translateItemCategory(t, cat)}
-                </Button>
-              ))}
-            </div>
-          )}
         </YambiCard>
 
         {/* Product Grid */}
