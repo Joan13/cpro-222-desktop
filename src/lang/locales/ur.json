@@ -3491,5 +3491,6 @@
   "email_or_apple_id": "ای میل / Google / Apple ID",
   "checking_user": "صارف کی تصدیق ہو رہی ہے...",
   "user_found": "Yambi صارف مل گیا",
-  "user_not_found_yambi": "اس شناخت کے لیے کوئی Yambi اکاؤنٹ نہیں ملا"
+  "user_not_found_yambi": "اس شناخت کے لیے کوئی Yambi اکاؤنٹ نہیں ملا",
+  "confirm_action": "تصدیق کریں"
 }

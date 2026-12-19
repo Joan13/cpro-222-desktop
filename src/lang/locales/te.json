@@ -3491,5 +3491,6 @@
   "email_or_apple_id": "ఇమెయిల్ / Google / Apple ID",
   "checking_user": "వినియోగదారుని తనిఖీ చేస్తోంది...",
   "user_found": "Yambi వినియోగదారు కనుగొనబడ్డారు",
-  "user_not_found_yambi": "ఈ ఐడితో Yambi ఖాతా కనుగొనబడలేదు"
+  "user_not_found_yambi": "ఈ ఐడితో Yambi ఖాతా కనుగొనబడలేదు",
+  "confirm_action": "నిర్ధారించు"
 }

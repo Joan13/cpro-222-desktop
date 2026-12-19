@@ -3491,5 +3491,6 @@
   "email_or_apple_id": "Email / Google / Apple ID",
   "checking_user": "Verificando usuário...",
   "user_found": "Usuário Yambi encontrado",
-  "user_not_found_yambi": "Nenhuma conta Yambi encontrada para este identificador"
+  "user_not_found_yambi": "Nenhuma conta Yambi encontrada para este identificador",
+  "confirm_action": "Confirmar"
 }

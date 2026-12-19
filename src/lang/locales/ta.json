@@ -3491,5 +3491,6 @@
   "email_or_apple_id": "மின்னஞ்சல் / Google / Apple ID",
   "checking_user": "பயனரைச் சரிபார்க்கிறது...",
   "user_found": "Yambi பயனர் கண்டறியப்பட்டார்",
-  "user_not_found_yambi": "இந்த அடையாளத்திற்கு Yambi கணக்கு எதுவும் இல்லை"
+  "user_not_found_yambi": "இந்த அடையாளத்திற்கு Yambi கணக்கு எதுவும் இல்லை",
+  "confirm_action": "உறுதிப்படுத்து"
 }

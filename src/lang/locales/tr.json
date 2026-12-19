@@ -3491,5 +3491,6 @@
   "email_or_apple_id": "E-posta / Google / Apple ID",
   "checking_user": "Kullanıcı kontrol ediliyor...",
   "user_found": "Yambi kullanıcısı bulundu",
-  "user_not_found_yambi": "Bu kimlik için Yambi hesabı bulunamadı"
+  "user_not_found_yambi": "Bu kimlik için Yambi hesabı bulunamadı",
+  "confirm_action": "Onayla"
 }

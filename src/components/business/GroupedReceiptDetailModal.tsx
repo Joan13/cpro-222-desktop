@@ -848,7 +848,7 @@ export const GroupedReceiptDetailModal = ({
                     loading={deleting}
                     onClick={() => void handleDelete()}
                   >
-                    {t('confirm')}
+                    {t('confirm_action')}
                   </Button>
                 </div>
               ) : (

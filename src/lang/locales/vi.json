@@ -3491,5 +3491,6 @@
   "email_or_apple_id": "Email / Google / Apple ID",
   "checking_user": "Đang kiểm tra người dùng...",
   "user_found": "Đã tìm thấy người dùng Yambi",
-  "user_not_found_yambi": "Không tìm thấy tài khoản Yambi nào cho thông tin này"
+  "user_not_found_yambi": "Không tìm thấy tài khoản Yambi nào cho thông tin này",
+  "confirm_action": "Xác nhận"
 }

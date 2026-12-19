@@ -3491,5 +3491,6 @@
   "email_or_apple_id": "이메일 / Google / Apple ID",
   "checking_user": "사용자 확인 중...",
   "user_found": "Yambi 사용자를 찾았습니다",
-  "user_not_found_yambi": "이 식별자에 해당하는 Yambi 계정을 찾을 수 없습니다"
+  "user_not_found_yambi": "이 식별자에 해당하는 Yambi 계정을 찾을 수 없습니다",
+  "confirm_action": "확인"
 }
