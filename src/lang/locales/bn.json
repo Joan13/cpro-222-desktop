@@ -3493,5 +3493,7 @@
   "user_found": "Yambi ব্যবহারকারী পাওয়া গেছে",
   "user_not_found_yambi": "এই আইডিতে কোনো Yambi অ্যাকাউন্ট পাওয়া যায়নি",
   "confirm_action": "নিশ্চিত করুন",
-  "deleted": "মুছে ফেলা হয়েছে"
+  "deleted": "মুছে ফেলা হয়েছে",
+  "net_profit": "নিট লাভ",
+  "exported_to": "এখানে রপ্তানি হয়েছে"
 }

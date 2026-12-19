@@ -3493,5 +3493,7 @@
   "user_found": "Utente Yambi trovato",
   "user_not_found_yambi": "Nessun account Yambi trovato per questo identificativo",
   "confirm_action": "Conferma",
-  "deleted": "Eliminato"
+  "deleted": "Eliminato",
+  "net_profit": "Utile netto",
+  "exported_to": "Esportato in"
 }

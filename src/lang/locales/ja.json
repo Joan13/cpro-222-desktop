@@ -3493,5 +3493,7 @@
   "user_found": "Yambiユーザーが見つかりました",
   "user_not_found_yambi": "このIDに一致するYambiアカウントが見つかりません",
   "confirm_action": "確認",
-  "deleted": "削除済み"
+  "deleted": "削除済み",
+  "net_profit": "純利益",
+  "exported_to": "エクスポート先"
 }

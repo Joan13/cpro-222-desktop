@@ -3493,5 +3493,7 @@
   "user_found": "تم العثور على مستخدم Yambi",
   "user_not_found_yambi": "لم يتم العثور على أي حساب Yambi بهذا المعرف",
   "confirm_action": "تأكيد",
-  "deleted": "محذوف"
+  "deleted": "محذوف",
+  "net_profit": "صافي الربح",
+  "exported_to": "تم التصدير إلى"
 }

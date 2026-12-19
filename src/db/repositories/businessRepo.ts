@@ -277,14 +277,17 @@ export const getDashboardSummaryFromSqlite = async (
     const qty = Number(s.quantity) || 0;
     const total = Number(s.total_price) || 0;
 
-    let unitCost = costByItemId.get(s.item_id) || 0;
-    if (unitCost === 0 && s.raw_json) {
+    let unitCost = 0;
+    if (s.raw_json) {
       try {
         const parsed = JSON.parse(s.raw_json) as { cost_price?: number | string };
         unitCost = Number(parsed?.cost_price) || 0;
       } catch {
         // Ignore
       }
+    }
+    if (unitCost <= 0) {
+      unitCost = costByItemId.get(s.item_id) || 0;
     }
 
     const paySummary = computeSalePaymentSummary(

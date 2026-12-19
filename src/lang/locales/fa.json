@@ -3493,5 +3493,7 @@
   "user_found": "کاربر Yambi یافت شد",
   "user_not_found_yambi": "هیچ حساب Yambi با این شناسه یافت نشد",
   "confirm_action": "تأیید",
-  "deleted": "حذف شده"
+  "deleted": "حذف شده",
+  "net_profit": "سود خالص",
+  "exported_to": "صادر شد به"
 }

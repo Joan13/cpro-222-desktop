@@ -135,6 +135,48 @@ export const deleteDatabaseBackup = async (filename: string): Promise<void> => {
   await invoke('delete_database_backup', { filename });
 };
 
+/**
+ * Exports a CSV string natively on Tauri Desktop (saves to Downloads and reveals in Finder/Explorer),
+ * or falls back to a browser `<a download>` when running outside Tauri.
+ */
+export const exportCsvFile = async (
+  filename: string,
+  content: string
+): Promise<{ ok: boolean; path?: string; message?: string }> => {
+  if (isTauriDesktop()) {
+    try {
+      const savedPath = await invoke<string>('export_csv_file', {
+        filename,
+        content,
+      });
+      return { ok: true, path: savedPath };
+    } catch (err) {
+      return {
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  try {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, path: filename };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+};
+
 export const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

@@ -3493,5 +3493,7 @@
   "user_found": "Yambi-Benutzer gefunden",
   "user_not_found_yambi": "Kein Yambi-Konto für diese Kennung gefunden",
   "confirm_action": "Bestätigen",
-  "deleted": "Gelöscht"
+  "deleted": "Gelöscht",
+  "net_profit": "Nettogewinn",
+  "exported_to": "Exportiert nach"
 }

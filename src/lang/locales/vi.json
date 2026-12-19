@@ -3493,5 +3493,7 @@
   "user_found": "Đã tìm thấy người dùng Yambi",
   "user_not_found_yambi": "Không tìm thấy tài khoản Yambi nào cho thông tin này",
   "confirm_action": "Xác nhận",
-  "deleted": "Đã xóa"
+  "deleted": "Đã xóa",
+  "net_profit": "Lợi nhuận ròng",
+  "exported_to": "Đã xuất tới"
 }

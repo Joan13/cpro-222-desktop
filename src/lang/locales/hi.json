@@ -3493,5 +3493,7 @@
   "user_found": "Yambi उपयोगकर्ता मिल गया",
   "user_not_found_yambi": "इस पहचानकर्ता के लिए कोई Yambi खाता नहीं मिला",
   "confirm_action": "पुष्टि करें",
-  "deleted": "हटाया गया"
+  "deleted": "हटाया गया",
+  "net_profit": "शुद्ध लाभ",
+  "exported_to": "यहाँ निर्यात किया गया"
 }

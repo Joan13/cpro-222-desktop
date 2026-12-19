@@ -17,6 +17,7 @@ pub fn run() {
       backup::create_database_backup,
       backup::restore_database_backup,
       backup::delete_database_backup,
+      backup::export_csv_file,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

@@ -3493,5 +3493,7 @@
   "user_found": "Пользователь Yambi найден",
   "user_not_found_yambi": "Аккаунт Yambi с таким идентификатором не найден",
   "confirm_action": "Подтвердить",
-  "deleted": "Удалено"
+  "deleted": "Удалено",
+  "net_profit": "Чистая прибыль",
+  "exported_to": "Экспортировано в"
 }

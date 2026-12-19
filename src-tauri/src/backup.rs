@@ -252,3 +252,63 @@ pub fn delete_database_backup(app: AppHandle, filename: String) -> Result<(), St
     }
     Ok(())
 }
+
+/// Saves a UTF-8 CSV file into the user's Downloads folder (falling back to Documents/Desktop)
+/// and reveals it in the OS file manager so Tauri WebView downloads work reliably on macOS,
+/// Windows, and Linux.
+#[tauri::command]
+pub fn export_csv_file(
+    app: AppHandle,
+    filename: String,
+    content: String,
+) -> Result<String, String> {
+    let safe_name: String = filename
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .collect();
+    let final_name = if safe_name.is_empty() || safe_name.contains("..") {
+        "yambi-report.csv".to_string()
+    } else if safe_name.ends_with(".csv") {
+        safe_name
+    } else {
+        format!("{}.csv", safe_name)
+    };
+
+    let target_dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .or_else(|_| app.path().desktop_dir())
+        .map_err(|e| format!("Failed resolving export directory: {}", e))?;
+
+    fs::create_dir_all(&target_dir)
+        .map_err(|e| format!("Failed creating export directory: {}", e))?;
+
+    let dest = target_dir.join(&final_name);
+    fs::write(&dest, content.as_bytes())
+        .map_err(|e| format!("Failed writing CSV file: {}", e))?;
+
+    let dest_str = dest.to_string_lossy().to_string();
+
+    // Reveal the exported file in Finder / Explorer / File Manager
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open")
+            .args(["-R", &dest_str])
+            .spawn();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer")
+            .arg(format!("/select,{}", dest_str))
+            .spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open")
+            .arg(target_dir.to_string_lossy().to_string())
+            .spawn();
+    }
+
+    Ok(dest_str)
+}

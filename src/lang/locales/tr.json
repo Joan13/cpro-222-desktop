@@ -3493,5 +3493,7 @@
   "user_found": "Yambi kullanıcısı bulundu",
   "user_not_found_yambi": "Bu kimlik için Yambi hesabı bulunamadı",
   "confirm_action": "Onayla",
-  "deleted": "Silindi"
+  "deleted": "Silindi",
+  "net_profit": "Net Kâr",
+  "exported_to": "Şuraya dışa aktarıldı"
 }

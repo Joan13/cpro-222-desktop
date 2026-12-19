@@ -3493,5 +3493,7 @@
   "user_found": "Yambi వినియోగదారు కనుగొనబడ్డారు",
   "user_not_found_yambi": "ఈ ఐడితో Yambi ఖాతా కనుగొనబడలేదు",
   "confirm_action": "నిర్ధారించు",
-  "deleted": "తొలగించబడింది"
+  "deleted": "తొలగించబడింది",
+  "net_profit": "నికర లాభం",
+  "exported_to": "ఎగుమతి చేయబడింది"
 }

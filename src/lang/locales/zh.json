@@ -3493,5 +3493,7 @@
   "user_found": "已找到 Yambi 用户",
   "user_not_found_yambi": "未找到此标识对应的 Yambi 账号",
   "confirm_action": "确认",
-  "deleted": "已删除"
+  "deleted": "已删除",
+  "net_profit": "净利润",
+  "exported_to": "已导出至"
 }

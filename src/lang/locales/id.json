@@ -3493,5 +3493,7 @@
   "user_found": "Pengguna Yambi ditemukan",
   "user_not_found_yambi": "Tidak ada akun Yambi yang ditemukan untuk pengenal ini",
   "confirm_action": "Konfirmasi",
-  "deleted": "Dihapus"
+  "deleted": "Dihapus",
+  "net_profit": "Laba Bersih",
+  "exported_to": "Diekspor ke"
 }

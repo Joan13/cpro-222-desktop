@@ -495,7 +495,7 @@
   "stats": "Statistiques",
   "filter": "Filtrer",
   "daily": "Par jour",
-  "weekly": "Par mois",
+  "weekly": "Par semaine",
   "Hourly": "Par heure",
   "yearly": "Par an",
   "all_items": "Tous les articles",
@@ -3493,5 +3493,7 @@
   "user_found": "Utilisateur Yambi trouvé",
   "user_not_found_yambi": "Aucun compte Yambi trouvé pour cet identifiant",
   "confirm_action": "Confirmer",
-  "deleted": "Supprimé"
+  "deleted": "Supprimé",
+  "net_profit": "Bénéfice net",
+  "exported_to": "Exporté vers"
 }

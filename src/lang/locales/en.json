@@ -3493,5 +3493,7 @@
   "user_found": "Yambi user found",
   "user_not_found_yambi": "No Yambi account found for this identifier",
   "confirm_action": "Confirm",
-  "deleted": "Deleted"
+  "deleted": "Deleted",
+  "net_profit": "Net Profit",
+  "exported_to": "Exported to"
 }
