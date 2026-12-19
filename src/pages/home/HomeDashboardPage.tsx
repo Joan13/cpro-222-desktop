@@ -25,6 +25,10 @@ import {
 import { LowStockRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import {
+  DateRangePicker,
+  type DateRangeValue,
+} from '../../components/ui/DatePicker';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -70,6 +74,7 @@ export const HomeDashboardPage = () => {
     useAppSelector(selectPersistedApp);
 
   const [period, setPeriod] = useState<DashboardPeriod>('today');
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ from: '', to: '' });
   const [selectedCurrency, setSelectedCurrency] = useState<string>('__all__');
   const [summary, setSummary] = useState<DashboardSummary>(EMPTY_DASHBOARD_SUMMARY);
   const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
@@ -99,13 +104,14 @@ export const HomeDashboardPage = () => {
         activeBiz?._id || activeBusinessId,
         activeSalesPointId,
         activeBiz?.business_currency || 'USD',
-        period
+        period,
+        dateRange.from || dateRange.to ? dateRange : undefined
       );
       setSummary(data);
     } finally {
       setLoading(false);
     }
-  }, [activeBusinessId, activeSalesPointId, period]);
+  }, [activeBusinessId, activeSalesPointId, dateRange, period]);
 
   useEffect(() => {
     void loadDashboard();
@@ -234,18 +240,31 @@ export const HomeDashboardPage = () => {
         >
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 flex-wrap">
-              {PERIODS.map((p) => (
-                <Button
-                  key={p.id}
-                  type="button"
-                  size="sm"
-                  variant={period === p.id ? 'default' : 'secondary'}
-                  onClick={() => setPeriod(p.id)}
-                >
-                  {t(p.labelKey)}
-                </Button>
-              ))}
+              {PERIODS.map((p) => {
+                const isCustomRange = Boolean(dateRange.from || dateRange.to);
+                return (
+                  <Button
+                    key={p.id}
+                    type="button"
+                    size="sm"
+                    variant={!isCustomRange && period === p.id ? 'default' : 'secondary'}
+                    onClick={() => {
+                      setDateRange({ from: '', to: '' });
+                      setPeriod(p.id);
+                    }}
+                  >
+                    {t(p.labelKey)}
+                  </Button>
+                );
+              })}
             </div>
+
+            {/* Custom Date Range Picker */}
+            <DateRangePicker
+              value={dateRange}
+              onChange={setDateRange}
+              placeholder={t('filter_by_date')}
+            />
 
             {/* Currency Filter DropdownMenu */}
             <DropdownMenu>

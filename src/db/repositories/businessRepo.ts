@@ -123,7 +123,8 @@ export const getDashboardSummaryFromSqlite = async (
   businessId: string | null,
   salesPointId?: string | null,
   fallbackCurrency = 'USD',
-  period: DashboardPeriod = 'today'
+  period: DashboardPeriod = 'today',
+  dateRange?: { from: string; to: string }
 ): Promise<DashboardSummary> => {
   const normalizedCurrency = renderCurrency(fallbackCurrency);
   const db = await getDb();
@@ -139,9 +140,27 @@ export const getDashboardSummaryFromSqlite = async (
     : '';
   const baseParams = salesPointId ? [businessId, salesPointId] : [businessId];
 
-  const startIso = getStartIsoForPeriod(period);
-  const dateClause = startIso ? ` AND createdAt >= $${baseParams.length + 1}` : '';
-  const periodParams = startIso ? [...baseParams, startIso] : baseParams;
+  const hasCustomRange = Boolean(dateRange?.from || dateRange?.to);
+  let dateClause = '';
+  let joinDateClause = '';
+  let periodParams: (string | number)[] = baseParams;
+
+  if (hasCustomRange) {
+    const startDay = (dateRange?.from || dateRange?.to || '').slice(0, 10);
+    const endDay = (dateRange?.to || dateRange?.from || '').slice(0, 10);
+    const p1 = baseParams.length + 1;
+    const p2 = baseParams.length + 2;
+    dateClause = ` AND substr(createdAt, 1, 10) >= $${p1} AND substr(createdAt, 1, 10) <= $${p2}`;
+    joinDateClause = ` AND substr(s.createdAt, 1, 10) >= $${p1} AND substr(s.createdAt, 1, 10) <= $${p2}`;
+    periodParams = [...baseParams, startDay, endDay];
+  } else {
+    const startIso = getStartIsoForPeriod(period);
+    if (startIso) {
+      const p1 = baseParams.length + 1;
+      dateClause = ` AND createdAt >= $${p1}`;
+      periodParams = [...baseParams, startIso];
+    }
+  }
 
   const [
     periodSales,
@@ -200,10 +219,10 @@ export const getDashboardSummaryFromSqlite = async (
               s.payment_method, s.status, s.uploaded, s.createdAt, s.updatedAt
        FROM business_items_sale s
        LEFT JOIN business_articles a ON a._id = s.item_id
-       WHERE s.business_id = $1 ${spSalesJoinFilter} AND s.status != 2
+       WHERE s.business_id = $1 ${spSalesJoinFilter} AND s.status != 2 ${joinDateClause}
        ORDER BY s.createdAt DESC
        LIMIT 40`,
-      baseParams
+      hasCustomRange ? periodParams : baseParams
     ),
     db.select<TItem[]>(
       `SELECT _id, business_id, sales_point_id, item_name, item_category, item_image,
