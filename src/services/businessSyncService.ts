@@ -231,6 +231,8 @@ export const syncAllBusinessDataFromServer = async (
     for (const bu of businessUsers) {
       const buId = String(bu._id || '');
       if (!buId) continue;
+      // On the backend, `bu.user` is the staff member's phone/ID, while `bu.phone_number` is the owner's phone.
+      const memberPhone = String(bu.user || bu.phone_number || '').trim();
       await db.execute(
         `INSERT OR REPLACE INTO business_users (
           _id, business_id, sales_point_id, user_id, user_names, phone_number,
@@ -240,11 +242,11 @@ export const syncAllBusinessDataFromServer = async (
           buId,
           String(bu.business_id || ''),
           String(bu.sales_point_id || ''),
-          String(bu.user || bu.phone_number || ''),
+          memberPhone,
           String(bu.user_name || ''),
-          String(bu.phone_number || ''),
-          parseInt(String(bu.level ?? 0), 10) || 0,
-          parseInt(String(bu.user_active ?? 1), 10) || 1,
+          memberPhone,
+          parseInt(String(bu.level ?? 3), 10) || 3,
+          bu.user_active !== undefined ? parseInt(String(bu.user_active), 10) : 1,
           JSON.stringify(bu),
           String(bu.createdAt || ''),
           String(bu.updatedAt || ''),

@@ -901,11 +901,12 @@ export const getBusinessUsersFromSqlite = async (
   if (!db || !businessId) return [];
 
   return db.select<TBusinessUser[]>(
-    `SELECT _id, business_id, sales_point_id, user_id, user_names, phone_number,
+    `SELECT _id, business_id, sales_point_id, user_id, user_names,
+            COALESCE(NULLIF(user_id, ''), phone_number, '') AS phone_number,
             level, active, createdAt, updatedAt
      FROM business_users
      WHERE business_id = $1 AND active != 2
-     ORDER BY level DESC, user_names ASC`,
+     ORDER BY level ASC, user_names ASC`,
     [businessId]
   );
 };
@@ -917,11 +918,29 @@ export const saveBusinessUserOfflineFirst = async (params: {
   userNames: string;
   phoneNumber: string;
   level: number;
+  active?: number;
   ownerPhone: string;
+  createdAt?: string;
 }): Promise<string> => {
   const now = new Date().toISOString();
   const isEdit = Boolean(params._id);
   const id = params._id || generateObjectId();
+  const effectiveSalesPointId = params.level === 1 ? '' : (params.salesPointId || '');
+  const activeFlag = params.active !== undefined ? params.active : 1;
+  const memberPhone = params.phoneNumber.trim();
+
+  const businessUserPayload = {
+    _id: id,
+    business_id: params.businessId,
+    sales_point_id: effectiveSalesPointId,
+    user_name: params.userNames.trim(),
+    user: memberPhone,
+    phone_number: params.ownerPhone,
+    level: params.level,
+    user_active: activeFlag,
+    createdAt: params.createdAt || now,
+    updatedAt: now,
+  };
 
   const db = await getDb();
   if (db) {
@@ -933,14 +952,14 @@ export const saveBusinessUserOfflineFirst = async (params: {
       [
         id,
         params.businessId,
-        params.salesPointId || '',
-        params.phoneNumber.trim(),
+        effectiveSalesPointId,
+        memberPhone,
         params.userNames.trim(),
-        params.phoneNumber.trim(),
+        memberPhone,
         params.level,
-        1,
-        JSON.stringify(params),
-        now,
+        activeFlag,
+        JSON.stringify(businessUserPayload),
+        businessUserPayload.createdAt,
         now,
       ]
     );
@@ -949,16 +968,9 @@ export const saveBusinessUserOfflineFirst = async (params: {
   void apiClient
     .post(
       isEdit ? '/yambi/API/edit_business_user' : '/yambi/API/new_business_user',
-      {
-        _id: id,
-        business_id: params.businessId,
-        sales_point_id: params.salesPointId || '',
-        user_name: params.userNames.trim(),
-        user: params.phoneNumber.trim(),
-        phone_number: params.ownerPhone,
-        level: params.level,
-        user_active: 1,
-      }
+      isEdit
+        ? { business_user: businessUserPayload, flag: 0 }
+        : businessUserPayload
     )
     .catch(() => {});
 
