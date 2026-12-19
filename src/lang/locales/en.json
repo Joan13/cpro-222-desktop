@@ -3504,5 +3504,8 @@
   "access_revoked": "Your access to this business has been revoked",
   "upload_photo": "Upload photo",
   "download_qr": "Download QR code",
-  "days_remaining": "days remaining"
+  "days_remaining": "days remaining",
+  "catalog_delete_confirm": "Do you really want to delete this catalog? Your inventory items will not be deleted.",
+  "export_pdf": "Export / Print PDF",
+  "catalog_style_label": "Style"
 }

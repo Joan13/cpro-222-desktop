@@ -3504,5 +3504,8 @@
   "access_revoked": "이 비즈니스에 대한 액세스가 취소되었습니다",
   "upload_photo": "사진 업로드",
   "download_qr": "QR 코드 다운로드",
-  "days_remaining": "일 남음"
+  "days_remaining": "일 남음",
+  "catalog_delete_confirm": "이 카탈로그를 정말 삭제하시겠습니까? 재고 항목은 삭제되지 않습니다.",
+  "export_pdf": "PDF 내보내기 / 인쇄",
+  "catalog_style_label": "스타일"
 }

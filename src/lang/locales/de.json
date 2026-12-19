@@ -3504,5 +3504,8 @@
   "access_revoked": "Zugriff auf dieses Unternehmen wurde gesperrt",
   "upload_photo": "Foto hochladen",
   "download_qr": "QR-Code herunterladen",
-  "days_remaining": "Tage verbleibend"
+  "days_remaining": "Tage verbleibend",
+  "catalog_delete_confirm": "Möchten Sie diesen Katalog wirklich löschen? Ihre Bestandsartikel werden nicht gelöscht.",
+  "export_pdf": "PDF exportieren / drucken",
+  "catalog_style_label": "Stil"
 }

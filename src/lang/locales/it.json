@@ -3504,5 +3504,8 @@
   "access_revoked": "Il tuo accesso a questa azienda è stato revocato",
   "upload_photo": "Carica foto",
   "download_qr": "Scarica codice QR",
-  "days_remaining": "giorni rimanenti"
+  "days_remaining": "giorni rimanenti",
+  "catalog_delete_confirm": "Vuoi davvero eliminare questo catalogo? I tuoi articoli di inventario non saranno eliminati.",
+  "export_pdf": "Esporta / Stampa PDF",
+  "catalog_style_label": "Stile"
 }

@@ -3504,5 +3504,8 @@
   "access_revoked": "Quyền truy cập doanh nghiệp này của bạn đã bị thu hồi",
   "upload_photo": "Tải ảnh lên",
   "download_qr": "Tải mã QR",
-  "days_remaining": "ngày còn lại"
+  "days_remaining": "ngày còn lại",
+  "catalog_delete_confirm": "Bạn có thực sự muốn xóa danh mục này không? Các mặt hàng tồn kho của bạn sẽ không bị xóa.",
+  "export_pdf": "Xuất / In PDF",
+  "catalog_style_label": "Phong cách"
 }

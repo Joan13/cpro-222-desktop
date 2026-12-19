@@ -3504,5 +3504,8 @@
   "access_revoked": "تم إلغاء الوصول إلى هذا النشاط التجاري",
   "upload_photo": "رفع صورة",
   "download_qr": "تنزيل رمز QR",
-  "days_remaining": "أيام متبقية"
+  "days_remaining": "أيام متبقية",
+  "catalog_delete_confirm": "هل تريد حقًا حذف هذا الكتالوج؟ لن يتم حذف عناصر المخزون الخاصة بك.",
+  "export_pdf": "تصدير / طباعة PDF",
+  "catalog_style_label": "النمط"
 }

@@ -3504,5 +3504,8 @@
   "access_revoked": "इस व्यवसाय तक आपकी पहुँच निरस्त कर दी गई है",
   "upload_photo": "फ़ोटो अपलोड करें",
   "download_qr": "QR कोड डाउनलोड करें",
-  "days_remaining": "दिन शेष"
+  "days_remaining": "दिन शेष",
+  "catalog_delete_confirm": "क्या आप वाकई इस कैटलॉग को हटाना चाहते हैं? आपकी इन्वेंट्री के आइटम हटाए नहीं जाएंगे।",
+  "export_pdf": "PDF निर्यात / प्रिंट",
+  "catalog_style_label": "स्टाइल"
 }

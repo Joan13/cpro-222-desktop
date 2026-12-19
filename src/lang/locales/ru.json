@@ -3504,5 +3504,8 @@
   "access_revoked": "Ваш доступ к этому бизнесу отозван",
   "upload_photo": "Загрузить фото",
   "download_qr": "Скачать QR-код",
-  "days_remaining": "дн. осталось"
+  "days_remaining": "дн. осталось",
+  "catalog_delete_confirm": "Вы действительно хотите удалить этот каталог? Ваши товары на складе не будут удалены.",
+  "export_pdf": "Экспорт / Печать PDF",
+  "catalog_style_label": "Стиль"
 }

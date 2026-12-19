@@ -3504,5 +3504,8 @@
   "access_revoked": "Akses Anda ke bisnis ini telah dicabut",
   "upload_photo": "Unggah foto",
   "download_qr": "Unduh kode QR",
-  "days_remaining": "hari tersisa"
+  "days_remaining": "hari tersisa",
+  "catalog_delete_confirm": "Apakah Anda benar-benar ingin menghapus katalog ini? Item inventaris Anda tidak akan dihapus.",
+  "export_pdf": "Ekspor / Cetak PDF",
+  "catalog_style_label": "Gaya"
 }

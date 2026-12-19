@@ -3504,5 +3504,8 @@
   "access_revoked": "Ufikiaji wako wa biashara hii umesitishwa",
   "upload_photo": "Pakia picha",
   "download_qr": "Pakua msimbo wa QR",
-  "days_remaining": "siku zilizobaki"
+  "days_remaining": "siku zilizobaki",
+  "catalog_delete_confirm": "Je, una uhakika unataka kufuta katalogi hii? Bidhaa zako za hesabu hazitafutwa.",
+  "export_pdf": "Hamisha / Chapisha PDF",
+  "catalog_style_label": "Mtindo"
 }

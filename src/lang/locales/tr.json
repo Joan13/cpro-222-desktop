@@ -3504,5 +3504,8 @@
   "access_revoked": "Bu işletmeye erişiminiz iptal edildi",
   "upload_photo": "Fotoğraf yükle",
   "download_qr": "QR kodunu indir",
-  "days_remaining": "gün kaldı"
+  "days_remaining": "gün kaldı",
+  "catalog_delete_confirm": "Bu kataloğu gerçekten silmek istiyor musunuz? Envanter öğeleriniz silinmeyecektir.",
+  "export_pdf": "PDF Dışa Aktar / Yazdır",
+  "catalog_style_label": "Stil"
 }

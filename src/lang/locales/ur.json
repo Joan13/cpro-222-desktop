@@ -3504,5 +3504,8 @@
   "access_revoked": "اس کاروبار تک آپ کی رسائی منسوخ کر دی گئی ہے",
   "upload_photo": "تصویر اپ لوڈ کریں",
   "download_qr": "QR کوڈ ڈاؤن لوڈ کریں",
-  "days_remaining": "دن باقی"
+  "days_remaining": "دن باقی",
+  "catalog_delete_confirm": "کیا آپ واقعی یہ کیٹلاگ حذف کرنا چاہتے ہیں؟ آپ کی انوینٹری آئٹمز حذف نہیں ہوں گی۔",
+  "export_pdf": "PDF برآمد / پرنٹ",
+  "catalog_style_label": "انداز"
 }

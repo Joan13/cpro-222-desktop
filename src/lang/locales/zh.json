@@ -3504,5 +3504,8 @@
   "access_revoked": "您对此企业的访问权限已被撤销",
   "upload_photo": "上传照片",
   "download_qr": "下载二维码",
-  "days_remaining": "天剩余"
+  "days_remaining": "天剩余",
+  "catalog_delete_confirm": "您确定要删除此目录吗？您的库存商品不会被删除。",
+  "export_pdf": "导出 / 打印 PDF",
+  "catalog_style_label": "样式"
 }

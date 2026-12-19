@@ -3504,5 +3504,8 @@
   "access_revoked": "Seu acesso a este negócio foi revogado",
   "upload_photo": "Enviar foto",
   "download_qr": "Baixar código QR",
-  "days_remaining": "dias restantes"
+  "days_remaining": "dias restantes",
+  "catalog_delete_confirm": "Deseja realmente excluir este catálogo? Seus itens de estoque não serão excluídos.",
+  "export_pdf": "Exportar / Imprimir PDF",
+  "catalog_style_label": "Estilo"
 }

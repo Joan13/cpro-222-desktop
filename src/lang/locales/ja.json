@@ -3504,5 +3504,8 @@
   "access_revoked": "このビジネスへのアクセスは取り消されました",
   "upload_photo": "写真をアップロード",
   "download_qr": "QRコードをダウンロード",
-  "days_remaining": "日残り"
+  "days_remaining": "日残り",
+  "catalog_delete_confirm": "このカタログを本当に削除しますか？在庫アイテムは削除されません。",
+  "export_pdf": "PDF書き出し / 印刷",
+  "catalog_style_label": "スタイル"
 }
