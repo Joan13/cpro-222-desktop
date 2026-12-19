@@ -446,9 +446,13 @@ export const recordInventoryMovementOfflineFirst = async (params: {
   const movementId = generateObjectId();
 
   const rows = await db.select<
-    Array<{ items_number_stock: number; items_number_warehouse: number }>
+    Array<{
+      items_number_stock: number;
+      items_number_warehouse: number;
+      raw_json?: string;
+    }>
   >(
-    `SELECT items_number_stock, items_number_warehouse
+    `SELECT items_number_stock, items_number_warehouse, raw_json
      FROM business_articles WHERE _id = $1 LIMIT 1`,
     [params.itemId]
   );
@@ -474,11 +478,28 @@ export const recordInventoryMovementOfflineFirst = async (params: {
     warehouseAfter = warehouseBefore + moved;
   }
 
+  let parsedItemRaw: Record<string, unknown> = {};
+  try {
+    parsedItemRaw = JSON.parse(rows[0].raw_json || '{}') || {};
+  } catch {
+    parsedItemRaw = {};
+  }
+
+  const updatedItemPayload = {
+    ...parsedItemRaw,
+    _id: params.itemId,
+    business_id: params.businessId,
+    items_number_stock: stockAfter,
+    items_number_warehouse: warehouseAfter,
+    updatedAt: now,
+  };
+
   await db.execute(
     `UPDATE business_articles
-     SET items_number_stock = $1, items_number_warehouse = $2, uploaded = 0, updatedAt = $3
-     WHERE _id = $4`,
-    [stockAfter, warehouseAfter, now, params.itemId]
+     SET items_number_stock = $1, items_number_warehouse = $2,
+         uploaded = 0, raw_json = $3, updatedAt = $4
+     WHERE _id = $5`,
+    [stockAfter, warehouseAfter, JSON.stringify(updatedItemPayload), now, params.itemId]
   );
 
   await db.execute(
@@ -505,6 +526,29 @@ export const recordInventoryMovementOfflineFirst = async (params: {
       now,
     ]
   );
+
+  // Enqueue `newItems` in sync_outbox so stock updates sync to server & other devices
+  await db.execute(
+    `INSERT INTO sync_outbox (
+      entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      'item',
+      params.itemId,
+      'newItems',
+      JSON.stringify({
+        phone_number: params.operatorPhone,
+        items: [updatedItemPayload],
+      }),
+      0,
+      'pending',
+      now,
+      now,
+    ]
+  );
+
+  await refreshPendingOutboxBadge();
+  void flushSyncOutbox();
 
   void apiClient
     .post('/yambi/API/add_inventory_movement', {

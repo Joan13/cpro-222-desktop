@@ -18,9 +18,15 @@ const upsertItemsAndPrices = async (
   const db = await getDb();
   if (!db) return;
 
+  // Never overwrite locally modified articles (uploaded = 0) with stale server data
+  const dirtyRows = await db.select<Array<{ _id: string }>>(
+    `SELECT _id FROM business_articles WHERE uploaded = 0`
+  );
+  const dirtyItemIds = new Set(dirtyRows.map((r) => r._id));
+
   for (const it of items) {
     const itemId = String(it._id || '');
-    if (!itemId) continue;
+    if (!itemId || dirtyItemIds.has(itemId)) continue;
     await db.execute(
       `INSERT OR REPLACE INTO business_articles (
         _id, business_id, sales_point_id, item_name, item_description, item_category,
