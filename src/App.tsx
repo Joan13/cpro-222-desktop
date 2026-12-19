@@ -9,6 +9,7 @@ import { BUSINESS_SECTIONS } from './modules/registry';
 import SignInPage from './pages/auth/SignInPage';
 import ArticlesPage from './pages/business/ArticlesPage';
 import BusinessesPage from './pages/business/BusinessesPage';
+import CatalogsPage from './pages/business/CatalogsPage';
 import ExpensesPage from './pages/business/ExpensesPage';
 import InventoryMovementsPage from './pages/business/InventoryMovementsPage';
 import PosCheckoutPage from './pages/business/PosCheckoutPage';
@@ -94,6 +95,8 @@ const MainWorkspace = () => {
           return <InventoryMovementsPage />;
         case 'expenses':
           return <ExpensesPage />;
+        case 'catalogs':
+          return <CatalogsPage />;
         case 'staff':
           return <StaffPage />;
         case 'reports':
