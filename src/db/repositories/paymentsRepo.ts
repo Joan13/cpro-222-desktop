@@ -231,6 +231,18 @@ export const addSalePaymentOfflineFirst = async (
     ]
   );
 
+  // If total confirmed payments now cover the full sale amount, clear the debt flag (`type_sale = 0`)
+  const updatedPayments = await getPaymentsForSaleFromSqlite(input.sale._id);
+  const updatedSummary = computeSalePaymentSummary(input.sale, updatedPayments);
+  if (updatedSummary.isPaid) {
+    await db.execute(
+      `UPDATE business_items_sale
+       SET type_sale = 0, updatedAt = $1
+       WHERE _id = $2`,
+      [now, input.sale._id]
+    );
+  }
+
   await refreshPendingOutboxBadge();
   void flushSyncOutbox();
 

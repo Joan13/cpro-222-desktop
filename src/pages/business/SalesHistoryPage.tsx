@@ -15,7 +15,13 @@ import { getSalesHistoryFromSqlite } from '../../db/repositories/businessManagem
 import {
   getGroupedTransactionsFromSqlite,
   type GroupedReceiptWithItems,
+  type ReceiptPaymentStatus,
 } from '../../db/repositories/groupedTransactionsRepo';
+import {
+  computeSalePaymentSummary,
+  getPaymentsBySaleIdsFromSqlite,
+  type SalePaymentRow,
+} from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
 import { syncAllBusinessDataFromServer } from '../../services/businessSyncService';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
@@ -42,6 +48,9 @@ export const SalesHistoryPage = () => {
   const [groupedReceipts, setGroupedReceipts] = useState<
     GroupedReceiptWithItems[]
   >([]);
+  const [paymentsBySaleId, setPaymentsBySaleId] = useState<
+    Map<string, SalePaymentRow[]>
+  >(new Map());
   const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
   const [selectedReceipt, setSelectedReceipt] =
     useState<GroupedReceiptWithItems | null>(null);
@@ -63,8 +72,12 @@ export const SalesHistoryPage = () => {
         getSalesHistoryFromSqlite(activeBusinessId, activeSalesPointId),
         getGroupedTransactionsFromSqlite(activeBusinessId, activeSalesPointId),
       ]);
+      const localPayments = await getPaymentsBySaleIdsFromSqlite(
+        localSales.map((s) => s._id)
+      );
       setSales(localSales);
       setGroupedReceipts(localGrouped);
+      setPaymentsBySaleId(localPayments);
 
       if (connected && user.phone_number) {
         const synced = await syncAllBusinessDataFromServer(user.phone_number);
@@ -73,8 +86,12 @@ export const SalesHistoryPage = () => {
             getSalesHistoryFromSqlite(activeBusinessId, activeSalesPointId),
             getGroupedTransactionsFromSqlite(activeBusinessId, activeSalesPointId),
           ]);
+          const updatedPayments = await getPaymentsBySaleIdsFromSqlite(
+            updatedSales.map((s) => s._id)
+          );
           setSales(updatedSales);
           setGroupedReceipts(updatedGrouped);
+          setPaymentsBySaleId(updatedPayments);
         }
       }
     } finally {
@@ -85,6 +102,49 @@ export const SalesHistoryPage = () => {
   useEffect(() => {
     void loadSales();
   }, [loadSales]);
+
+  // Compute exact payment status ('paid' | 'partial' | 'debt') per sale:
+  // - Fully paid (sale or its parent receipt) -> 'paid' (no badge)
+  // - Single-transaction receipt (or standalone sale) with 0 paid -> 'debt'
+  // - Multi-item receipt not fully paid -> 'partial' (or 'debt' only if 0 paid on whole receipt)
+  // - Partially paid -> 'partial'
+  const saleStatusMap = useMemo(() => {
+    const receiptBySaleId = new Map<string, GroupedReceiptWithItems>();
+    for (const r of groupedReceipts) {
+      for (const txId of r.transactionIds) {
+        receiptBySaleId.set(txId, r);
+      }
+    }
+
+    const map = new Map<string, ReceiptPaymentStatus>();
+    for (const s of sales) {
+      const parentReceipt = receiptBySaleId.get(s._id);
+      if (parentReceipt && parentReceipt.sales.length > 1) {
+        if (parentReceipt.paymentStatus === 'paid') {
+          map.set(s._id, 'paid');
+        } else if (parentReceipt.paymentStatus === 'partial') {
+          map.set(s._id, 'partial');
+        } else {
+          // Multi-item receipt not paid at all: mark as partial if any line paid, else debt
+          map.set(s._id, 'debt');
+        }
+        continue;
+      }
+
+      const summary = computeSalePaymentSummary(
+        s,
+        paymentsBySaleId.get(s._id) || []
+      );
+      if (summary.isPaid) {
+        map.set(s._id, 'paid');
+      } else if (summary.paidAmount > 0.009) {
+        map.set(s._id, 'partial');
+      } else {
+        map.set(s._id, 'debt');
+      }
+    }
+    return map;
+  }, [groupedReceipts, paymentsBySaleId, sales]);
 
   const query = (localSearch || text_business_search).trim().toLowerCase();
 
@@ -218,6 +278,7 @@ export const SalesHistoryPage = () => {
               <SaleRowItem
                 key={sale._id}
                 sale={sale}
+                paymentStatus={saleStatusMap.get(sale._id) ?? 'paid'}
                 onSelect={handleSelectSale}
               />
             ))}

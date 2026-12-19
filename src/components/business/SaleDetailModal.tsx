@@ -89,6 +89,10 @@ export const SaleDetailModal = ({
   >('cash');
   const [savingPayment, setSavingPayment] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [pendingConfirmPayment, setPendingConfirmPayment] = useState<{
+    amount: number;
+    isFull: boolean;
+  } | null>(null);
 
   const loadPayments = useCallback(async (saleId: string) => {
     const rows = await getPaymentsForSaleFromSqlite(saleId);
@@ -101,6 +105,7 @@ export const SaleDetailModal = ({
     setDeleting(false);
     setCopied(false);
     setPaymentError('');
+    setPendingConfirmPayment(null);
     setInstallmentMethod('cash');
     if (sale?._id) {
       void loadPayments(sale._id);
@@ -122,7 +127,7 @@ export const SaleDetailModal = ({
     }
   }, [paymentSummary]);
 
-  const handleAddInstallment = async (payFull: boolean) => {
+  const requestConfirmInstallment = (payFull: boolean) => {
     if (!sale || !paymentSummary || savingPayment) return;
     const amt = payFull
       ? paymentSummary.remainingAmount
@@ -138,14 +143,24 @@ export const SaleDetailModal = ({
     }
 
     setPaymentError('');
+    setPendingConfirmPayment({
+      amount: Number(amt.toFixed(2)),
+      isFull: payFull || Math.round(amt * 100) >= Math.round(paymentSummary.remainingAmount * 100),
+    });
+  };
+
+  const executeConfirmedInstallment = async () => {
+    if (!sale || !pendingConfirmPayment || savingPayment) return;
+
     setSavingPayment(true);
     try {
       await addSalePaymentOfflineFirst({
         sale,
-        amount: amt,
+        amount: pendingConfirmPayment.amount,
         paymentMethod: installmentMethod,
         operatorPhone: user.phone_number,
       });
+      setPendingConfirmPayment(null);
       await loadPayments(sale._id);
       onDeleted?.();
     } finally {
@@ -428,7 +443,7 @@ export const SaleDetailModal = ({
                     variant="outline"
                     size="sm"
                     disabled={savingPayment}
-                    onClick={() => void handleAddInstallment(true)}
+                    onClick={() => requestConfirmInstallment(true)}
                     className="h-7 text-xs"
                   >
                     {t('full_payment')}
@@ -482,8 +497,8 @@ export const SaleDetailModal = ({
                   <Button
                     type="button"
                     size="sm"
-                    loading={savingPayment}
-                    onClick={() => void handleAddInstallment(false)}
+                    disabled={savingPayment}
+                    onClick={() => requestConfirmInstallment(false)}
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t('add')}</span>
@@ -694,6 +709,101 @@ export const SaleDetailModal = ({
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{t('print')}</span>
+              </Button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+
+      {/* Confirmation modal for full or partial payment */}
+      {sale && pendingConfirmPayment && (
+        <motion.div
+          key="confirm-sale-payment"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => !savingPayment && setPendingConfirmPayment(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 12 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border shadow-2xl p-6 flex flex-col gap-4"
+            style={{
+              backgroundColor: 'var(--yambi-modal-bg)',
+              borderColor: 'var(--yambi-border)',
+            }}
+          >
+            <div className="flex flex-col gap-1">
+              <TextBigYambi bold text={t('confirm_payment')} />
+              <YambiText
+                size="small"
+                color="gray"
+                text={
+                  pendingConfirmPayment.isFull
+                    ? t('confirm_mark_paid')
+                    : t('partial_payment')
+                }
+              />
+            </div>
+
+            <div
+              className="rounded-xl p-3.5 border flex flex-col gap-1.5"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <TextSmallYambi text={t('payment_amount')} />
+                <YambiText
+                  size="normal"
+                  bold
+                  color="success"
+                  className="font-mono"
+                  text={`${pendingConfirmPayment.amount.toLocaleString()} ${currency}`}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <TextSmallYambi text={t('payment_method')} />
+                <YambiText
+                  size="small"
+                  weight="semibold"
+                  text={t(
+                    installmentMethod === 'mobile_money'
+                      ? 'mobile_money'
+                      : installmentMethod === 'card'
+                        ? 'card'
+                        : 'cash'
+                  )}
+                />
+              </div>
+            </div>
+
+            <div
+              className="flex items-center justify-end gap-2 pt-2 border-t"
+              style={{ borderColor: 'var(--yambi-border)' }}
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={savingPayment}
+                onClick={() => setPendingConfirmPayment(null)}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                loading={savingPayment}
+                onClick={() => void executeConfirmedInstallment()}
+              >
+                {t('confirm_payment')}
               </Button>
             </div>
           </motion.div>

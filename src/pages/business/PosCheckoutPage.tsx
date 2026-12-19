@@ -81,7 +81,6 @@ export const PosCheckoutPage = () => {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mobile_money' | 'card'>('cash');
   const [isDebt, setIsDebt] = useState(false);
   const [depositInputs, setDepositInputs] = useState<Record<string, string>>({});
-  const [globalDiscount, setGlobalDiscount] = useState<string>('0');
   const [cashReceived, setCashReceived] = useState<string>('');
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
@@ -217,8 +216,6 @@ export const PosCheckoutPage = () => {
   );
 
   // Multi-currency cart totals (grouped by each item's real currency)
-  const discountPct = Math.max(0, Math.min(100, parseFloat(globalDiscount) || 0));
-
   const currencyTotals = useMemo(() => {
     const map = new Map<string, { subtotal: number; total: number }>();
     for (const item of posCart) {
@@ -227,11 +224,10 @@ export const PosCheckoutPage = () => {
         item.unit_price *
         item.quantity *
         (1 - Math.max(0, Math.min(100, item.discount || 0)) / 100);
-      const lineNet = lineSub * (1 - discountPct / 100);
       const prev = map.get(cur) || { subtotal: 0, total: 0 };
       map.set(cur, {
         subtotal: Number((prev.subtotal + lineSub).toFixed(2)),
-        total: Number((prev.total + lineNet).toFixed(2)),
+        total: Number((prev.total + lineSub).toFixed(2)),
       });
     }
     return Array.from(map.entries()).map(([currency, vals]) => ({
@@ -239,7 +235,7 @@ export const PosCheckoutPage = () => {
       subtotal: vals.subtotal,
       total: vals.total,
     }));
-  }, [businessCurrency, discountPct, posCart]);
+  }, [businessCurrency, posCart]);
 
   const singleCurrencyTotal =
     currencyTotals.length === 1 ? currencyTotals[0] : null;
@@ -285,14 +281,13 @@ export const PosCheckoutPage = () => {
         paymentMethod,
         isDebt,
         depositByCurrency,
-        globalDiscountPercent: discountPct,
+        globalDiscountPercent: 0,
         buyerName,
         buyerPhone,
         currency: businessCurrency,
       });
 
       dispatch(clearPosCart());
-      setGlobalDiscount('0');
       setCashReceived('');
       setIsDebt(false);
       setDepositInputs({});
@@ -322,7 +317,6 @@ export const PosCheckoutPage = () => {
     buyerName,
     buyerPhone,
     debtBreakdown,
-    discountPct,
     dispatch,
     isDebt,
     isValidating,
@@ -720,16 +714,20 @@ export const PosCheckoutPage = () => {
             </div>
           )}
 
-          {/* Discount & Cash Received */}
-          <div className="grid grid-cols-2 gap-2">
+          {/* Cash Received (when Full Payment + Cash) */}
+          {!isDebt && paymentMethod === 'cash' && (
             <div className="flex flex-col gap-1">
-              <TextSmallYambi text={`${t('discount')} (%)`} />
+              <TextSmallYambi text={t('payed_cash')} />
               <input
                 type="number"
                 min={0}
-                max={100}
-                value={globalDiscount}
-                onChange={(e) => setGlobalDiscount(e.target.value)}
+                value={cashReceived}
+                onChange={(e) => setCashReceived(e.target.value)}
+                placeholder={
+                  singleCurrencyTotal
+                    ? `${singleCurrencyTotal.total} ${singleCurrencyTotal.currency}`
+                    : '0'
+                }
                 className="w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none"
                 style={{
                   backgroundColor: 'var(--yambi-bg)',
@@ -738,29 +736,7 @@ export const PosCheckoutPage = () => {
                 }}
               />
             </div>
-            {!isDebt && paymentMethod === 'cash' && (
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi text={t('payed_cash')} />
-                <input
-                  type="number"
-                  min={0}
-                  value={cashReceived}
-                  onChange={(e) => setCashReceived(e.target.value)}
-                  placeholder={
-                    singleCurrencyTotal
-                      ? `${singleCurrencyTotal.total} ${singleCurrencyTotal.currency}`
-                      : '0'
-                  }
-                  className="w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none"
-                  style={{
-                    backgroundColor: 'var(--yambi-bg)',
-                    borderColor: 'var(--yambi-border)',
-                    color: 'var(--yambi-text)',
-                  }}
-                />
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Multi-Currency Totals Summary */}
           <div
