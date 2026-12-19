@@ -1,27 +1,56 @@
 import { renderCurrency } from '../../config/Constants';
 import { getDb } from '../client';
+import {
+  computeSalePaymentSummary,
+  type SalePaymentRow,
+} from './paymentsRepo';
 import type { TBusiness, TItem, TSale, TSellsPoint } from '../../types/types';
 
+export type DashboardPeriod = 'today' | '7d' | '30d' | 'all';
+
+export interface CurrencyDashboardStat {
+  currency: string;
+  revenue: number;
+  cost: number;
+  profit: number;
+  profitPct: number;
+  expenses: number;
+  outstandingDebts: number;
+  salesCount: number;
+  itemsSold: number;
+}
+
 export interface DashboardSummary {
-  todayRevenue: number;
-  todaySalesCount: number;
+  periodSalesCount: number;
   totalArticles: number;
   lowStockCount: number;
   pendingReservationsCount: number;
   currency: string;
+  currencyStats: CurrencyDashboardStat[];
   recentSales: TSale[];
   lowStockItems: TItem[];
 }
 
 export const EMPTY_DASHBOARD_SUMMARY: DashboardSummary = {
-  todayRevenue: 0,
-  todaySalesCount: 0,
+  periodSalesCount: 0,
   totalArticles: 0,
   lowStockCount: 0,
   pendingReservationsCount: 0,
   currency: 'USD',
+  currencyStats: [],
   recentSales: [],
   lowStockItems: [],
+};
+
+const getStartIsoForPeriod = (period: DashboardPeriod): string | null => {
+  const now = new Date();
+  if (period === 'all') return null;
+  if (period === 'today') {
+    return `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
+  }
+  const days = period === '7d' ? 7 : 30;
+  const start = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  return `${start.toISOString().slice(0, 10)}T00:00:00.000Z`;
 };
 
 export const getBusinessesFromSqlite = async (): Promise<TBusiness[]> => {
@@ -54,10 +83,35 @@ export const getSellsPointsFromSqlite = async (
   );
 };
 
+interface PeriodSaleRow {
+  _id: string;
+  item_id: string;
+  quantity: number;
+  total_price: number;
+  currency: string;
+  type_sale: number;
+  payment_method: string;
+  raw_json?: string;
+  createdAt: string;
+}
+
+interface RawPriceCostRow {
+  _id: string;
+  item_id: string;
+  cost_price: number;
+}
+
+interface PeriodExpenseRow {
+  amount: number;
+  currency: string;
+  createdAt: string;
+}
+
 export const getDashboardSummaryFromSqlite = async (
   businessId: string | null,
   salesPointId?: string | null,
-  fallbackCurrency = 'USD'
+  fallbackCurrency = 'USD',
+  period: DashboardPeriod = 'today'
 ): Promise<DashboardSummary> => {
   const normalizedCurrency = renderCurrency(fallbackCurrency);
   const db = await getDb();
@@ -65,7 +119,6 @@ export const getDashboardSummaryFromSqlite = async (
     return { ...EMPTY_DASHBOARD_SUMMARY, currency: normalizedCurrency };
   }
 
-  const todayPrefix = new Date().toISOString().slice(0, 10);
   const spFilter = salesPointId
     ? " AND (sales_point_id = $2 OR sales_point_id = '' OR sales_point_id IS NULL)"
     : '';
@@ -74,62 +127,173 @@ export const getDashboardSummaryFromSqlite = async (
     : '';
   const baseParams = salesPointId ? [businessId, salesPointId] : [businessId];
 
-  const [todayRows, articleRows, lowStockCountRows, resRows, recentSales, lowStockItems] =
-    await Promise.all([
-      db.select<Array<{ revenue: number; count: number }>>(
-        `SELECT COALESCE(SUM(total_price), 0) AS revenue, COUNT(*) AS count
-         FROM business_items_sale
-         WHERE business_id = $1 ${spFilter} AND status != 2 AND createdAt LIKE $${baseParams.length + 1}`,
-        [...baseParams, `${todayPrefix}%`]
-      ),
-      db.select<Array<{ count: number }>>(
-        `SELECT COUNT(*) AS count FROM business_articles WHERE business_id = $1 AND active != 2`,
-        [businessId]
-      ),
-      db.select<Array<{ count: number }>>(
-        `SELECT COUNT(*) AS count
-         FROM business_articles
-         WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock`,
-        [businessId]
-      ),
-      db.select<Array<{ count: number }>>(
-        `SELECT COUNT(*) AS count
-         FROM reservations
-         WHERE business_id = $1 ${spFilter} AND status IN (1, 2)`,
-        baseParams
-      ),
-      db.select<TSale[]>(
-        `SELECT s._id, s.business_id, s.sales_point_id, s.item_id,
-                COALESCE(NULLIF(s.item_name, ''), a.item_name, s.item_id) AS item_name,
-                COALESCE(a.item_image, '') AS item_image,
-                s.quantity, s.unit_price, s.total_price, s.discount, s.currency,
-                s.type_sale, s.sale_operator, s.buyer_name, s.buyer_phone,
-                s.payment_method, s.status, s.uploaded, s.createdAt, s.updatedAt
-         FROM business_items_sale s
-         LEFT JOIN business_articles a ON a._id = s.item_id
-         WHERE s.business_id = $1 ${spSalesJoinFilter} AND s.status != 2
-         ORDER BY s.createdAt DESC
-         LIMIT 6`,
-        baseParams
-      ),
-      db.select<TItem[]>(
-        `SELECT _id, business_id, sales_point_id, item_name, item_category, item_image,
-                items_number_stock, items_number_warehouse, alert_low_stock, active
-         FROM business_articles
-         WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock
-         ORDER BY items_number_stock ASC
-         LIMIT 6`,
-        [businessId]
-      ),
-    ]);
+  const startIso = getStartIsoForPeriod(period);
+  const dateClause = startIso ? ` AND createdAt >= $${baseParams.length + 1}` : '';
+  const periodParams = startIso ? [...baseParams, startIso] : baseParams;
+
+  const [
+    periodSales,
+    periodExpenses,
+    allPayments,
+    priceRows,
+    articleRows,
+    lowStockCountRows,
+    resRows,
+    recentSales,
+    lowStockItems,
+  ] = await Promise.all([
+    db.select<PeriodSaleRow[]>(
+      `SELECT _id, item_id, quantity, total_price, currency, type_sale, payment_method, raw_json, createdAt
+       FROM business_items_sale
+       WHERE business_id = $1 ${spFilter} AND status != 2 ${dateClause}`,
+      periodParams
+    ),
+    db.select<PeriodExpenseRow[]>(
+      `SELECT amount, currency, createdAt
+       FROM expenses
+       WHERE business_id = $1 ${spFilter} ${dateClause}`,
+      periodParams
+    ),
+    db.select<SalePaymentRow[]>(
+      `SELECT * FROM payments WHERE business_id = $1`,
+      [businessId]
+    ),
+    db.select<RawPriceCostRow[]>(
+      `SELECT _id, item_id, cost_price FROM item_prices WHERE business_id = $1`,
+      [businessId]
+    ),
+    db.select<Array<{ count: number }>>(
+      `SELECT COUNT(*) AS count FROM business_articles WHERE business_id = $1 AND active != 2`,
+      [businessId]
+    ),
+    db.select<Array<{ count: number }>>(
+      `SELECT COUNT(*) AS count
+       FROM business_articles
+       WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock`,
+      [businessId]
+    ),
+    db.select<Array<{ count: number }>>(
+      `SELECT COUNT(*) AS count
+       FROM reservations
+       WHERE business_id = $1 ${spFilter} AND status IN (1, 2)`,
+      baseParams
+    ),
+    db.select<TSale[]>(
+      `SELECT s._id, s.business_id, s.sales_point_id, s.item_id,
+              COALESCE(NULLIF(s.item_name, ''), a.item_name, s.item_id) AS item_name,
+              COALESCE(a.item_image, '') AS item_image,
+              s.quantity, s.unit_price, s.total_price, s.discount, s.currency,
+              s.type_sale, s.sale_operator, s.buyer_name, s.buyer_phone,
+              s.payment_method, s.status, s.uploaded, s.createdAt, s.updatedAt
+       FROM business_items_sale s
+       LEFT JOIN business_articles a ON a._id = s.item_id
+       WHERE s.business_id = $1 ${spSalesJoinFilter} AND s.status != 2
+       ORDER BY s.createdAt DESC
+       LIMIT 6`,
+      baseParams
+    ),
+    db.select<TItem[]>(
+      `SELECT _id, business_id, sales_point_id, item_name, item_category, item_image,
+              items_number_stock, items_number_warehouse, alert_low_stock, active
+       FROM business_articles
+       WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock
+       ORDER BY items_number_stock ASC
+       LIMIT 6`,
+      [businessId]
+    ),
+  ]);
+
+  // Index payments by sale_id & cost_price by item_id
+  const paymentsBySale = new Map<string, SalePaymentRow[]>();
+  for (const p of allPayments) {
+    if (!p.sale_id) continue;
+    const arr = paymentsBySale.get(p.sale_id) || [];
+    arr.push(p);
+    paymentsBySale.set(p.sale_id, arr);
+  }
+
+  const costByItemId = new Map<string, number>();
+  for (const pr of priceRows) {
+    if (pr.item_id) costByItemId.set(pr.item_id, Number(pr.cost_price) || 0);
+    if (pr._id && pr._id.startsWith('G')) {
+      costByItemId.set(pr._id.slice(1), Number(pr.cost_price) || 0);
+    }
+  }
+
+  // Strictly aggregate per currency — never mix currencies
+  const statsMap = new Map<string, CurrencyDashboardStat>();
+  const ensureBucket = (rawCur: string | undefined): CurrencyDashboardStat => {
+    const cur = renderCurrency(rawCur || normalizedCurrency);
+    let bucket = statsMap.get(cur);
+    if (!bucket) {
+      bucket = {
+        currency: cur,
+        revenue: 0,
+        cost: 0,
+        profit: 0,
+        profitPct: 0,
+        expenses: 0,
+        outstandingDebts: 0,
+        salesCount: 0,
+        itemsSold: 0,
+      };
+      statsMap.set(cur, bucket);
+    }
+    return bucket;
+  };
+
+  for (const s of periodSales) {
+    const bucket = ensureBucket(s.currency);
+    const qty = Number(s.quantity) || 0;
+    const total = Number(s.total_price) || 0;
+
+    let unitCost = costByItemId.get(s.item_id) || 0;
+    if (unitCost === 0 && s.raw_json) {
+      try {
+        const parsed = JSON.parse(s.raw_json) as { cost_price?: number | string };
+        unitCost = Number(parsed?.cost_price) || 0;
+      } catch {
+        // Ignore
+      }
+    }
+
+    const paySummary = computeSalePaymentSummary(
+      s,
+      paymentsBySale.get(s._id) || []
+    );
+
+    bucket.revenue = Number((bucket.revenue + total).toFixed(2));
+    bucket.cost = Number((bucket.cost + unitCost * qty).toFixed(2));
+    bucket.outstandingDebts = Number(
+      (bucket.outstandingDebts + paySummary.remainingAmount).toFixed(2)
+    );
+    bucket.salesCount += 1;
+    bucket.itemsSold += qty;
+  }
+
+  for (const exp of periodExpenses) {
+    const bucket = ensureBucket(exp.currency);
+    bucket.expenses = Number(
+      (bucket.expenses + (Number(exp.amount) || 0)).toFixed(2)
+    );
+  }
+
+  const currencyStats = Array.from(statsMap.values())
+    .map((b) => {
+      const profit = Number((b.revenue - b.cost).toFixed(2));
+      const profitPct =
+        b.revenue > 0 ? Number(((profit / b.revenue) * 100).toFixed(1)) : 0;
+      return { ...b, profit, profitPct };
+    })
+    .sort((a, b) => b.salesCount - a.salesCount || b.revenue - a.revenue);
 
   return {
-    todayRevenue: Number(todayRows[0]?.revenue || 0),
-    todaySalesCount: Number(todayRows[0]?.count || 0),
+    periodSalesCount: periodSales.length,
     totalArticles: Number(articleRows[0]?.count || 0),
     lowStockCount: Number(lowStockCountRows[0]?.count || 0),
     pendingReservationsCount: Number(resRows[0]?.count || 0),
     currency: normalizedCurrency,
+    currencyStats,
     recentSales: recentSales.map((s) => ({
       ...s,
       currency: renderCurrency(s.currency || normalizedCurrency),

@@ -31,7 +31,10 @@ import {
   type SalePaymentRow,
 } from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
-import { printEscPosReceipt } from '../../services/nativeDesktopService';
+import {
+  printReceiptSmart,
+  RESPONSIVE_RECEIPT_CSS,
+} from '../../services/printService';
 import { useAppSelector } from '../../store/app/hooks';
 import {
   defaultThermalPrinterConfig,
@@ -185,25 +188,56 @@ export const SaleDetailModal = ({
       : '';
     const payLabel = t(PAYMENT_LABEL_KEY[(sale.payment_method || 'cash').toLowerCase()] || 'cash');
 
-    // If ESC/POS thermal printer is enabled in Settings, print directly via Rust
-    if (printerConfig.enabled) {
-      const totals: Array<{ label: string; value: string }> = [
-        {
-          label: t('total_amount'),
-          value: `${sale.total_price.toLocaleString()} ${currency}`,
-        },
-      ];
-      if (paymentSummary && !paymentSummary.isPaid) {
-        totals.push({
-          label: t('amount_paid'),
-          value: `${paymentSummary.paidAmount.toLocaleString()} ${currency}`,
-        });
-        totals.push({
-          label: t('remaining_balance'),
-          value: `${paymentSummary.remainingAmount.toLocaleString()} ${currency}`,
-        });
-      }
-      const res = await printEscPosReceipt(printerConfig, {
+    const totals: Array<{ label: string; value: string }> = [
+      {
+        label: t('total_amount'),
+        value: `${sale.total_price.toLocaleString()} ${currency}`,
+      },
+    ];
+    if (paymentSummary && !paymentSummary.isPaid) {
+      totals.push({
+        label: t('amount_paid'),
+        value: `${paymentSummary.paidAmount.toLocaleString()} ${currency}`,
+      });
+      totals.push({
+        label: t('remaining_balance'),
+        value: `${paymentSummary.remainingAmount.toLocaleString()} ${currency}`,
+      });
+    }
+
+    const receiptHtml = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Yambi - ${sale._id}</title>
+<style>${RESPONSIVE_RECEIPT_CSS}</style>
+</head>
+<body>
+  <div class="receipt">
+    <h1>Yambi</h1>
+    <div class="sub">${dateStr}</div>
+    <div class="row"><span>${t('item_name')}</span><strong>${sale.item_name || sale.item_id}</strong></div>
+    <div class="row"><span>${t('quantity')}</span><span class="mono">x${sale.quantity}</span></div>
+    <div class="row"><span>${t('selling_price')}</span><span class="mono">${sale.unit_price.toLocaleString()} ${currency}</span></div>
+    ${sale.discount ? `<div class="row"><span>${t('discount')}</span><span class="mono">-${sale.discount.toLocaleString()} ${currency}</span></div>` : ''}
+    <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
+    ${sale.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><strong>${sale.buyer_name}</strong></div>` : ''}
+    ${sale.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${sale.buyer_phone}</span></div>` : ''}
+    <div class="row total"><span>${t('total_amount')}</span><span class="mono">${sale.total_price.toLocaleString()} ${currency}</span></div>
+    ${
+      paymentSummary && !paymentSummary.isPaid
+        ? `<div class="row"><span>${t('amount_paid')}</span><span class="mono">${paymentSummary.paidAmount.toLocaleString()} ${currency}</span></div>
+           <div class="row"><span>${t('remaining_balance')}</span><strong class="mono">${paymentSummary.remainingAmount.toLocaleString()} ${currency}</strong></div>`
+        : ''
+    }
+    <div class="sub mono" style="margin-top:12px;">${sale._id}</div>
+  </div>
+</body>
+</html>`;
+
+    await printReceiptSmart(
+      printerConfig,
+      {
         title: 'Yambi',
         receipt_number: sale._id.slice(-8).toUpperCase(),
         date_str: dateStr,
@@ -219,54 +253,9 @@ export const SaleDetailModal = ({
         ],
         totals,
         footer: 'Yambi',
-      });
-      if (res.ok) return;
-    }
-
-    const receiptHtml = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<title>Yambi - ${sale._id}</title>
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px; color: #111; max-width: 340px; margin: 0 auto; }
-  h1 { font-size: 18px; margin: 0 0 4px; text-align: center; }
-  .sub { font-size: 12px; color: #666; text-align: center; margin-bottom: 16px; }
-  .row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px dashed #ddd; }
-  .total { font-size: 16px; font-weight: 700; border-bottom: none; padding-top: 10px; }
-  .mono { font-family: monospace; }
-</style>
-</head>
-<body>
-  <h1>Yambi</h1>
-  <div class="sub">${dateStr}</div>
-  <div class="row"><span>${t('item_name')}</span><strong>${sale.item_name || sale.item_id}</strong></div>
-  <div class="row"><span>${t('quantity')}</span><span class="mono">x${sale.quantity}</span></div>
-  <div class="row"><span>${t('selling_price')}</span><span class="mono">${sale.unit_price.toLocaleString()} ${currency}</span></div>
-  ${sale.discount ? `<div class="row"><span>${t('discount')}</span><span class="mono">-${sale.discount.toLocaleString()} ${currency}</span></div>` : ''}
-  <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
-  ${sale.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><span>${sale.buyer_name}</span></div>` : ''}
-  ${sale.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${sale.buyer_phone}</span></div>` : ''}
-  <div class="row total"><span>${t('total_amount')}</span><span class="mono">${sale.total_price.toLocaleString()} ${currency}</span></div>
-  ${
-    paymentSummary && !paymentSummary.isPaid
-      ? `<div class="row"><span>${t('amount_paid')}</span><span class="mono">${paymentSummary.paidAmount.toLocaleString()} ${currency}</span></div>
-         <div class="row"><span>${t('remaining_balance')}</span><strong class="mono">${paymentSummary.remainingAmount.toLocaleString()} ${currency}</strong></div>`
-      : ''
-  }
-  <div class="sub mono" style="margin-top:16px;">${sale._id}</div>
-  <script>window.onload = function(){ window.print(); };</script>
-</body>
-</html>`;
-
-    const win = window.open('', '_blank', 'width=420,height=600');
-    if (win) {
-      win.document.open();
-      win.document.write(receiptHtml);
-      win.document.close();
-    } else {
-      window.print();
-    }
+      },
+      receiptHtml
+    );
   };
 
   const handleDelete = async () => {

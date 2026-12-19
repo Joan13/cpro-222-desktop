@@ -31,7 +31,10 @@ import {
   type SalePaymentRow,
 } from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
-import { printEscPosReceipt } from '../../services/nativeDesktopService';
+import {
+  printReceiptSmart,
+  RESPONSIVE_RECEIPT_CSS,
+} from '../../services/printService';
 import { useAppSelector } from '../../store/app/hooks';
 import {
   defaultThermalPrinterConfig,
@@ -257,27 +260,82 @@ export const GroupedReceiptDetailModal = ({
       PAYMENT_LABEL_KEY[(receipt.payment_method || 'cash').toLowerCase()] || 'cash'
     );
 
-    // If ESC/POS thermal printer is enabled in Settings, print directly via Rust
-    if (printerConfig.enabled) {
-      const totals: Array<{ label: string; value: string }> = Object.entries(
-        receipt.totalsMap
-      ).map(([cur, amt]) => ({
-        label: `${t('total_amount')} (${cur})`,
-        value: `${amt.toLocaleString()} ${cur}`,
-      }));
-      if (!groupedPaymentStats.isFullyPaid) {
-        for (const [cur, rem] of Object.entries(
-          groupedPaymentStats.remainingByCurrency
-        )) {
-          if (rem > 0.009) {
-            totals.push({
-              label: `${t('remaining_balance')} (${cur})`,
-              value: `${rem.toLocaleString()} ${cur}`,
-            });
-          }
+    const totals: Array<{ label: string; value: string }> = Object.entries(
+      receipt.totalsMap
+    ).map(([cur, amt]) => ({
+      label: `${t('total_amount')} (${cur})`,
+      value: `${amt.toLocaleString()} ${cur}`,
+    }));
+    if (!groupedPaymentStats.isFullyPaid) {
+      for (const [cur, rem] of Object.entries(
+        groupedPaymentStats.remainingByCurrency
+      )) {
+        if (rem > 0.009) {
+          totals.push({
+            label: `${t('remaining_balance')} (${cur})`,
+            value: `${rem.toLocaleString()} ${cur}`,
+          });
         }
       }
-      const res = await printEscPosReceipt(printerConfig, {
+    }
+
+    const itemRowsHtml = receipt.sales
+      .map((s) => {
+        const cur = renderCurrency(s.currency);
+        return `<tr>
+          <td>
+            <strong>${s.item_name || s.item_id}</strong><br/>
+            <span style="font-size:11px;color:#666;">${s.quantity} x ${s.unit_price.toLocaleString()} ${cur}</span>
+          </td>
+          <td style="text-align:right;" class="mono">
+            <strong>${s.total_price.toLocaleString()} ${cur}</strong>
+          </td>
+        </tr>`;
+      })
+      .join('');
+
+    const totalsHtml = Object.entries(receipt.totalsMap)
+      .map(
+        ([cur, amt]) =>
+          `<div class="row total"><span>${t('total_amount')} (${cur})</span><span class="mono">${amt.toLocaleString()} ${cur}</span></div>`
+      )
+      .join('');
+
+    const unpaidHtml = !groupedPaymentStats.isFullyPaid
+      ? Object.entries(groupedPaymentStats.remainingByCurrency)
+          .filter(([, rem]) => rem > 0.009)
+          .map(
+            ([cur, rem]) =>
+              `<div class="row"><span>${t('remaining_balance')} (${cur})</span><strong class="mono">${rem.toLocaleString()} ${cur}</strong></div>`
+          )
+          .join('')
+      : '';
+
+    const html = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Yambi - ${receipt.receipt_number || receipt._id}</title>
+<style>${RESPONSIVE_RECEIPT_CSS}</style>
+</head>
+<body>
+  <div class="receipt">
+    <h1>Yambi</h1>
+    <div class="sub mono"><strong>${receipt.receipt_number || receipt._id}</strong></div>
+    <div class="sub">${dateStr}</div>
+    ${receipt.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><strong>${receipt.buyer_name}</strong></div>` : ''}
+    ${receipt.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${receipt.buyer_phone}</span></div>` : ''}
+    <table>${itemRowsHtml}</table>
+    <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
+    ${totalsHtml}
+    ${unpaidHtml}
+  </div>
+</body>
+</html>`;
+
+    await printReceiptSmart(
+      printerConfig,
+      {
         title: 'Yambi',
         receipt_number: receipt.receipt_number || receipt._id.slice(-8),
         date_str: dateStr,
@@ -294,69 +352,9 @@ export const GroupedReceiptDetailModal = ({
         }),
         totals,
         footer: 'Yambi',
-      });
-      if (res.ok) return;
-    }
-
-    const itemRowsHtml = receipt.sales
-      .map((s) => {
-        const cur = renderCurrency(s.currency);
-        return `<tr>
-          <td style="padding:6px 0;border-bottom:1px dashed #ddd;">
-            <strong>${s.item_name || s.item_id}</strong><br/>
-            <span style="font-size:11px;color:#666;">${s.quantity} x ${s.unit_price.toLocaleString()} ${cur}</span>
-          </td>
-          <td style="padding:6px 0;border-bottom:1px dashed #ddd;text-align:right;font-family:monospace;font-weight:600;">
-            ${s.total_price.toLocaleString()} ${cur}
-          </td>
-        </tr>`;
-      })
-      .join('');
-
-    const totalsHtml = Object.entries(receipt.totalsMap)
-      .map(
-        ([cur, amt]) =>
-          `<div class="row total"><span>${t('total_amount')} (${cur})</span><span class="mono">${amt.toLocaleString()} ${cur}</span></div>`
-      )
-      .join('');
-
-    const html = `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<title>Yambi - ${receipt.receipt_number || receipt._id}</title>
-<style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; color: #111; max-width: 340px; margin: 0 auto; }
-  h1 { font-size: 18px; margin: 0 0 2px; text-align: center; }
-  .sub { font-size: 12px; color: #666; text-align: center; margin-bottom: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
-  .row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; }
-  .total { font-size: 15px; font-weight: 700; border-top: 1px solid #222; padding-top: 8px; margin-top: 4px; }
-  .mono { font-family: monospace; }
-</style>
-</head>
-<body>
-  <h1>Yambi</h1>
-  <div class="sub mono">${receipt.receipt_number || receipt._id}</div>
-  <div class="sub">${dateStr}</div>
-  <table>${itemRowsHtml}</table>
-  ${receipt.discount_percentage ? `<div class="row"><span>${t('discount')}</span><span class="mono">-${receipt.discount_percentage}%</span></div>` : ''}
-  <div class="row"><span>${t('payment_type')}</span><span>${payLabel}</span></div>
-  ${receipt.buyer_name ? `<div class="row"><span>${t('buyer_name')}</span><span>${receipt.buyer_name}</span></div>` : ''}
-  ${receipt.buyer_phone ? `<div class="row"><span>${t('buyer_phone')}</span><span class="mono">${receipt.buyer_phone}</span></div>` : ''}
-  ${totalsHtml}
-  <script>window.onload = function(){ window.print(); };</script>
-</body>
-</html>`;
-
-    const win = window.open('', '_blank', 'width=420,height=640');
-    if (win) {
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
-    } else {
-      window.print();
-    }
+      },
+      html
+    );
   };
 
   const handleDelete = async () => {

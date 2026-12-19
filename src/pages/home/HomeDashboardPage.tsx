@@ -5,11 +5,13 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
+  Coins,
   Package,
   Receipt,
   RefreshCw,
   ShoppingBag,
   ShoppingCart,
+  TrendingDown,
   TrendingUp,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +29,7 @@ import {
   EMPTY_DASHBOARD_SUMMARY,
   getBusinessesFromSqlite,
   getDashboardSummaryFromSqlite,
+  type DashboardPeriod,
   type DashboardSummary,
 } from '../../db/repositories/businessRepo';
 import { resolveLanguageCode, SUPPORTED_LANGUAGES } from '../../lang/languages';
@@ -40,6 +43,13 @@ import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TSale } from '../../types/types';
 
+const PERIODS: Array<{ id: DashboardPeriod; labelKey: string }> = [
+  { id: 'today', labelKey: 'today' },
+  { id: '7d', labelKey: 'weekly' },
+  { id: '30d', labelKey: 'monthly' },
+  { id: 'all', labelKey: 'all_time' },
+];
+
 export const HomeDashboardPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
@@ -47,6 +57,7 @@ export const HomeDashboardPage = () => {
   const { activeBusinessId, activeSalesPointId, langApp } =
     useAppSelector(selectPersistedApp);
 
+  const [period, setPeriod] = useState<DashboardPeriod>('today');
   const [summary, setSummary] = useState<DashboardSummary>(EMPTY_DASHBOARD_SUMMARY);
   const [selectedSale, setSelectedSale] = useState<TSale | null>(null);
   const [businessName, setBusinessName] = useState<string>('');
@@ -74,13 +85,14 @@ export const HomeDashboardPage = () => {
       const data = await getDashboardSummaryFromSqlite(
         activeBiz?._id || activeBusinessId,
         activeSalesPointId,
-        activeBiz?.business_currency || 'USD'
+        activeBiz?.business_currency || 'USD',
+        period
       );
       setSummary(data);
     } finally {
       setLoading(false);
     }
-  }, [activeBusinessId, activeSalesPointId]);
+  }, [activeBusinessId, activeSalesPointId, period]);
 
   useEffect(() => {
     void loadDashboard();
@@ -91,19 +103,11 @@ export const HomeDashboardPage = () => {
     dispatch(setActiveBusinessSection(section));
   };
 
-  const kpiCards = [
-    {
-      id: 'revenue',
-      label: `${t('today')} · ${t('revenue')}`,
-      value: `${summary.todayRevenue.toLocaleString()} ${summary.currency}`,
-      icon: TrendingUp,
-      accent: 'var(--yambi-success)',
-      onClick: () => navigateBusiness('reports'),
-    },
+  const countCards = [
     {
       id: 'sales',
-      label: `${t('today')} · ${t('sales')}`,
-      value: String(summary.todaySalesCount),
+      label: t('sales'),
+      value: String(summary.periodSalesCount),
       icon: Receipt,
       accent: 'var(--yambi-accent)',
       onClick: () => navigateBusiness('sales'),
@@ -115,6 +119,14 @@ export const HomeDashboardPage = () => {
       icon: Package,
       accent: 'var(--yambi-accent-2)',
       onClick: () => navigateBusiness('articles'),
+    },
+    {
+      id: 'reservations',
+      label: t('reservations'),
+      value: String(summary.pendingReservationsCount),
+      icon: ShoppingBag,
+      accent: 'var(--yambi-btn-bg)',
+      onClick: () => navigateBusiness('reservations'),
     },
     {
       id: 'alerts',
@@ -129,57 +141,260 @@ export const HomeDashboardPage = () => {
   return (
     <div className="flex flex-col gap-6">
       {/* Hero Greeting Banner */}
-      <YambiCard padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <YambiText
-              as="h2"
-              size="homeTitle"
-              bold
-              text={`${t('welcome')}, ${user.user_names || 'Yambi'}`}
-            />
-            {businessName && (
-              <YambiBadge tone="primary">{businessName}</YambiBadge>
-            )}
+      <YambiCard padding="lg" className="flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <YambiText
+                as="h2"
+                size="homeTitle"
+                bold
+                text={`${t('welcome')}, ${user.user_names || 'Yambi'}`}
+              />
+              {businessName && (
+                <YambiBadge tone="primary">{businessName}</YambiBadge>
+              )}
+            </div>
+            <TextSmallYambi text={formattedToday} />
           </div>
-          <TextSmallYambi text={formattedToday} />
+
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadDashboard()}
+              loading={loading}
+            >
+              {!loading && <RefreshCw className="w-3.5 h-3.5" />}
+              <span>{t('refresh')}</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigateBusiness('articles')}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>{t('articles')}</span>
+            </Button>
+            <Button size="sm" onClick={() => navigateBusiness('pos')}>
+              <ShoppingCart className="w-3.5 h-3.5" />
+              <span>{t('new_sale')}</span>
+            </Button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        {/* Period Filter */}
+        <div
+          className="flex items-center justify-between gap-3 flex-wrap pt-3 border-t"
+          style={{ borderColor: 'var(--yambi-border)' }}
+        >
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {PERIODS.map((p) => (
+              <Button
+                key={p.id}
+                type="button"
+                size="sm"
+                variant={period === p.id ? 'default' : 'secondary'}
+                onClick={() => setPeriod(p.id)}
+              >
+                {t(p.labelKey)}
+              </Button>
+            ))}
+          </div>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            onClick={() => void loadDashboard()}
-            loading={loading}
+            onClick={() => navigateBusiness('reports')}
           >
-            {!loading && <RefreshCw className="w-3.5 h-3.5" />}
-            <span>{t('refresh')}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigateBusiness('articles')}
-          >
-            <Package className="w-3.5 h-3.5" />
-            <span>{t('articles')}</span>
-          </Button>
-          <Button size="sm" onClick={() => navigateBusiness('pos')}>
-            <ShoppingCart className="w-3.5 h-3.5" />
-            <span>{t('new_sale')}</span>
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>{t('report')}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </Button>
         </div>
       </YambiCard>
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpiCards.map((card, index) => {
+      {/* Per-Currency Financial Overview (strictly separated by currency, matching Yambi Mobile) */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <Coins className="w-4 h-4" style={{ color: 'var(--yambi-accent)' }} />
+          <TextBigYambi bold text={t('business_overview')} />
+        </div>
+
+        {summary.currencyStats.length === 0 ? (
+          <YambiCard padding="md" className="flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-0.5">
+              <YambiText
+                size="normal"
+                bold
+                className="font-mono"
+                text={`0 ${summary.currency}`}
+              />
+              <TextSmallYambi text={t('sales')} />
+            </div>
+            <Button size="sm" onClick={() => navigateBusiness('pos')}>
+              <ShoppingCart className="w-3.5 h-3.5" />
+              <span>{t('new_sale')}</span>
+            </Button>
+          </YambiCard>
+        ) : (
+          <div
+            className={`grid grid-cols-1 ${
+              summary.currencyStats.length > 1 ? 'xl:grid-cols-2' : ''
+            } gap-4`}
+          >
+            {summary.currencyStats.map((stat, idx) => {
+              const profitPositive = stat.profit >= 0;
+              return (
+                <motion.div
+                  key={stat.currency}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.05, duration: 0.22 }}
+                >
+                  <YambiCard className="flex flex-col gap-4 h-full">
+                    {/* Currency Card Header */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="w-9 h-9 rounded-xl flex items-center justify-center font-mono font-bold text-xs"
+                          style={{
+                            backgroundColor: 'var(--yambi-like-border)',
+                            color: 'var(--yambi-btn-bg)',
+                          }}
+                        >
+                          {stat.currency}
+                        </div>
+                        <div className="flex flex-col">
+                          <YambiText
+                            size="big"
+                            bold
+                            className="font-mono"
+                            text={stat.currency}
+                          />
+                          <TextSmallYambi
+                            text={`${stat.salesCount} ${t('sales')} · ${stat.itemsSold} ${t('articles')}`}
+                          />
+                        </div>
+                      </div>
+
+                      <YambiBadge tone={profitPositive ? 'success' : 'error'}>
+                        {profitPositive ? '+' : ''}
+                        {stat.profitPct}%
+                      </YambiBadge>
+                    </div>
+
+                    {/* Revenue / Cost / Profit Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div
+                        className="rounded-xl p-3 border flex flex-col gap-0.5"
+                        style={{
+                          backgroundColor: 'var(--yambi-bg)',
+                          borderColor: 'var(--yambi-border)',
+                        }}
+                      >
+                        <TextSmallYambi text={t('revenue')} />
+                        <YambiText
+                          size="big"
+                          bold
+                          className="font-mono"
+                          text={`${stat.revenue.toLocaleString()} ${stat.currency}`}
+                        />
+                      </div>
+
+                      <div
+                        className="rounded-xl p-3 border flex flex-col gap-0.5"
+                        style={{
+                          backgroundColor: 'var(--yambi-bg)',
+                          borderColor: 'var(--yambi-border)',
+                        }}
+                      >
+                        <TextSmallYambi text={t('total_cost_price')} />
+                        <YambiText
+                          size="big"
+                          bold
+                          color="gray"
+                          className="font-mono"
+                          text={`${stat.cost.toLocaleString()} ${stat.currency}`}
+                        />
+                      </div>
+
+                      <div
+                        className="rounded-xl p-3 border flex flex-col gap-0.5"
+                        style={{
+                          backgroundColor: 'var(--yambi-bg)',
+                          borderColor: profitPositive
+                            ? 'var(--yambi-success)'
+                            : 'var(--yambi-error)',
+                        }}
+                      >
+                        <div className="flex items-center gap-1">
+                          {profitPositive ? (
+                            <TrendingUp
+                              className="w-3.5 h-3.5"
+                              style={{ color: 'var(--yambi-success)' }}
+                            />
+                          ) : (
+                            <TrendingDown
+                              className="w-3.5 h-3.5"
+                              style={{ color: 'var(--yambi-error)' }}
+                            />
+                          )}
+                          <TextSmallYambi text={t('total_profit')} />
+                        </div>
+                        <YambiText
+                          size="big"
+                          bold
+                          color={profitPositive ? 'success' : 'error'}
+                          className="font-mono"
+                          text={`${stat.profit.toLocaleString()} ${stat.currency}`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Expenses & Outstanding Debts Strip */}
+                    <div
+                      className="flex items-center justify-between gap-4 flex-wrap pt-2.5 border-t"
+                      style={{ borderColor: 'var(--yambi-border)' }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <TextSmallYambi text={`${t('expenses')}:`} />
+                        <YambiText
+                          size="small"
+                          bold
+                          color={stat.expenses > 0 ? 'error' : 'gray'}
+                          className="font-mono"
+                          text={`${stat.expenses.toLocaleString()} ${stat.currency}`}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <TextSmallYambi text={`${t('outstanding_debts')}:`} />
+                        <YambiText
+                          size="small"
+                          bold
+                          color={stat.outstandingDebts > 0 ? 'error' : 'success'}
+                          className="font-mono"
+                          text={`${stat.outstandingDebts.toLocaleString()} ${stat.currency}`}
+                        />
+                      </div>
+                    </div>
+                  </YambiCard>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Operational Count KPIs (Currency-Agnostic) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {countCards.map((card, index) => {
           const Icon = card.icon;
           return (
             <motion.div
               key={card.id}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05, duration: 0.22 }}
+              transition={{ delay: index * 0.04, duration: 0.22 }}
             >
               <YambiCard
                 interactive
@@ -251,7 +466,7 @@ export const HomeDashboardPage = () => {
           )}
         </YambiCard>
 
-        {/* Right Column: Low Stock + Quick Actions (future home for Chat/Events widgets) */}
+        {/* Right Column: Low Stock + Quick Actions */}
         <div className="flex flex-col gap-5">
           <YambiCard className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
@@ -310,6 +525,7 @@ export const HomeDashboardPage = () => {
           </YambiCard>
         </div>
       </div>
+
       <SaleDetailModal
         sale={selectedSale}
         onClose={() => setSelectedSale(null)}
