@@ -3495,5 +3495,14 @@
   "confirm_action": "Confirmer",
   "deleted": "Supprimé",
   "net_profit": "Bénéfice net",
-  "exported_to": "Exporté vers"
+  "exported_to": "Exporté vers",
+  "catalogs": "Catalogues",
+  "subscribers": "Abonnés",
+  "copied": "Copié",
+  "upgrade": "Passer au niveau supérieur",
+  "plan_limit_reached": "Limite de votre plan actuel atteinte",
+  "access_revoked": "Votre accès à cette entreprise a été révoqué",
+  "upload_photo": "Ajouter une photo",
+  "download_qr": "Télécharger le QR Code",
+  "days_remaining": "jours restants"
 }

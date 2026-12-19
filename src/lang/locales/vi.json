@@ -3495,5 +3495,14 @@
   "confirm_action": "Xác nhận",
   "deleted": "Đã xóa",
   "net_profit": "Lợi nhuận ròng",
-  "exported_to": "Đã xuất tới"
+  "exported_to": "Đã xuất tới",
+  "catalogs": "Danh mục",
+  "subscribers": "Người đăng ký",
+  "copied": "Đã sao chép",
+  "upgrade": "Nâng cấp gói",
+  "plan_limit_reached": "Đã đạt giới hạn gói hiện tại",
+  "access_revoked": "Quyền truy cập doanh nghiệp này của bạn đã bị thu hồi",
+  "upload_photo": "Tải ảnh lên",
+  "download_qr": "Tải mã QR",
+  "days_remaining": "ngày còn lại"
 }

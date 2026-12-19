@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Building2, ChevronDown, MapPin, Plus, RefreshCw, X } from 'lucide-react';
+import { Building2, ChevronDown, Crown, Lock, MapPin, Plus, RefreshCw, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BusinessRowCard } from '../../components/lists';
 import { Button } from '../../components/ui/button';
@@ -27,10 +27,18 @@ import {
 } from '../../db/repositories/businessRepo';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
 import {
+  setActiveBusinessSection,
+  setActiveModule,
+} from '../../store/reducers/appSlice';
+import {
   selectPersistedApp,
   setActiveBusinessId,
   setActiveSalesPointId,
 } from '../../store/reducers/persistedAppSlice';
+import {
+  getBusinessPlanLimits,
+  getUnlockedSalesPointIds,
+} from '../../utils/subscriptionRules';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TBusiness, TSellsPoint } from '../../types/types';
 
@@ -38,8 +46,12 @@ export const BusinessesPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectUser);
-  const { activeBusinessId, activeSalesPointId } =
+  const { activeBusinessId, activeSalesPointId, business_subscriptions } =
     useAppSelector(selectPersistedApp);
+  const planInfo = getBusinessPlanLimits(
+    activeBusinessId,
+    business_subscriptions || []
+  );
 
   const [businesses, setBusinesses] = useState<TBusiness[]>([]);
   const [spCounts, setSpCounts] = useState<Record<string, number>>({});
@@ -200,52 +212,94 @@ export const BusinessesPage = () => {
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4" style={{ color: 'var(--yambi-accent)' }} />
               <TextBigYambi bold text={t('sells_points')} />
-              <YambiBadge tone="default">{activeSellsPoints.length}</YambiBadge>
+              <YambiBadge
+                tone={
+                  activeSellsPoints.length >= planInfo.plan.maxPointsOfSale
+                    ? 'error'
+                    : 'default'
+                }
+              >
+                {activeSellsPoints.length}/{planInfo.plan.maxPointsOfSale}
+              </YambiBadge>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSpModalOpen(true)}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t('add')}</span>
-            </Button>
+            {activeSellsPoints.length >= planInfo.plan.maxPointsOfSale ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="border-[var(--yambi-error)] text-[var(--yambi-error)]"
+                onClick={() => {
+                  dispatch(setActiveModule('business'));
+                  dispatch(setActiveBusinessSection('subscriptions'));
+                }}
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>{t('upgrade')}</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSpModalOpen(true)}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('add')}</span>
+              </Button>
+            )}
           </div>
 
           {activeSellsPoints.length === 0 ? (
             <TextSmallYambi text={t('sells_points')} />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {activeSellsPoints.map((sp) => {
-                const selected = sp._id === activeSalesPointId;
-                return (
-                  <YambiCard
-                    key={sp._id}
-                    padding="sm"
-                    interactive
-                    onClick={() => dispatch(setActiveSalesPointId(sp._id))}
-                    style={{
-                      borderColor: selected
-                        ? 'var(--yambi-btn-bg)'
-                        : 'var(--yambi-border)',
-                    }}
-                  >
-                    <YambiText
-                      size="normal"
-                      bold
-                      text={sp.sells_point_name}
-                      numberLines={1}
-                    />
-                    {sp.sells_point_address && (
-                      <TextSmallYambi
-                        text={sp.sells_point_address}
-                        numberLines={1}
-                      />
-                    )}
-                  </YambiCard>
+              {(() => {
+                const unlockedSpIds = getUnlockedSalesPointIds(
+                  activeSellsPoints,
+                  planInfo.plan.maxPointsOfSale
                 );
-              })}
+                return activeSellsPoints.map((sp) => {
+                  const selected = sp._id === activeSalesPointId;
+                  const isLocked = !unlockedSpIds.has(sp._id);
+                  return (
+                    <YambiCard
+                      key={sp._id}
+                      padding="sm"
+                      interactive={!isLocked}
+                      onClick={() => {
+                        if (!isLocked) dispatch(setActiveSalesPointId(sp._id));
+                      }}
+                      className={isLocked ? 'opacity-55 cursor-not-allowed' : ''}
+                      style={{
+                        borderColor: selected
+                          ? 'var(--yambi-btn-bg)'
+                          : 'var(--yambi-border)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <YambiText
+                          size="normal"
+                          bold
+                          text={sp.sells_point_name}
+                          numberLines={1}
+                        />
+                        {isLocked && (
+                          <Lock
+                            className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: 'var(--yambi-error)' }}
+                          />
+                        )}
+                      </div>
+                      {sp.sells_point_address && (
+                        <TextSmallYambi
+                          text={sp.sells_point_address}
+                          numberLines={1}
+                        />
+                      )}
+                    </YambiCard>
+                  );
+                });
+              })()}
             </div>
           )}
         </YambiCard>

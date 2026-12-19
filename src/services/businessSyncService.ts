@@ -1,6 +1,9 @@
 import apiClient from './api';
 import { getDb } from '../db/client';
 import { upsertGroupedTransactionsInSqlite } from '../db/repositories/groupedTransactionsRepo';
+import store from '../store/app/store';
+import { setBusinessSubscriptions } from '../store/reducers/persistedAppSlice';
+import { normalizeSubscriptionRecord } from '../utils/subscriptionRules';
 
 const parseNumericPrice = (val: unknown): number => {
   if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
@@ -182,6 +185,19 @@ export const syncAllBusinessDataFromServer = async (
     )
       ? res.data.grouped_transactions
       : [];
+    const businessSubscriptions: Record<string, unknown>[] = Array.isArray(
+      res.data.business_subscriptions
+    )
+      ? res.data.business_subscriptions
+      : [];
+
+    if (businessSubscriptions.length > 0) {
+      store.dispatch(
+        setBusinessSubscriptions(
+          businessSubscriptions.map((sub) => normalizeSubscriptionRecord(sub))
+        )
+      );
+    }
 
     for (const b of businesses) {
       if (parseInt(String(b.business_active ?? 1), 10) === 2) continue;

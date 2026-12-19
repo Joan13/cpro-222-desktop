@@ -3495,5 +3495,14 @@
   "confirm_action": "确认",
   "deleted": "已删除",
   "net_profit": "净利润",
-  "exported_to": "已导出至"
+  "exported_to": "已导出至",
+  "catalogs": "目录",
+  "subscribers": "订阅者",
+  "copied": "已复制",
+  "upgrade": "升级套餐",
+  "plan_limit_reached": "已达到当前套餐上限",
+  "access_revoked": "您对此企业的访问权限已被撤销",
+  "upload_photo": "上传照片",
+  "download_qr": "下载二维码",
+  "days_remaining": "天剩余"
 }

@@ -101,8 +101,24 @@ export interface TBusinessBadge {
 }
 
 export interface TBusinessSubscription {
+  _id?: string;
   business_id: string;
-  status: string;
+  phone_number?: string;
+  amount?: number;
+  currency?: string;
+  subscription_plan: number; // 0=Free, 1=Basic, 2=Premium X, 3=Ultimate
+  subscription_type?: number;
+  payment_type?: number;
+  payment_status: number; // 1=success, 0=pending, 2=failed
+  subscription_start_date?: string;
+  subscription_end_date?: string;
+  plan_name?: string;
+  is_active?: boolean;
+  is_expired?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  /** Legacy fields kept optional for backward compatibility */
+  status?: string;
   expires_at?: string;
 }
 

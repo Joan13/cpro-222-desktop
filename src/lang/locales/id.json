@@ -3495,5 +3495,14 @@
   "confirm_action": "Konfirmasi",
   "deleted": "Dihapus",
   "net_profit": "Laba Bersih",
-  "exported_to": "Diekspor ke"
+  "exported_to": "Diekspor ke",
+  "catalogs": "Katalog",
+  "subscribers": "Pelanggan",
+  "copied": "Disalin",
+  "upgrade": "Tingkatkan paket",
+  "plan_limit_reached": "Batas paket saat ini tercapai",
+  "access_revoked": "Akses Anda ke bisnis ini telah dicabut",
+  "upload_photo": "Unggah foto",
+  "download_qr": "Unduh kode QR",
+  "days_remaining": "hari tersisa"
 }

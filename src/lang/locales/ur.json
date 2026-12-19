@@ -3495,5 +3495,14 @@
   "confirm_action": "تصدیق کریں",
   "deleted": "حذف شدہ",
   "net_profit": "خالص منافع",
-  "exported_to": "برآمد کیا گیا"
+  "exported_to": "برآمد کیا گیا",
+  "catalogs": "کیٹلاگ",
+  "subscribers": "سبسکرائبرز",
+  "copied": "کاپی ہو گیا",
+  "upgrade": "پلان اپ گریڈ کریں",
+  "plan_limit_reached": "موجودہ پلان کی حد پوری ہو گئی",
+  "access_revoked": "اس کاروبار تک آپ کی رسائی منسوخ کر دی گئی ہے",
+  "upload_photo": "تصویر اپ لوڈ کریں",
+  "download_qr": "QR کوڈ ڈاؤن لوڈ کریں",
+  "days_remaining": "دن باقی"
 }

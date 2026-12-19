@@ -1,9 +1,11 @@
 import {
   BarChart3,
+  BookOpen,
   Briefcase,
   Building2,
   CalendarDays,
   ClipboardList,
+  Crown,
   Home,
   LayoutDashboard,
   MessageCircle,
@@ -95,8 +97,10 @@ export type BusinessSectionId =
   | 'reservations'
   | 'inventory'
   | 'expenses'
+  | 'catalogs'
   | 'staff'
   | 'reports'
+  | 'subscriptions'
   | 'businesses';
 
 export interface BusinessSectionDefinition {
@@ -114,7 +118,9 @@ export const BUSINESS_SECTIONS: BusinessSectionDefinition[] = [
   { id: 'reservations', labelKey: 'reservations', icon: ShoppingBag },
   { id: 'inventory', labelKey: 'inventory_movement', icon: ClipboardList },
   { id: 'expenses', labelKey: 'expenses', icon: TrendingDown },
+  { id: 'catalogs', labelKey: 'catalogs', icon: BookOpen },
   { id: 'staff', labelKey: 'users', icon: Users },
   { id: 'reports', labelKey: 'stats', icon: BarChart3 },
+  { id: 'subscriptions', labelKey: 'subscription_plans', icon: Crown },
   { id: 'businesses', labelKey: 'businesses', icon: Building2 },
 ];

@@ -3495,5 +3495,14 @@
   "confirm_action": "ยืนยัน",
   "deleted": "ลบแล้ว",
   "net_profit": "กำไรสุทธิ",
-  "exported_to": "ส่งออกไปยัง"
+  "exported_to": "ส่งออกไปยัง",
+  "catalogs": "แคตตาล็อก",
+  "subscribers": "ผู้ติดตาม",
+  "copied": "คัดลอกแล้ว",
+  "upgrade": "อัปเกรดแผน",
+  "plan_limit_reached": "ถึงขีดจำกัดของแผนปัจจุบันแล้ว",
+  "access_revoked": "สิทธิ์การเข้าถึงธุรกิจนี้ของคุณถูกเพิกถอนแล้ว",
+  "upload_photo": "อัปโหลดรูปภาพ",
+  "download_qr": "ดาวน์โหลดคิวอาร์โค้ด",
+  "days_remaining": "วันที่เหลือ"
 }

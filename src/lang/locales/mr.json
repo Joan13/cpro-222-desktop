@@ -3495,5 +3495,14 @@
   "confirm_action": "पुष्टी करा",
   "deleted": "हटवले",
   "net_profit": "निव्वळ नफा",
-  "exported_to": "येथे निर्यात केले"
+  "exported_to": "येथे निर्यात केले",
+  "catalogs": "कॅटलॉग",
+  "subscribers": "सदस्य",
+  "copied": "कॉपी केले",
+  "upgrade": "प्लॅन अपग्रेड करा",
+  "plan_limit_reached": "सध्याच्या प्लॅनची मर्यादा पूर्ण झाली",
+  "access_revoked": "या व्यवसायातील तुमचा प्रवेश रद्द केला आहे",
+  "upload_photo": "फोटो अपलोड करा",
+  "download_qr": "QR कोड डाउनलोड करा",
+  "days_remaining": "दिवस बाकी"
 }

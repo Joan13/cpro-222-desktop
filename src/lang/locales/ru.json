@@ -3495,5 +3495,14 @@
   "confirm_action": "Подтвердить",
   "deleted": "Удалено",
   "net_profit": "Чистая прибыль",
-  "exported_to": "Экспортировано в"
+  "exported_to": "Экспортировано в",
+  "catalogs": "Каталоги",
+  "subscribers": "Подписчики",
+  "copied": "Скопировано",
+  "upgrade": "Улучшить план",
+  "plan_limit_reached": "Достигнут лимит текущего плана",
+  "access_revoked": "Ваш доступ к этому бизнесу отозван",
+  "upload_photo": "Загрузить фото",
+  "download_qr": "Скачать QR-код",
+  "days_remaining": "дн. осталось"
 }

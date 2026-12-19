@@ -3495,5 +3495,14 @@
   "confirm_action": "確認",
   "deleted": "削除済み",
   "net_profit": "純利益",
-  "exported_to": "エクスポート先"
+  "exported_to": "エクスポート先",
+  "catalogs": "カタログ",
+  "subscribers": "登録者",
+  "copied": "コピーしました",
+  "upgrade": "プランをアップグレード",
+  "plan_limit_reached": "現在のプランの上限に達しました",
+  "access_revoked": "このビジネスへのアクセスは取り消されました",
+  "upload_photo": "写真をアップロード",
+  "download_qr": "QRコードをダウンロード",
+  "days_remaining": "日残り"
 }

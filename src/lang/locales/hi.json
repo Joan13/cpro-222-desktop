@@ -3495,5 +3495,14 @@
   "confirm_action": "पुष्टि करें",
   "deleted": "हटाया गया",
   "net_profit": "शुद्ध लाभ",
-  "exported_to": "यहाँ निर्यात किया गया"
+  "exported_to": "यहाँ निर्यात किया गया",
+  "catalogs": "कैटलॉग",
+  "subscribers": "सब्सक्राइबर",
+  "copied": "कॉपी किया गया",
+  "upgrade": "प्लान अपग्रेड करें",
+  "plan_limit_reached": "वर्तमान प्लान की सीमा पूरी हो गई",
+  "access_revoked": "इस व्यवसाय तक आपकी पहुँच निरस्त कर दी गई है",
+  "upload_photo": "फ़ोटो अपलोड करें",
+  "download_qr": "QR कोड डाउनलोड करें",
+  "days_remaining": "दिन शेष"
 }

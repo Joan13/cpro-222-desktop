@@ -38,6 +38,10 @@ import {
 } from '../../components/ui/YambiText';
 import { renderCurrency } from '../../config/Constants';
 import { translateItemCategory } from '../../lang/categories';
+import {
+  getBusinessPlanLimits,
+  getUnlockedItemIds,
+} from '../../utils/subscriptionRules';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
@@ -73,8 +77,12 @@ export const PosCheckoutPage = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectUser);
   const { posCart, text_business_search, connected } = useAppSelector(selectApp);
-  const { activeBusinessId, activeSalesPointId } =
+  const { activeBusinessId, activeSalesPointId, business_subscriptions } =
     useAppSelector(selectPersistedApp);
+  const planInfo = useMemo(
+    () => getBusinessPlanLimits(activeBusinessId, business_subscriptions || []),
+    [activeBusinessId, business_subscriptions]
+  );
 
   const [articles, setArticles] = useState<PosArticleWithPrice[]>([]);
   const [businessCurrency, setBusinessCurrency] = useState('USD');
@@ -143,8 +151,14 @@ export const PosCheckoutPage = () => {
 
   const effectiveQuery = (localSearch || text_business_search).trim().toLowerCase();
 
+  const unlockedIds = useMemo(
+    () => getUnlockedItemIds(articles, planInfo.plan.maxArticles),
+    [articles, planInfo.plan.maxArticles]
+  );
+
   const filteredArticles = useMemo(() => {
     return articles.filter((a) => {
+      if (!unlockedIds.has(a._id)) return false;
       if (
         selectedCategory !== '__all__' &&
         a.item_category.trim() !== selectedCategory
@@ -161,7 +175,7 @@ export const PosCheckoutPage = () => {
         translatedCat.includes(effectiveQuery)
       );
     });
-  }, [articles, effectiveQuery, selectedCategory, t]);
+  }, [articles, effectiveQuery, selectedCategory, t, unlockedIds]);
 
   const handleAddArticle = useCallback(
     (article: PosArticleWithPrice, mode: 'retail' | 'wholesale' = defaultSaleMode) => {

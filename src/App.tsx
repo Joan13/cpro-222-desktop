@@ -16,6 +16,7 @@ import ReportsPage from './pages/business/ReportsPage';
 import ReservationsPage from './pages/business/ReservationsPage';
 import SalesHistoryPage from './pages/business/SalesHistoryPage';
 import StaffPage from './pages/business/StaffPage';
+import SubscriptionsPage from './pages/business/SubscriptionsPage';
 import HomeDashboardPage from './pages/home/HomeDashboardPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store/app/hooks';
@@ -97,6 +98,8 @@ const MainWorkspace = () => {
           return <StaffPage />;
         case 'reports':
           return <ReportsPage />;
+        case 'subscriptions':
+          return <SubscriptionsPage />;
         case 'businesses':
           return <BusinessesPage />;
         default:

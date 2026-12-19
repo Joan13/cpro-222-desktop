@@ -3495,5 +3495,14 @@
   "confirm_action": "تأیید",
   "deleted": "حذف شده",
   "net_profit": "سود خالص",
-  "exported_to": "صادر شد به"
+  "exported_to": "صادر شد به",
+  "catalogs": "کاتالوگ‌ها",
+  "subscribers": "مشترکین",
+  "copied": "کپی شد",
+  "upgrade": "ارتقای طرح",
+  "plan_limit_reached": "به سقف طرح فعلی رسیده‌اید",
+  "access_revoked": "دسترسی شما به این کسب‌وکار لغو شده است",
+  "upload_photo": "بارگذاری عکس",
+  "download_qr": "دانلود کد QR",
+  "days_remaining": "روز باقی‌مانده"
 }

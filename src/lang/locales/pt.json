@@ -3495,5 +3495,14 @@
   "confirm_action": "Confirmar",
   "deleted": "Excluído",
   "net_profit": "Lucro líquido",
-  "exported_to": "Exportado para"
+  "exported_to": "Exportado para",
+  "catalogs": "Catálogos",
+  "subscribers": "Assinantes",
+  "copied": "Copiado",
+  "upgrade": "Fazer upgrade",
+  "plan_limit_reached": "Limite do plano atual atingido",
+  "access_revoked": "Seu acesso a este negócio foi revogado",
+  "upload_photo": "Enviar foto",
+  "download_qr": "Baixar código QR",
+  "days_remaining": "dias restantes"
 }

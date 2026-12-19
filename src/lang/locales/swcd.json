@@ -3495,5 +3495,14 @@
   "confirm_action": "Thibitisha",
   "deleted": "Imefutwa",
   "net_profit": "Faida halisi",
-  "exported_to": "Imehamishwa kwa"
+  "exported_to": "Imehamishwa kwa",
+  "catalogs": "Katalogi",
+  "subscribers": "Wafuasi",
+  "copied": "Imenakiliwa",
+  "upgrade": "Pandisha mpango",
+  "plan_limit_reached": "Kikomo cha mpango wako kimefikiwa",
+  "access_revoked": "Ufikiaji wako wa biashara hii umesitishwa",
+  "upload_photo": "Pakia picha",
+  "download_qr": "Pakua msimbo wa QR",
+  "days_remaining": "siku zilizobaki"
 }

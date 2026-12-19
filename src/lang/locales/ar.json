@@ -3495,5 +3495,14 @@
   "confirm_action": "تأكيد",
   "deleted": "محذوف",
   "net_profit": "صافي الربح",
-  "exported_to": "تم التصدير إلى"
+  "exported_to": "تم التصدير إلى",
+  "catalogs": "الكتالوجات",
+  "subscribers": "المشتركون",
+  "copied": "تم النسخ",
+  "upgrade": "ترقية الخطة",
+  "plan_limit_reached": "تم بلوغ حد خطتك الحالية",
+  "access_revoked": "تم إلغاء الوصول إلى هذا النشاط التجاري",
+  "upload_photo": "رفع صورة",
+  "download_qr": "تنزيل رمز QR",
+  "days_remaining": "أيام متبقية"
 }

@@ -3495,5 +3495,14 @@
   "confirm_action": "Onayla",
   "deleted": "Silindi",
   "net_profit": "Net Kâr",
-  "exported_to": "Şuraya dışa aktarıldı"
+  "exported_to": "Şuraya dışa aktarıldı",
+  "catalogs": "Kataloglar",
+  "subscribers": "Aboneler",
+  "copied": "Kopyalandı",
+  "upgrade": "Planı yükselt",
+  "plan_limit_reached": "Mevcut plan limitine ulaşıldı",
+  "access_revoked": "Bu işletmeye erişiminiz iptal edildi",
+  "upload_photo": "Fotoğraf yükle",
+  "download_qr": "QR kodunu indir",
+  "days_remaining": "gün kaldı"
 }
