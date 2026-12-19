@@ -70,12 +70,12 @@ export const RevenueProfitAreaChart = ({
         >
           <defs>
             <linearGradient id={`revGrad-${safeId}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--yambi-btn-bg)" stopOpacity={0.35} />
-              <stop offset="95%" stopColor="var(--yambi-btn-bg)" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--yambi-accent)" stopOpacity={0.36} />
+              <stop offset="95%" stopColor="var(--yambi-accent)" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id={`profGrad-${safeId}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--yambi-success)" stopOpacity={0.32} />
-              <stop offset="95%" stopColor="var(--yambi-success)" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="var(--yambi-accent-2)" stopOpacity={0.34} />
+              <stop offset="95%" stopColor="var(--yambi-accent-2)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
           <CartesianGrid
@@ -115,7 +115,7 @@ export const RevenueProfitAreaChart = ({
           <Area
             type="monotone"
             dataKey="revenue"
-            stroke="var(--yambi-btn-bg)"
+            stroke="var(--yambi-accent)"
             strokeWidth={2.4}
             fill={`url(#revGrad-${safeId})`}
             activeDot={{ r: 5 }}
@@ -124,7 +124,7 @@ export const RevenueProfitAreaChart = ({
             <Area
               type="monotone"
               dataKey="profit"
-              stroke="var(--yambi-success)"
+              stroke="var(--yambi-accent-2)"
               strokeWidth={2.2}
               fill={`url(#profGrad-${safeId})`}
               activeDot={{ r: 4 }}
@@ -203,13 +203,13 @@ export const RevenueVsExpensesBarChart = ({
           />
           <Bar
             dataKey="revenue"
-            fill="var(--yambi-btn-bg)"
+            fill="var(--yambi-accent)"
             radius={[6, 6, 0, 0]}
             maxBarSize={32}
           />
           <Bar
             dataKey="expenses"
-            fill="var(--yambi-error)"
+            fill="var(--yambi-accent-3)"
             radius={[6, 6, 0, 0]}
             maxBarSize={32}
           />
@@ -232,10 +232,10 @@ interface PaymentMethodsDonutChartProps {
 }
 
 const PIE_COLORS = [
-  'var(--yambi-btn-bg)',
-  'var(--yambi-success)',
   'var(--yambi-accent)',
-  '#f59e0b',
+  'var(--yambi-accent-2)',
+  'var(--yambi-accent-3)',
+  'var(--yambi-success)',
   'var(--yambi-error)',
 ];
 

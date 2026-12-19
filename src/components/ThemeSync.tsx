@@ -79,7 +79,7 @@ export const ThemeSync = () => {
   // Connect Socket.IO & sync latest business data automatically when authenticated & online
   useEffect(() => {
     if (isAuthenticated && connected && user.user_id && user.user_id !== '0') {
-      connectSocket(user.user_id);
+      connectSocket(user.user_id, user.phone_number);
       if (user.phone_number) {
         void syncAllBusinessDataFromServer(user.phone_number);
       }

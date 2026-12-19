@@ -1,4 +1,4 @@
-import { renderCurrency } from '../../config/Constants';
+import { getCurrencyCodeFromLabel, renderCurrency } from '../../config/Constants';
 import apiClient from '../../services/api';
 import { flushSyncOutbox, refreshPendingOutboxBadge } from '../../services/syncEngine';
 import type {
@@ -601,7 +601,16 @@ export const deleteSaleOfflineFirst = async (
     );
   }
 
-  // Enqueue cancellation over Socket.IO (`newSales` with `sale_active: 2`)
+  // Enqueue cancellation over Socket.IO (`newSales` with `sale_active: 2`, full Mongoose schema)
+  let resolvedSalesPointId = (sale.sales_point_id || '').trim();
+  if (!resolvedSalesPointId) {
+    const spRows = await db.select<Array<{ _id: string }>>(
+      `SELECT _id FROM sells_points WHERE business_id = $1 AND active != 2 LIMIT 1`,
+      [sale.business_id]
+    );
+    resolvedSalesPointId = spRows[0]?._id || '';
+  }
+
   const cancelPayload = {
     phone_number: operatorPhone,
     items: [
@@ -609,10 +618,25 @@ export const deleteSaleOfflineFirst = async (
         _id: sale._id,
         item_id: sale.item_id,
         business_id: sale.business_id,
-        sales_point_id: sale.sales_point_id || '',
-        number: sale.quantity,
-        selling_price: sale.unit_price,
+        sales_point_id: resolvedSalesPointId,
+        sale_operator: sale.sale_operator || operatorPhone,
+        number: Number(sale.quantity) || 1,
+        cost_price: '0',
+        selling_price: String(sale.unit_price || 0),
+        delivery_price: '',
+        delivery_address: '',
+        delivery_time: '',
+        delivery_status: 0,
+        discount_price: sale.discount ? String(sale.discount) : '',
+        type_sale: Number(sale.type_sale) || 0,
+        buyer_name: sale.buyer_name || '',
+        buyer_phone: sale.buyer_phone || '',
+        currency: getCurrencyCodeFromLabel(sale.currency),
+        description: '',
+        agent_paid: '',
+        country: '',
         sale_active: 2,
+        createdAt: sale.createdAt || now,
         updatedAt: now,
       },
     ],

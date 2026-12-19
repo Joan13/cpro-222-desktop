@@ -4,6 +4,7 @@ import store from '../store/app/store';
 import { setSocketConnected } from '../store/reducers/appSlice';
 
 let socketInstance: Socket | null = null;
+let currentRoomIdentity: string | null = null;
 
 export const getSocket = (): Socket => {
   if (!socketInstance) {
@@ -19,6 +20,9 @@ export const getSocket = (): Socket => {
 
     socketInstance.on('connect', () => {
       store.dispatch(setSocketConnected(true));
+      if (currentRoomIdentity) {
+        socketInstance?.emit('assemble', currentRoomIdentity);
+      }
     });
 
     socketInstance.on('disconnect', () => {
@@ -33,18 +37,25 @@ export const getSocket = (): Socket => {
   return socketInstance;
 };
 
-export const connectSocket = (userId?: string): Socket => {
+export const connectSocket = (userId?: string, phoneNumber?: string): Socket => {
   const socket = getSocket();
+  const roomKey = phoneNumber?.trim() || userId?.trim() || '';
+  if (roomKey) {
+    currentRoomIdentity = roomKey;
+  }
   if (userId) {
     socket.auth = { user_id: userId };
   }
   if (!socket.connected) {
     socket.connect();
+  } else if (roomKey) {
+    socket.emit('assemble', roomKey);
   }
   return socket;
 };
 
 export const disconnectSocket = (): void => {
+  currentRoomIdentity = null;
   if (socketInstance) {
     socketInstance.disconnect();
     store.dispatch(setSocketConnected(false));

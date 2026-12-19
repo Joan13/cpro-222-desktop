@@ -1,4 +1,4 @@
-import { renderCurrency } from '../../config/Constants';
+import { getCurrencyCodeFromLabel, renderCurrency } from '../../config/Constants';
 import { getDb } from '../client';
 import { generateObjectId } from '../objectId';
 import type { TCartItem } from '../../types/types';
@@ -214,6 +214,24 @@ export const recordPosCheckoutOffline = async (
   const salesPayloadItems: Record<string, unknown>[] = [];
   const paymentsPayloadItems: Record<string, unknown>[] = [];
 
+  // Ensure sales_point_id is always resolved (required by backend Socket.mjs to broadcast salesChanged)
+  let resolvedSalesPointId = (input.salesPointId || '').trim();
+  let resolvedCountry = '';
+  if (db) {
+    if (!resolvedSalesPointId) {
+      const spRows = await db.select<Array<{ _id: string }>>(
+        `SELECT _id FROM sells_points WHERE business_id = $1 AND active != 2 LIMIT 1`,
+        [input.businessId]
+      );
+      resolvedSalesPointId = spRows[0]?._id || '';
+    }
+    const bizRows = await db.select<Array<{ business_country: string }>>(
+      `SELECT business_country FROM businesses WHERE _id = $1 LIMIT 1`,
+      [input.businessId]
+    );
+    resolvedCountry = bizRows[0]?.business_country || '';
+  }
+
   for (const item of input.items) {
     const saleId = generateObjectId();
     const paymentId = generateObjectId();
@@ -258,23 +276,28 @@ export const recordPosCheckoutOffline = async (
     saleIds.push(saleId);
     paymentIds.push(paymentId);
 
+    const lineCurrencyCode = getCurrencyCodeFromLabel(item.currency || input.currency);
     const mobileSalePayload = {
       _id: saleId,
       item_id: item.item_id,
       business_id: input.businessId,
-      sales_point_id: input.salesPointId || '',
-      number: item.quantity,
+      sales_point_id: resolvedSalesPointId,
+      number: Number(item.quantity) || 1,
       sale_operator: input.operatorPhone || input.operatorId,
-      cost_price: item.cost_price || 0,
-      selling_price: item.unit_price,
-      discount_price: lineDiscountValue,
+      cost_price: String(item.cost_price || 0),
+      selling_price: String(item.unit_price || 0),
+      delivery_price: '',
+      delivery_address: '',
+      delivery_time: '',
+      delivery_status: 0,
+      discount_price: lineDiscountValue > 0 ? String(lineDiscountValue) : '',
       type_sale: typeSale,
-      sale_mode: item.sale_mode,
       buyer_name: input.buyerName?.trim() || '',
       buyer_phone: input.buyerPhone?.trim() || '',
-      currency: item.currency || input.currency,
-      payment_method: input.paymentMethod,
+      currency: lineCurrencyCode,
+      description: '',
       agent_paid: agentPaid,
+      country: resolvedCountry,
       sale_active: 1,
       createdAt: now,
       updatedAt: now,
@@ -286,9 +309,9 @@ export const recordPosCheckoutOffline = async (
       reservation_id: '',
       item_id: item.item_id,
       business_id: input.businessId,
-      sales_point_id: input.salesPointId || '',
+      sales_point_id: resolvedSalesPointId,
       amount: String(paymentAmount),
-      currency: item.currency || input.currency,
+      currency: lineCurrencyCode,
       payment_method: paymentMethodCode,
       payment_status: paymentStatus,
       payment_details: JSON.stringify({
@@ -317,7 +340,7 @@ export const recordPosCheckoutOffline = async (
         [
           saleId,
           input.businessId,
-          input.salesPointId || '',
+          resolvedSalesPointId,
           item.item_id,
           item.item_name,
           item.quantity,
@@ -348,7 +371,7 @@ export const recordPosCheckoutOffline = async (
         [
           paymentId,
           input.businessId,
-          input.salesPointId || '',
+          resolvedSalesPointId,
           saleId,
           '',
           paymentAmount,
@@ -416,7 +439,7 @@ export const recordPosCheckoutOffline = async (
     _id: groupedTransactionId,
     receipt_number: receiptNumber,
     business_id: input.businessId,
-    sales_point_id: input.salesPointId || '',
+    sales_point_id: resolvedSalesPointId,
     transactions: JSON.stringify(saleIds),
     payments: JSON.stringify(paymentIds),
     totals_by_currency: JSON.stringify(totalsByCurrency),
