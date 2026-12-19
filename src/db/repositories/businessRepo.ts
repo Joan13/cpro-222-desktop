@@ -20,6 +20,14 @@ export interface CurrencyDashboardStat {
   itemsSold: number;
 }
 
+export interface DailyCurrencyPoint {
+  date: string;
+  revenue: number;
+  profit: number;
+  expenses: number;
+  salesCount: number;
+}
+
 export interface DashboardSummary {
   periodSalesCount: number;
   totalArticles: number;
@@ -28,6 +36,7 @@ export interface DashboardSummary {
   currency: string;
   availableCurrencies: string[];
   currencyStats: CurrencyDashboardStat[];
+  dailySeriesByCurrency: Record<string, DailyCurrencyPoint[]>;
   recentSales: TSale[];
   lowStockItems: TItem[];
 }
@@ -40,6 +49,7 @@ export const EMPTY_DASHBOARD_SUMMARY: DashboardSummary = {
   currency: 'USD',
   availableCurrencies: [],
   currencyStats: [],
+  dailySeriesByCurrency: {},
   recentSales: [],
   lowStockItems: [],
 };
@@ -224,6 +234,8 @@ export const getDashboardSummaryFromSqlite = async (
 
   // Strictly aggregate per currency — never mix currencies
   const statsMap = new Map<string, CurrencyDashboardStat>();
+  const dailyMap = new Map<string, Map<string, DailyCurrencyPoint>>();
+
   const ensureBucket = (rawCur: string | undefined): CurrencyDashboardStat => {
     const cur = renderCurrency(rawCur || normalizedCurrency);
     let bucket = statsMap.get(cur);
@@ -242,6 +254,21 @@ export const getDashboardSummaryFromSqlite = async (
       statsMap.set(cur, bucket);
     }
     return bucket;
+  };
+
+  const ensureDayPoint = (cur: string, isoDate: string): DailyCurrencyPoint => {
+    const dayKey = (isoDate || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+    let curDays = dailyMap.get(cur);
+    if (!curDays) {
+      curDays = new Map<string, DailyCurrencyPoint>();
+      dailyMap.set(cur, curDays);
+    }
+    let pt = curDays.get(dayKey);
+    if (!pt) {
+      pt = { date: dayKey, revenue: 0, profit: 0, expenses: 0, salesCount: 0 };
+      curDays.set(dayKey, pt);
+    }
+    return pt;
   };
 
   for (const s of periodSales) {
@@ -264,19 +291,33 @@ export const getDashboardSummaryFromSqlite = async (
       paymentsBySale.get(s._id) || []
     );
 
+    const lineCost = unitCost * qty;
     bucket.revenue = Number((bucket.revenue + total).toFixed(2));
-    bucket.cost = Number((bucket.cost + unitCost * qty).toFixed(2));
+    bucket.cost = Number((bucket.cost + lineCost).toFixed(2));
     bucket.outstandingDebts = Number(
       (bucket.outstandingDebts + paySummary.remainingAmount).toFixed(2)
     );
     bucket.salesCount += 1;
     bucket.itemsSold += qty;
+
+    const pt = ensureDayPoint(bucket.currency, s.createdAt);
+    pt.revenue = Number((pt.revenue + total).toFixed(2));
+    pt.profit = Number((pt.profit + (total - lineCost)).toFixed(2));
+    pt.salesCount += 1;
   }
 
   for (const exp of periodExpenses) {
     const bucket = ensureBucket(exp.currency);
-    bucket.expenses = Number(
-      (bucket.expenses + (Number(exp.amount) || 0)).toFixed(2)
+    const amt = Number(exp.amount) || 0;
+    bucket.expenses = Number((bucket.expenses + amt).toFixed(2));
+    const pt = ensureDayPoint(bucket.currency, exp.createdAt);
+    pt.expenses = Number((pt.expenses + amt).toFixed(2));
+  }
+
+  const dailySeriesByCurrency: Record<string, DailyCurrencyPoint[]> = {};
+  for (const [cur, dayMap] of dailyMap.entries()) {
+    dailySeriesByCurrency[cur] = Array.from(dayMap.values()).sort((a, b) =>
+      a.date.localeCompare(b.date)
     );
   }
 
@@ -307,6 +348,7 @@ export const getDashboardSummaryFromSqlite = async (
     currency: normalizedCurrency,
     availableCurrencies: Array.from(currencySet),
     currencyStats,
+    dailySeriesByCurrency,
     recentSales: normalizedRecent,
     lowStockItems,
   };

@@ -16,8 +16,11 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
+  PaymentMethodsDonutChart,
+  RevenueProfitAreaChart,
+} from '../../components/charts/BusinessCharts';
+import {
   LowStockRowItem,
-  PaymentBreakdownRowItem,
   TopArticleRowItem,
 } from '../../components/lists';
 import { Button } from '../../components/ui/button';
@@ -104,11 +107,6 @@ export const ReportsPage = () => {
   const handlePrint = () => {
     window.print();
   };
-
-  const maxDailyRev = Math.max(
-    1,
-    ...report.dailyTrend.map((d) => d.revenue)
-  );
 
   const kpiCards = [
     {
@@ -257,7 +255,7 @@ export const ReportsPage = () => {
         })}
       </div>
 
-      {/* Daily Revenue Bar Chart */}
+      {/* Daily Revenue Area Chart (Recharts) */}
       <YambiCard className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -267,47 +265,19 @@ export const ReportsPage = () => {
           <YambiBadge tone="default">{report.dailyTrend.length}</YambiBadge>
         </div>
 
-        {report.dailyTrend.length === 0 ? (
-          <div className="py-10 text-center">
-            <TextSmallYambi text={t('sales')} />
-          </div>
-        ) : (
-          <div className="flex items-end gap-2 sm:gap-3 h-44 pt-4 px-1 overflow-x-auto">
-            {report.dailyTrend.map((pt) => {
-              const heightPct = Math.max(8, Math.round((pt.revenue / maxDailyRev) * 100));
-              return (
-                <div
-                  key={pt.date}
-                  title={`${pt.date}: ${pt.revenue.toLocaleString()} ${report.currency} (${pt.count})`}
-                  className="flex-1 min-w-[36px] flex flex-col items-center justify-end gap-1.5 h-full"
-                >
-                  <YambiText
-                    size="xsmall"
-                    color="gray"
-                    className="font-mono"
-                    text={pt.revenue.toLocaleString()}
-                  />
-                  <motion.div
-                    initial={{ height: 0 }}
-                    animate={{ height: `${heightPct}%` }}
-                    transition={{ duration: 0.35, ease: 'easeOut' }}
-                    className="w-full max-w-[44px] rounded-t-lg"
-                    style={{ backgroundColor: 'var(--yambi-btn-bg)' }}
-                  />
-                  <YambiText
-                    size="xsmall"
-                    color="gray"
-                    className="font-mono"
-                    text={pt.label}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
+        <RevenueProfitAreaChart
+          data={report.dailyTrend.map((pt) => ({
+            date: pt.date,
+            revenue: pt.revenue,
+            salesCount: pt.count,
+          }))}
+          currency={report.currency}
+          height={230}
+          showProfit={false}
+        />
       </YambiCard>
 
-      {/* 2-Column Bento: Rapport Z (Payment Breakdown) + Top Selling Articles */}
+      {/* 2-Column Bento: Rapport Z (Payment Breakdown Donut) + Top Selling Articles */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <YambiCard className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -320,17 +290,23 @@ export const ReportsPage = () => {
             </YambiBadge>
           </div>
 
-          {report.paymentBreakdown.length === 0 ? (
-            <div className="py-8 text-center">
-              <TextSmallYambi text={t('sales')} />
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              {report.paymentBreakdown.map((row) => (
-                <PaymentBreakdownRowItem key={row.method} row={row} />
-              ))}
-            </div>
-          )}
+          <PaymentMethodsDonutChart
+            data={report.paymentBreakdown.map((row) => ({
+              name: t(
+                row.method === 'mobile_money'
+                  ? 'mobile_money'
+                  : row.method === 'card'
+                    ? 'card'
+                    : row.method === 'credit'
+                      ? 'debt'
+                      : 'cash'
+              ),
+              value: row.amount,
+              count: row.count,
+            }))}
+            currency={report.currency}
+            height={190}
+          />
         </YambiCard>
 
         <YambiCard className="flex flex-col gap-3">

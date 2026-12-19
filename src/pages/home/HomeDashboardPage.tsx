@@ -18,6 +18,10 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import SaleDetailModal from '../../components/business/SaleDetailModal';
+import {
+  RevenueProfitAreaChart,
+  RevenueVsExpensesBarChart,
+} from '../../components/charts/BusinessCharts';
 import { LowStockRowItem, SaleRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import {
@@ -129,6 +133,16 @@ export const HomeDashboardPage = () => {
     if (selectedCurrency === '__all__') return summary.periodSalesCount;
     return visibleCurrencyStats.reduce((sum, c) => sum + c.salesCount, 0);
   }, [selectedCurrency, summary.periodSalesCount, visibleCurrencyStats]);
+
+  const activeChartCurrency = useMemo(() => {
+    if (selectedCurrency !== '__all__') return selectedCurrency;
+    return summary.currencyStats[0]?.currency || summary.currency;
+  }, [selectedCurrency, summary.currency, summary.currencyStats]);
+
+  const activeChartSeries = useMemo(
+    () => summary.dailySeriesByCurrency[activeChartCurrency] || [],
+    [activeChartCurrency, summary.dailySeriesByCurrency]
+  );
 
   const countCards = [
     {
@@ -469,6 +483,51 @@ export const HomeDashboardPage = () => {
           </div>
         )}
       </div>
+
+      {/* Interactive Recharts Analytics (strictly for the active currency) */}
+      {activeChartSeries.length > 0 && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <YambiCard className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <TrendingUp
+                  className="w-4 h-4"
+                  style={{ color: 'var(--yambi-btn-bg)' }}
+                />
+                <TextBigYambi
+                  bold
+                  text={`${t('revenue')} & ${t('total_profit')}`}
+                />
+              </div>
+              <YambiBadge tone="primary">{activeChartCurrency}</YambiBadge>
+            </div>
+            <RevenueProfitAreaChart
+              data={activeChartSeries}
+              currency={activeChartCurrency}
+              height={220}
+              showProfit
+            />
+          </YambiCard>
+
+          <YambiCard className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BarChart3
+                  className="w-4 h-4"
+                  style={{ color: 'var(--yambi-accent)' }}
+                />
+                <TextBigYambi bold text={`${t('revenue')} vs ${t('expenses')}`} />
+              </div>
+              <YambiBadge tone="primary">{activeChartCurrency}</YambiBadge>
+            </div>
+            <RevenueVsExpensesBarChart
+              data={activeChartSeries}
+              currency={activeChartCurrency}
+              height={220}
+            />
+          </YambiCard>
+        </div>
+      )}
 
       {/* Operational Count KPIs (Currency-Agnostic) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
