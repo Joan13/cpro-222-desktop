@@ -3,11 +3,13 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Banknote,
   Check,
+  Clock,
   Copy,
   CreditCard,
   Layers,
   Package,
   Printer,
+  Slash,
   Smartphone,
   Trash2,
   X,
@@ -29,6 +31,7 @@ import {
   addSalePaymentOfflineFirst,
   computeSalePaymentSummary,
   getPaymentsBySaleIdsFromSqlite,
+  normalizePaymentMethodCode,
   type SalePaymentRow,
 } from '../../db/repositories/paymentsRepo';
 import { resolveLanguageCode } from '../../lang/languages';
@@ -166,6 +169,22 @@ export const GroupedReceiptDetailModal = ({
       remainingByCurrency,
       unpaidSales,
     };
+  }, [paymentsBySale, receipt]);
+
+  const allReceiptPayments = useMemo(() => {
+    if (!receipt) return [];
+    const saleNameById = new Map<string, string>();
+    for (const s of receipt.sales) {
+      saleNameById.set(s._id, s.item_name || s.item_id);
+    }
+    const list: Array<SalePaymentRow & { itemName: string }> = [];
+    for (const s of receipt.sales) {
+      const pmts = paymentsBySale.get(s._id) || [];
+      for (const p of pmts) {
+        list.push({ ...p, itemName: saleNameById.get(s._id) || '' });
+      }
+    }
+    return list.sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
   }, [paymentsBySale, receipt]);
 
   const openConfirmPaymentModal = () => {
@@ -626,6 +645,85 @@ export const GroupedReceiptDetailModal = ({
                 })}
               </div>
             </div>
+
+            {/* Full Payment / Installment History across all items in this receipt */}
+            {allReceiptPayments.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <TextSmallYambi
+                  uppercase
+                  weight="semibold"
+                  text={`${t('payment_history')} (${allReceiptPayments.length})`}
+                />
+                <div className="divide-y divide-[var(--yambi-border)]">
+                  {allReceiptPayments.map((pmt) => {
+                    const statusNum = Number(pmt.payment_status);
+                    const isSuccess = statusNum === 2;
+                    const isCancelled = statusNum === 4;
+                    const mCode = normalizePaymentMethodCode(pmt.payment_method);
+                    const methodLabel = isCancelled
+                      ? t('payment_cancelled')
+                      : isSuccess
+                        ? mCode === 2
+                          ? t('paid_mobile_money')
+                          : mCode === 3
+                            ? t('paid_card')
+                            : t('paid_cash')
+                        : t('payment_pending');
+                    const pmtDate = pmt.createdAt
+                      ? `${getDateFormat(pmt.createdAt, lang, 1)} ${getHourFormat(pmt.createdAt, lang)}`
+                      : '';
+                    return (
+                      <div
+                        key={pmt._id}
+                        className="py-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: isCancelled
+                                ? 'var(--yambi-bg)'
+                                : isSuccess
+                                  ? 'rgba(34, 197, 94, 0.14)'
+                                  : 'rgba(245, 158, 11, 0.14)',
+                              color: isCancelled
+                                ? 'var(--yambi-gray)'
+                                : isSuccess
+                                  ? 'var(--yambi-success)'
+                                  : '#f59e0b',
+                            }}
+                          >
+                            {isCancelled ? (
+                              <Slash className="w-3 h-3" />
+                            ) : isSuccess ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Clock className="w-3 h-3" />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex flex-col">
+                            <YambiText
+                              size="small"
+                              weight="semibold"
+                              text={`${methodLabel}${pmt.itemName ? ` · ${pmt.itemName}` : ''}`}
+                              numberLines={1}
+                            />
+                            {pmtDate && <TextSmallYambi text={pmtDate} numberLines={1} />}
+                          </div>
+                        </div>
+                        <YambiText
+                          size="small"
+                          bold
+                          color={isCancelled ? 'gray' : isSuccess ? 'success' : 'high'}
+                          className="font-mono shrink-0"
+                          text={`${Number(pmt.amount || 0).toLocaleString()} ${renderCurrency(pmt.currency)}`}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Metadata */}
             <div className="divide-y divide-[var(--yambi-border)]">

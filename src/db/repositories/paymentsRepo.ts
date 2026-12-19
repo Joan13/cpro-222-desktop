@@ -124,6 +124,20 @@ export const getPaymentsForSaleFromSqlite = async (
   );
 };
 
+export const getPaymentsForReservationFromSqlite = async (
+  reservationId: string
+): Promise<SalePaymentRow[]> => {
+  const db = await getDb();
+  if (!db || !reservationId) return [];
+
+  return db.select<SalePaymentRow[]>(
+    `SELECT * FROM payments
+     WHERE reservation_id = $1
+     ORDER BY createdAt ASC`,
+    [reservationId]
+  );
+};
+
 export const getPaymentsBySaleIdsFromSqlite = async (
   saleIds: string[]
 ): Promise<Map<string, SalePaymentRow[]>> => {
