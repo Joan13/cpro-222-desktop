@@ -349,7 +349,7 @@ export const deleteArticleOfflineFirst = async (
 
   const now = new Date().toISOString();
   await db.execute(
-    `UPDATE business_articles SET active = 2, uploaded = 0, updatedAt = $1 WHERE _id = $2`,
+    `UPDATE business_articles SET active = 0, uploaded = 0, updatedAt = $1 WHERE _id = $2`,
     [now, articleId]
   );
 
@@ -363,7 +363,7 @@ export const deleteArticleOfflineFirst = async (
       'newItems',
       JSON.stringify({
         phone_number: operatorPhone,
-        items: [{ _id: articleId, business_id: businessId, item_active: 2, updatedAt: now }],
+        items: [{ _id: articleId, business_id: businessId, item_active: 0, updatedAt: now }],
       }),
       0,
       'pending',

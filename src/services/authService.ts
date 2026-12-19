@@ -484,7 +484,9 @@ export const syncAuthPayloadToSqliteAndStore = async ({
             sizes: it.sizes,
             weights: it.weights,
           }),
-          parseInt(String(it.item_active ?? 1), 10) || 1,
+          it.item_active !== undefined && it.item_active !== null && !Number.isNaN(parseInt(String(it.item_active), 10))
+            ? parseInt(String(it.item_active), 10)
+            : 1,
           1,
           JSON.stringify(it),
           String(it.createdAt || ''),

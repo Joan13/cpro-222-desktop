@@ -131,7 +131,7 @@ export const getBusinessReportFromSqlite = async (params: {
       `SELECT _id, business_id, sales_point_id, item_name, item_category, item_image,
               items_number_stock, items_number_warehouse, alert_low_stock, expiry_date, active
        FROM business_articles
-       WHERE business_id = $1 AND active != 2
+       WHERE business_id = $1 AND active = 1
        ORDER BY items_number_stock ASC`,
       [params.businessId]
     ),

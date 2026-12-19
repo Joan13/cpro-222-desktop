@@ -175,13 +175,13 @@ export const getDashboardSummaryFromSqlite = async (
       [businessId]
     ),
     db.select<Array<{ count: number }>>(
-      `SELECT COUNT(*) AS count FROM business_articles WHERE business_id = $1 AND active != 2`,
+      `SELECT COUNT(*) AS count FROM business_articles WHERE business_id = $1 AND active = 1`,
       [businessId]
     ),
     db.select<Array<{ count: number }>>(
       `SELECT COUNT(*) AS count
        FROM business_articles
-       WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock`,
+       WHERE business_id = $1 AND active = 1 AND items_number_stock <= alert_low_stock`,
       [businessId]
     ),
     db.select<Array<{ count: number }>>(
@@ -208,7 +208,7 @@ export const getDashboardSummaryFromSqlite = async (
       `SELECT _id, business_id, sales_point_id, item_name, item_category, item_image,
               items_number_stock, items_number_warehouse, alert_low_stock, active
        FROM business_articles
-       WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock
+       WHERE business_id = $1 AND active = 1 AND items_number_stock <= alert_low_stock
        ORDER BY items_number_stock ASC
        LIMIT 6`,
       [businessId]
@@ -388,7 +388,7 @@ export const getSidebarCountsFromSqlite = async (
 
   const [art, sal, res, inv, exp, stf, biz] = await Promise.all([
     db.select<Array<{ c: number }>>(
-      `SELECT COUNT(*) AS c FROM business_articles WHERE business_id = $1 AND active != 2`,
+      `SELECT COUNT(*) AS c FROM business_articles WHERE business_id = $1 AND active = 1`,
       [businessId]
     ),
     db.select<Array<{ c: number }>>(
@@ -400,7 +400,7 @@ export const getSidebarCountsFromSqlite = async (
       [businessId]
     ),
     db.select<Array<{ c: number }>>(
-      `SELECT COUNT(*) AS c FROM business_articles WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock`,
+      `SELECT COUNT(*) AS c FROM business_articles WHERE business_id = $1 AND active = 1 AND items_number_stock <= alert_low_stock`,
       [businessId]
     ),
     db.select<Array<{ c: number }>>(

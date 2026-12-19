@@ -126,7 +126,7 @@ export const getPosArticlesFromSqlite = async (
       COALESCE(variants_json, '{}') AS variants_json,
       COALESCE(raw_json, '{}') AS raw_json
      FROM business_articles
-     WHERE business_id = $1 AND active != 2
+     WHERE business_id = $1 AND active = 1
      ORDER BY item_name ASC`,
     [businessId]
   );
