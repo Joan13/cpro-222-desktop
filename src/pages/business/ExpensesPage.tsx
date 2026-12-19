@@ -42,6 +42,7 @@ import {
 } from '../../db/repositories/businessRepo';
 import { resolveLanguageCode } from '../../lang/languages';
 import { useAppSelector } from '../../store/app/hooks';
+import { selectApp } from '../../store/reducers/appSlice';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TBusiness, TExpense, TSellsPoint } from '../../types/types';
@@ -58,6 +59,7 @@ export const ExpensesPage = () => {
   const user = useAppSelector(selectUser);
   const { activeBusinessId, activeSalesPointId, langApp } =
     useAppSelector(selectPersistedApp);
+  const { connected, socketConnected } = useAppSelector(selectApp);
   const lang = resolveLanguageCode(langApp || undefined);
 
   const [expenses, setExpenses] = useState<TExpense[]>([]);
@@ -103,30 +105,49 @@ export const ExpensesPage = () => {
     async (withServerSync = false) => {
       setLoading(true);
       try {
-        if (withServerSync && activeBusinessId) {
-          await syncExpensesFromServer({
+        // Offline-first: ALWAYS read local SQLite immediately first
+        const [localList, bizList] = await Promise.all([
+          getExpensesFromSqlite(activeBusinessId, activeSalesPointId),
+          getBusinessesFromSqlite(),
+        ]);
+        setExpenses(localList);
+        setBusinesses(bizList);
+
+        // Background server sync only when online
+        if (withServerSync && connected && activeBusinessId) {
+          const synced = await syncExpensesFromServer({
             businessId: activeBusinessId,
             salesPointId: activeSalesPointId,
             phoneNumber: user.phone_number,
             userId: user.user_id,
           });
+          if (synced) {
+            const refreshed = await getExpensesFromSqlite(
+              activeBusinessId,
+              activeSalesPointId
+            );
+            setExpenses(refreshed);
+          }
         }
-        const [list, bizList] = await Promise.all([
-          getExpensesFromSqlite(activeBusinessId, activeSalesPointId),
-          getBusinessesFromSqlite(),
-        ]);
-        setExpenses(list);
-        setBusinesses(bizList);
       } finally {
         setLoading(false);
       }
     },
-    [activeBusinessId, activeSalesPointId, user.phone_number, user.user_id]
+    [activeBusinessId, activeSalesPointId, connected, user.phone_number, user.user_id]
   );
 
   useEffect(() => {
     void loadExpenses(true);
   }, [loadExpenses]);
+
+  // Refresh local upload status badges once socket reconnects and flushes outbox
+  useEffect(() => {
+    if (!socketConnected) return;
+    const timer = setTimeout(() => {
+      void loadExpenses(false);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [socketConnected, loadExpenses]);
 
   // Load sales points whenever modal's selectedBusinessId changes
   useEffect(() => {

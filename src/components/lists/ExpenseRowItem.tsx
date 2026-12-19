@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Trash2 } from 'lucide-react';
+import { CloudOff, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getDateFormat, renderCurrency } from '../../config/Constants';
 import type { TExpense } from '../../types/types';
@@ -83,6 +83,14 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
               <YambiBadge tone="default">
                 {t('wallet')} {expense.wallet}
               </YambiBadge>
+            )}
+            {expense.uploaded === 0 && (
+              <span
+                className="inline-flex items-center"
+                style={{ color: 'var(--yambi-gray)' }}
+              >
+                <CloudOff className="w-3.5 h-3.5" />
+              </span>
             )}
           </div>
           <TextSmallYambi

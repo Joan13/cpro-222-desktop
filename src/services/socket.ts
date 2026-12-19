@@ -23,6 +23,11 @@ export const getSocket = (): Socket => {
       if (currentRoomIdentity) {
         socketInstance?.emit('assemble', currentRoomIdentity);
       }
+      // Automatically flush any offline-queued sales, expenses, payments, etc.
+      void import('./syncEngine').then(({ flushSyncOutbox, resetRetryBackoff }) => {
+        resetRetryBackoff();
+        void flushSyncOutbox();
+      });
     });
 
     socketInstance.on('disconnect', () => {
