@@ -1,7 +1,13 @@
 import { memo } from 'react';
-import { ReceiptText, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { getDateFormat, renderCurrency } from '../../config/Constants';
 import type { TExpense } from '../../types/types';
+import {
+  getExpenseCategoryColor,
+  getExpenseCategoryIcon,
+  type TExpenseCategoryOption,
+} from '../../utils/expenseCategories';
 import { Button } from '../ui/button';
 import { YambiBadge } from '../ui/YambiCard';
 import { TextSmallYambi, YambiText } from '../ui/YambiText';
@@ -9,38 +15,74 @@ import { TextSmallYambi, YambiText } from '../ui/YambiText';
 interface ExpenseRowItemProps {
   expense: TExpense;
   lang: string;
-  onDelete?: (id: string) => void;
+  categories?: TExpenseCategoryOption[];
+  onDelete?: (expense: TExpense) => void;
 }
 
 export const ExpenseRowItem = memo(function ExpenseRowItem({
   expense,
   lang,
+  categories,
   onDelete,
 }: ExpenseRowItemProps) {
-  const currency = renderCurrency(expense.currency);
+  const { t } = useTranslation();
+  const currency = renderCurrency(expense.currency_code || expense.currency);
+  const qty = Math.max(1, Number(expense.quantity) || 1);
+  const totalAmount = (Number(expense.amount) || 0) * qty;
+  const isDebt = expense.debt === 1;
+  const paymentType = expense.payment_type ?? (isDebt ? 0 : 1);
+
+  const catOption =
+    expense.category_id && categories
+      ? categories.find((c) => c.id === expense.category_id)
+      : undefined;
+  const categoryLabel =
+    catOption?.name ||
+    (expense.category && !/^\d+$/.test(expense.category) ? expense.category : '');
+  const catColor = getExpenseCategoryColor(expense.category_id, 'var(--yambi-error)');
+  const CatIcon = getExpenseCategoryIcon(expense.category_id);
+
+  const paymentLabel =
+    paymentType === 1
+      ? t('cash')
+      : paymentType === 2
+      ? t('card')
+      : paymentType === 3
+      ? t('bank')
+      : '';
 
   return (
     <div className="py-3 flex items-center justify-between gap-4">
       <div className="flex items-center gap-3 min-w-0">
         <div
-          className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
           style={{
-            backgroundColor: 'var(--yambi-like-border)',
-            color: 'var(--yambi-error)',
+            backgroundColor: `${catColor}18`,
+            borderColor: `${catColor}35`,
+            color: catColor,
           }}
         >
-          <ReceiptText className="w-4 h-4" />
+          <CatIcon className="w-4 h-4" />
         </div>
-        <div className="min-w-0 flex flex-col">
-          <div className="flex items-center gap-2">
+        <div className="min-w-0 flex flex-col gap-0.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <YambiText
               size="normal"
               weight="semibold"
               text={expense.title}
               numberLines={1}
             />
-            {expense.category && (
-              <YambiBadge tone="default">{expense.category}</YambiBadge>
+            {categoryLabel && <YambiBadge tone="default">{categoryLabel}</YambiBadge>}
+            {qty > 1 && <YambiBadge tone="primary">×{qty}</YambiBadge>}
+            {isDebt ? (
+              <YambiBadge tone="error">{t('debt')}</YambiBadge>
+            ) : (
+              paymentLabel && <YambiBadge tone="default">{paymentLabel}</YambiBadge>
+            )}
+            {expense.wallet && expense.wallet > 1 && (
+              <YambiBadge tone="default">
+                {t('wallet')} {expense.wallet}
+              </YambiBadge>
             )}
           </div>
           <TextSmallYambi
@@ -55,19 +97,27 @@ export const ExpenseRowItem = memo(function ExpenseRowItem({
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0">
-        <YambiText
-          size="normal"
-          bold
-          color="error"
-          className="font-mono"
-          text={`-${expense.amount.toLocaleString()} ${currency}`}
-        />
+        <div className="text-right">
+          <YambiText
+            size="normal"
+            bold
+            color="error"
+            className="font-mono"
+            text={`-${totalAmount.toLocaleString()} ${currency}`}
+          />
+          {qty > 1 && (
+            <TextSmallYambi
+              className="font-mono"
+              text={`${(Number(expense.amount) || 0).toLocaleString()} × ${qty}`}
+            />
+          )}
+        </div>
         {onDelete && (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => onDelete(expense._id)}
+            onClick={() => onDelete(expense)}
           >
             <Trash2
               className="w-3.5 h-3.5"

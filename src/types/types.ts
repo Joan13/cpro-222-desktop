@@ -373,10 +373,17 @@ export interface TExpense {
   sales_point_id?: string;
   title: string;
   category?: string;
+  category_id?: number;
   amount: number;
+  quantity?: number;
   currency: string;
+  currency_code?: number;
+  payment_type?: number;
+  debt?: number;
+  wallet?: number;
   notes?: string;
   operator_id?: string;
+  expense_active?: number;
   uploaded: number;
   createdAt: string;
   updatedAt?: string;

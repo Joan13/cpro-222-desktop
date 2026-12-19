@@ -1085,8 +1085,66 @@ export const convertReservationToSaleOfflineFirst = async (params: {
 };
 
 // ============================================================================
-// 6. EXPENSES
+// 6. EXPENSES (OFFLINE-FIRST + SOCKET.IO SYNC)
 // ============================================================================
+
+const parseExpenseRow = (
+  row: TExpense & { raw_json?: string }
+): TExpense => {
+  let raw: Record<string, unknown> = {};
+  if (row.raw_json) {
+    try {
+      const parsed = JSON.parse(row.raw_json);
+      if (parsed && typeof parsed === 'object') {
+        raw = parsed as Record<string, unknown>;
+      }
+    } catch {
+      raw = {};
+    }
+  }
+
+  const parsedCategoryId = Number(
+    raw.category ?? (Number.isFinite(Number(row.category)) ? Number(row.category) : 0)
+  );
+  const categoryId = Number.isFinite(parsedCategoryId) && parsedCategoryId > 0 ? parsedCategoryId : 0;
+  const currencyCode =
+    Number(raw.currency) > 0
+      ? Number(raw.currency)
+      : getCurrencyCodeFromLabel(row.currency);
+  const debt = Number(raw.debt ?? 0) === 1 ? 1 : 0;
+  const paymentType =
+    raw.payment_type !== undefined
+      ? Number(raw.payment_type)
+      : debt === 1
+      ? 0
+      : 1;
+  const quantity = Math.max(1, Number(raw.quantity ?? 1) || 1);
+  const wallet = Math.max(1, Number(raw.wallet ?? 1) || 1);
+  const expenseActive =
+    raw.expense_active !== undefined ? Number(raw.expense_active) : 1;
+
+  return {
+    _id: row._id,
+    business_id: row.business_id,
+    sales_point_id: row.sales_point_id || String(raw.sales_point_id || ''),
+    title: row.title || String(raw.title || ''),
+    category: row.category || (categoryId ? String(categoryId) : ''),
+    category_id: categoryId,
+    amount: Number(row.amount) || Number(raw.amount) || 0,
+    quantity,
+    currency: renderCurrency(currencyCode),
+    currency_code: currencyCode,
+    payment_type: paymentType,
+    debt,
+    wallet,
+    notes: row.notes || String(raw.description || ''),
+    operator_id: row.operator_id || String(raw.phone_number || raw.paid_by || ''),
+    expense_active: expenseActive,
+    uploaded: row.uploaded,
+    createdAt: row.createdAt || String(raw.createdAt || ''),
+    updatedAt: row.updatedAt || String(raw.updatedAt || ''),
+  };
+};
 
 export const getExpensesFromSqlite = async (
   businessId: string | null,
@@ -1098,45 +1156,140 @@ export const getExpensesFromSqlite = async (
   const spClause = salesPointId ? ' AND sales_point_id = $2' : '';
   const params = salesPointId ? [businessId, salesPointId] : [businessId];
 
-  const rows = await db.select<TExpense[]>(
+  const rows = await db.select<Array<TExpense & { raw_json?: string }>>(
     `SELECT _id, business_id, sales_point_id, title, category, amount, currency,
-            notes, operator_id, uploaded, createdAt, updatedAt
+            notes, operator_id, uploaded, raw_json, createdAt, updatedAt
      FROM expenses
      WHERE business_id = $1 ${spClause}
      ORDER BY createdAt DESC
-     LIMIT 300`,
+     LIMIT 400`,
     params
   );
 
-  return rows.map((e) => ({
-    ...e,
-    currency: renderCurrency(e.currency),
-  }));
+  return rows
+    .map(parseExpenseRow)
+    .filter((e) => e.expense_active !== 2)
+    .sort(
+      (a, b) =>
+        (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0)
+    );
 };
 
-export const createExpenseOfflineFirst = async (params: {
+export const syncExpensesFromServer = async (params: {
+  businessId: string | null;
+  salesPointId?: string | null;
+  phoneNumber: string;
+  userId?: string;
+}): Promise<boolean> => {
+  if (!params.businessId || (!params.phoneNumber && !params.userId)) return false;
+  try {
+    const res = await apiClient.post(
+      '/yambi/API/get_expenses',
+      {
+        phone_number: params.phoneNumber,
+        user_id: params.userId || params.phoneNumber,
+        flag: params.salesPointId ? 2 : 1,
+        business_id: params.businessId,
+        sales_point_id: params.salesPointId || '',
+      },
+      { timeout: 12000 }
+    );
+    if (res.data?.success !== '1' || !Array.isArray(res.data?.data)) {
+      return false;
+    }
+
+    const db = await getDb();
+    if (!db) return false;
+
+    const dirtyRows = await db.select<{ _id: string }[]>(
+      `SELECT _id FROM expenses WHERE uploaded = 0`
+    );
+    const dirtyIds = new Set(dirtyRows.map((r) => r._id));
+
+    for (const raw of res.data.data as Record<string, unknown>[]) {
+      const expId = String(raw._id || '');
+      if (!expId || dirtyIds.has(expId)) continue;
+      if (Number(raw.expense_active ?? 1) === 2) continue;
+
+      const currencyCode = Number(raw.currency) > 0 ? Number(raw.currency) : 1;
+      await db.execute(
+        `INSERT OR REPLACE INTO expenses (
+          _id, business_id, sales_point_id, title, category, amount, currency,
+          notes, operator_id, uploaded, raw_json, createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          expId,
+          String(raw.business_id || params.businessId),
+          String(raw.sales_point_id || ''),
+          String(raw.title || ''),
+          String(raw.category ?? ''),
+          parseFloat(String(raw.amount ?? 0)) || 0,
+          String(currencyCode),
+          String(raw.description || ''),
+          String(raw.phone_number || raw.paid_by || ''),
+          1,
+          JSON.stringify(raw),
+          String(raw.createdAt || ''),
+          String(raw.updatedAt || ''),
+        ]
+      );
+    }
+
+    return true;
+  } catch (err) {
+    console.warn('[businessManagementRepo] syncExpensesFromServer failed:', err);
+    return false;
+  }
+};
+
+export interface CreateExpenseInput {
   businessId: string;
   salesPointId?: string | null;
   title: string;
-  category?: string;
+  categoryId: number;
+  categoryName?: string;
   amount: number;
-  currency: string;
+  quantity?: number;
+  currencyCode: number;
+  paymentType?: number; // 1 = cash, 2 = card, 3 = bank, 0 = debt/unpaid
+  debt?: number; // 0 or 1
+  wallet?: number; // 1..10
   notes?: string;
   operatorPhone: string;
-}): Promise<string> => {
+}
+
+export const createExpenseOfflineFirst = async (
+  params: CreateExpenseInput
+): Promise<string> => {
   const now = new Date().toISOString();
   const id = generateObjectId();
+  const qty = Math.max(1, Math.floor(Number(params.quantity) || 1));
+  const isDebt = params.debt === 1 ? 1 : 0;
+  const paymentType = isDebt === 1 ? 0 : params.paymentType || 1;
+  const wallet = Math.min(10, Math.max(1, Math.floor(Number(params.wallet) || 1)));
+  const currencyCode = Number(params.currencyCode) || 1;
 
-  const payload = {
+  // Exact Yambi Mobile / Mongoose `ExpensesModel` payload
+  const backendPayload = {
     _id: id,
-    business_id: params.businessId,
-    sales_point_id: params.salesPointId || '',
     title: params.title.trim(),
-    category: params.category?.trim() || '',
-    amount: params.amount,
-    currency: params.currency,
-    notes: params.notes?.trim() || '',
-    operator_id: params.operatorPhone,
+    business_id: params.businessId || '',
+    sales_point_id: params.salesPointId || '',
+    group_id: '',
+    paid_by: params.operatorPhone || '',
+    approved_by: '',
+    receipt: '',
+    phone_number: params.operatorPhone || '',
+    amount: String(params.amount),
+    quantity: qty,
+    currency: currencyCode,
+    description: params.notes?.trim() || '',
+    category: Number(params.categoryId) || 0,
+    payment_type: paymentType,
+    debt: isDebt,
+    expense_active: 1,
+    wallet,
+    uploaded: 0,
     createdAt: now,
     updatedAt: now,
   };
@@ -1150,29 +1303,112 @@ export const createExpenseOfflineFirst = async (params: {
       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
       [
         id,
-        params.businessId,
-        params.salesPointId || '',
-        payload.title,
-        payload.category,
+        backendPayload.business_id,
+        backendPayload.sales_point_id,
+        backendPayload.title,
+        params.categoryName?.trim() || String(backendPayload.category),
         params.amount,
-        params.currency,
-        payload.notes,
+        String(currencyCode),
+        backendPayload.description,
         params.operatorPhone,
         0,
-        JSON.stringify(payload),
+        JSON.stringify(backendPayload),
+        now,
+        now,
+      ]
+    );
+
+    await db.execute(
+      `INSERT INTO sync_outbox (
+        entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        'expense',
+        id,
+        'newExpenses',
+        JSON.stringify({
+          phone_number: params.operatorPhone,
+          items: [backendPayload],
+        }),
+        0,
+        'pending',
+        now,
+        now,
+      ]
+    );
+
+    await refreshPendingOutboxBadge();
+    void flushSyncOutbox();
+  }
+
+  return id;
+};
+
+export const deleteExpenseLocal = async (
+  expenseId: string,
+  operatorPhone?: string
+): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+
+  const existing = await db.select<Array<TExpense & { raw_json?: string }>>(
+    `SELECT _id, business_id, sales_point_id, title, category, amount, currency,
+            notes, operator_id, uploaded, raw_json, createdAt, updatedAt
+     FROM expenses WHERE _id = $1 LIMIT 1`,
+    [expenseId]
+  );
+
+  if (existing.length > 0 && operatorPhone) {
+    const parsed = parseExpenseRow(existing[0]);
+    const now = new Date().toISOString();
+    const deletePayload = {
+      _id: parsed._id,
+      title: parsed.title,
+      business_id: parsed.business_id || '',
+      sales_point_id: parsed.sales_point_id || '',
+      group_id: '',
+      paid_by: parsed.operator_id || operatorPhone,
+      approved_by: '',
+      receipt: '',
+      phone_number: parsed.operator_id || operatorPhone,
+      amount: String(parsed.amount),
+      quantity: parsed.quantity || 1,
+      currency: parsed.currency_code || getCurrencyCodeFromLabel(parsed.currency),
+      description: parsed.notes || '',
+      category: parsed.category_id || 0,
+      payment_type: parsed.payment_type ?? 1,
+      debt: parsed.debt ?? 0,
+      expense_active: 2,
+      wallet: parsed.wallet || 1,
+      createdAt: parsed.createdAt || now,
+      updatedAt: now,
+    };
+
+    await db.execute(
+      `INSERT INTO sync_outbox (
+        entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        'expense',
+        expenseId,
+        'newExpenses',
+        JSON.stringify({
+          phone_number: operatorPhone,
+          items: [deletePayload],
+        }),
+        0,
+        'pending',
         now,
         now,
       ]
     );
   }
 
-  return id;
-};
-
-export const deleteExpenseLocal = async (expenseId: string): Promise<void> => {
-  const db = await getDb();
-  if (!db) return;
   await db.execute(`DELETE FROM expenses WHERE _id = $1`, [expenseId]);
+  if (operatorPhone) {
+    await refreshPendingOutboxBadge();
+    void flushSyncOutbox();
+  }
 };
 
 // ============================================================================
