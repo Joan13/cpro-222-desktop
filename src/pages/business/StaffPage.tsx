@@ -271,7 +271,7 @@ export const StaffPage = () => {
 
     const canonicalIdentifier =
       !editingMember && foundAccount
-        ? foundAccount.phone_number || foundAccount._id || memberPhone.trim()
+        ? foundAccount._id || foundAccount.phone_number || memberPhone.trim()
         : memberPhone.trim();
 
     setFormError('');
@@ -530,14 +530,14 @@ export const StaffPage = () => {
                   />
                   <div className="relative flex items-center">
                     <input
-                      type={identifierMode === 'email' ? 'email' : 'text'}
+                      type="text"
                       required
                       disabled={Boolean(editingMember)}
                       value={memberPhone}
                       onChange={(e) => setMemberPhone(e.target.value)}
                       placeholder={
                         identifierMode === 'email'
-                          ? t('placeholder_email')
+                          ? `${t('placeholder_email')} / @username`
                           : t('phone_number')
                       }
                       className="w-full px-3.5 py-2.5 pr-9 rounded-xl border text-sm font-mono outline-none disabled:opacity-65"
