@@ -154,6 +154,7 @@ export const PosCheckoutPage = () => {
       if (!effectiveQuery) return true;
       const translatedCat = translateItemCategory(t, a.item_category).toLowerCase();
       return (
+        a._id.toLowerCase().includes(effectiveQuery) ||
         a.item_name.toLowerCase().includes(effectiveQuery) ||
         a.item_barcode.toLowerCase().includes(effectiveQuery) ||
         a.item_category.toLowerCase().includes(effectiveQuery) ||
@@ -195,7 +196,9 @@ export const PosCheckoutPage = () => {
     if (!raw) return;
 
     const exactBarcode = articles.find(
-      (a) => a.item_barcode && a.item_barcode.toLowerCase() === raw.toLowerCase()
+      (a) =>
+        a._id.toLowerCase() === raw.toLowerCase() ||
+        (a.item_barcode && a.item_barcode.toLowerCase() === raw.toLowerCase())
     );
     if (exactBarcode) {
       e.preventDefault();
