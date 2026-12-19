@@ -306,7 +306,7 @@ export const HomeDashboardPage = () => {
             onClick={() => navigateBusiness('reports')}
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            <span>{t('report')}</span>
+            <span>{t('stats')}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Button>
         </div>

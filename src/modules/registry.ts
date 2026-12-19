@@ -115,6 +115,6 @@ export const BUSINESS_SECTIONS: BusinessSectionDefinition[] = [
   { id: 'inventory', labelKey: 'inventory_movement', icon: ClipboardList },
   { id: 'expenses', labelKey: 'expenses', icon: TrendingDown },
   { id: 'staff', labelKey: 'users', icon: Users },
-  { id: 'reports', labelKey: 'report', icon: BarChart3 },
+  { id: 'reports', labelKey: 'stats', icon: BarChart3 },
   { id: 'businesses', labelKey: 'businesses', icon: Building2 },
 ];

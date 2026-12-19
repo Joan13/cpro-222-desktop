@@ -12,7 +12,9 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
+  Settings,
   Sun,
+  UserCog,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -37,6 +39,7 @@ import {
   getSellsPointsFromSqlite,
 } from '../db/repositories/businessRepo';
 import { triggerManualSync } from '../services/syncEngine';
+import { formatUsername, isOpaqueUserId } from '../utils/userDisplay';
 import {
   BUSINESS_SECTIONS,
   YAMBI_MODULES,
@@ -343,18 +346,111 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
             style={{ backgroundColor: 'var(--yambi-border)' }}
           />
 
-          <button
-            type="button"
-            onClick={() => setLogoutOpen(true)}
-            title={`${user.user_names || 'Yambi'} — ${t('signout')}`}
-            className="cursor-pointer hover:opacity-85 transition-opacity"
-          >
-            <YambiAvatar
-              src={user.user_profile}
-              name={user.user_names}
-              size="sm"
-            />
-          </button>
+          {/* User Avatar DropdownMenu (Identity Card + Profile, Settings, Theme, Sign out) */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                title={user.user_names || 'Yambi'}
+                className="cursor-pointer hover:opacity-85 transition-opacity rounded-full focus:outline-none"
+              >
+                <YambiAvatar
+                  src={user.user_profile}
+                  name={user.user_names}
+                  size="sm"
+                />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side="right"
+              align="end"
+              sideOffset={12}
+              className="w-64 p-2"
+            >
+              {/* Identity Card */}
+              <div
+                className="rounded-xl p-3 mb-1.5 border flex items-center gap-3"
+                style={{
+                  backgroundColor: 'var(--yambi-bg)',
+                  borderColor: 'var(--yambi-border)',
+                }}
+              >
+                <YambiAvatar
+                  src={user.user_profile}
+                  name={user.user_names}
+                  size="md"
+                />
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <YambiText
+                    size="normal"
+                    bold
+                    text={user.user_names || 'Yambi'}
+                    numberLines={1}
+                  />
+                  {user.username && (
+                    <YambiText
+                      size="xsmall"
+                      color="high"
+                      weight="semibold"
+                      className="font-mono"
+                      text={formatUsername(user.username)}
+                      numberLines={1}
+                    />
+                  )}
+                  {(user.user_email ||
+                    (user.phone_number && !isOpaqueUserId(user.phone_number))) && (
+                    <YambiText
+                      size="xsmall"
+                      color="gray"
+                      className="font-mono"
+                      text={user.user_email || user.phone_number}
+                      numberLines={1}
+                    />
+                  )}
+                </div>
+              </div>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onSelect={() => handleSelectModule('settings')}
+                className="flex items-center gap-2.5 cursor-pointer"
+              >
+                <UserCog className="w-4 h-4 shrink-0" />
+                <span>{t('edit_profile')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onSelect={() => handleSelectModule('settings')}
+                className="flex items-center gap-2.5 cursor-pointer"
+              >
+                <Settings className="w-4 h-4 shrink-0" />
+                <span>{t('settings')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onSelect={handleQuickThemeToggle}
+                className="flex items-center gap-2.5 cursor-pointer"
+              >
+                {currentTheme.dark ? (
+                  <Sun className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Moon className="w-4 h-4 shrink-0" />
+                )}
+                <span>{t('themes')}</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onSelect={() => setLogoutOpen(true)}
+                className="flex items-center gap-2.5 cursor-pointer text-[var(--yambi-error)] focus:text-[var(--yambi-error)]"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span>{t('signout')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </aside>
 
@@ -655,42 +751,6 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                   </nav>
                 </>
               )}
-            </div>
-
-            {/* Panel Footer: User quick sign-out */}
-            <div
-              className="p-3 border-t flex items-center justify-between gap-2 shrink-0"
-              style={{ borderColor: 'var(--yambi-border)' }}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <YambiAvatar
-                  src={user.user_profile}
-                  name={user.user_names}
-                  size="sm"
-                />
-                <div className="min-w-0 flex flex-col">
-                  <YambiText
-                    size="small"
-                    weight="semibold"
-                    text={user.user_names || 'Yambi'}
-                    numberLines={1}
-                  />
-                  <YambiText
-                    size="xsmall"
-                    color="gray"
-                    text={user.username || user.phone_number}
-                    numberLines={1}
-                  />
-                </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setLogoutOpen(true)}
-                title={t('signout')}
-              >
-                <LogOut className="w-4 h-4" style={{ color: 'var(--yambi-error)' }} />
-              </Button>
             </div>
           </motion.aside>
         )}

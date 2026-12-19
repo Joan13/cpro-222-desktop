@@ -302,7 +302,7 @@ export const ReportsPage = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Receipt className="w-4 h-4" style={{ color: 'var(--yambi-accent)' }} />
-              <TextBigYambi bold text={`${t('report')} Z · ${t('payment_type')}`} />
+              <TextBigYambi bold text={`${t('stats')} Z · ${t('payment_type')}`} />
             </div>
             <YambiBadge tone="primary">
               {report.totalRevenue.toLocaleString()} {report.currency}
