@@ -35,8 +35,11 @@ import { YambiAvatar, YambiBadge } from '../components/ui/YambiCard';
 import { YambiText } from '../components/ui/YambiText';
 import { isTauriRuntime } from '../db/client';
 import {
+  EMPTY_SIDEBAR_COUNTS,
   getBusinessesFromSqlite,
   getSellsPointsFromSqlite,
+  getSidebarCountsFromSqlite,
+  type SidebarSectionCounts,
 } from '../db/repositories/businessRepo';
 import { triggerManualSync } from '../services/syncEngine';
 import { formatUsername, isOpaqueUserId } from '../utils/userDisplay';
@@ -86,9 +89,27 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
 
   const [businesses, setBusinesses] = useState<TBusiness[]>([]);
   const [sellsPoints, setSellsPoints] = useState<TSellsPoint[]>([]);
+  const [sectionCounts, setSectionCounts] =
+    useState<SidebarSectionCounts>(EMPTY_SIDEBAR_COUNTS);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const reserveMacTrafficLights = isTauriRuntime() && isMacOS();
+
+  // Load live sidebar counts for active business & sales point
+  useEffect(() => {
+    let active = true;
+    const loadCounts = async () => {
+      const counts = await getSidebarCountsFromSqlite(
+        activeBusinessId,
+        activeSalesPointId
+      );
+      if (active) setSectionCounts(counts);
+    };
+    void loadCounts();
+    return () => {
+      active = false;
+    };
+  }, [activeBusinessId, activeSalesPointId, activeBusinessSection, syncPendingCount]);
 
   // Load businesses from local assemble.db
   useEffect(() => {
@@ -699,6 +720,16 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                       const isSelected =
                         activeModule === 'business' &&
                         activeBusinessSection === sec.id;
+                      const countMap: Partial<Record<BusinessSectionId, number>> = {
+                        articles: sectionCounts.articles,
+                        sales: sectionCounts.sales,
+                        reservations: sectionCounts.reservations,
+                        inventory: sectionCounts.inventory,
+                        expenses: sectionCounts.expenses,
+                        staff: sectionCounts.staff,
+                        businesses: sectionCounts.businesses,
+                      };
+                      const countVal = countMap[sec.id];
                       return (
                         <button
                           key={sec.id}
@@ -733,18 +764,39 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                               numberLines={1}
                             />
                           </span>
-                          {sec.shortcut && (
-                            <span
-                              className="relative z-10 text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
-                              style={{
-                                backgroundColor: isSelected
-                                  ? 'rgba(255,255,255,0.2)'
-                                  : 'var(--yambi-like-border)',
-                              }}
-                            >
-                              {sec.shortcut}
-                            </span>
-                          )}
+                          <span className="relative z-10 flex items-center gap-1.5 shrink-0">
+                            {countVal !== undefined && countVal > 0 && (
+                              <span
+                                className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono font-semibold flex items-center justify-center"
+                                style={{
+                                  backgroundColor: isSelected
+                                    ? 'rgba(255,255,255,0.22)'
+                                    : sec.id === 'inventory'
+                                      ? 'rgba(245, 158, 11, 0.16)'
+                                      : 'var(--yambi-like-border)',
+                                  color: isSelected
+                                    ? 'var(--yambi-btn-fg)'
+                                    : sec.id === 'inventory'
+                                      ? '#d97706'
+                                      : 'var(--yambi-gray)',
+                                }}
+                              >
+                                {countVal > 999 ? '999+' : countVal}
+                              </span>
+                            )}
+                            {sec.shortcut && (
+                              <span
+                                className="text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
+                                style={{
+                                  backgroundColor: isSelected
+                                    ? 'rgba(255,255,255,0.2)'
+                                    : 'var(--yambi-like-border)',
+                                }}
+                              >
+                                {sec.shortcut}
+                              </span>
+                            )}
+                          </span>
                         </button>
                       );
                     })}

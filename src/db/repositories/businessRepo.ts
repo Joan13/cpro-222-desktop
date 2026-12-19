@@ -353,3 +353,76 @@ export const getDashboardSummaryFromSqlite = async (
     lowStockItems,
   };
 };
+
+export interface SidebarSectionCounts {
+  articles: number;
+  sales: number;
+  reservations: number;
+  inventory: number;
+  expenses: number;
+  staff: number;
+  businesses: number;
+}
+
+export const EMPTY_SIDEBAR_COUNTS: SidebarSectionCounts = {
+  articles: 0,
+  sales: 0,
+  reservations: 0,
+  inventory: 0,
+  expenses: 0,
+  staff: 0,
+  businesses: 0,
+};
+
+export const getSidebarCountsFromSqlite = async (
+  businessId: string | null,
+  salesPointId?: string | null
+): Promise<SidebarSectionCounts> => {
+  const db = await getDb();
+  if (!db || !businessId) return EMPTY_SIDEBAR_COUNTS;
+
+  const spClause = salesPointId
+    ? " AND (sales_point_id = $2 OR sales_point_id = '' OR sales_point_id IS NULL)"
+    : '';
+  const params = salesPointId ? [businessId, salesPointId] : [businessId];
+
+  const [art, sal, res, inv, exp, stf, biz] = await Promise.all([
+    db.select<Array<{ c: number }>>(
+      `SELECT COUNT(*) AS c FROM business_articles WHERE business_id = $1 AND active != 2`,
+      [businessId]
+    ),
+    db.select<Array<{ c: number }>>(
+      `SELECT COUNT(*) AS c FROM business_items_sale WHERE business_id = $1 ${spClause} AND status != 2`,
+      params
+    ),
+    db.select<Array<{ c: number }>>(
+      `SELECT COUNT(*) AS c FROM reservations WHERE business_id = $1 AND status IN (1, 2)`,
+      [businessId]
+    ),
+    db.select<Array<{ c: number }>>(
+      `SELECT COUNT(*) AS c FROM business_articles WHERE business_id = $1 AND active != 2 AND items_number_stock <= alert_low_stock`,
+      [businessId]
+    ),
+    db.select<Array<{ c: number }>>(
+      `SELECT COUNT(*) AS c FROM expenses WHERE business_id = $1 ${spClause}`,
+      params
+    ),
+    db.select<Array<{ c: number }>>(
+      `SELECT COUNT(*) AS c FROM business_users WHERE business_id = $1 AND active != 2`,
+      [businessId]
+    ),
+    db.select<Array<{ c: number }>>(
+      `SELECT COUNT(*) AS c FROM businesses WHERE active != 2`
+    ),
+  ]);
+
+  return {
+    articles: Number(art[0]?.c || 0),
+    sales: Number(sal[0]?.c || 0),
+    reservations: Number(res[0]?.c || 0),
+    inventory: Number(inv[0]?.c || 0),
+    expenses: Number(exp[0]?.c || 0),
+    staff: Number(stf[0]?.c || 0),
+    businesses: Number(biz[0]?.c || 0),
+  };
+};
