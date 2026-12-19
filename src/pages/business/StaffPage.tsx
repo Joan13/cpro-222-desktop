@@ -45,6 +45,7 @@ import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TBusinessUser, TSellsPoint } from '../../types/types';
+import { resolveUserDisplayLabel } from '../../utils/userDisplay';
 
 export const StaffPage = () => {
   const { t } = useTranslation();
@@ -149,20 +150,28 @@ export const StaffPage = () => {
     setModalOpen(true);
   };
 
-  const openEdit = useCallback((m: TBusinessUser) => {
-    const ident = m.user_id || m.phone_number || '';
-    setEditingMember(m);
-    setMemberName(m.user_names || '');
-    setMemberPhone(ident);
-    setIdentifierMode(ident.includes('@') ? 'email' : 'phone');
-    setMemberLevel(Number(m.level) || 3);
-    setMemberSalesPointId(m.sales_point_id || '');
-    setMemberActive(Number(m.active) !== 0);
-    setLookupStatus('found');
-    setFoundAccount(null);
-    setFormError('');
-    setModalOpen(true);
-  }, []);
+  const openEdit = useCallback(
+    (m: TBusinessUser) => {
+      const ident = m.user_id || m.phone_number || '';
+      const displayIdent = resolveUserDisplayLabel(ident, {
+        currentUser: user,
+        staffList: [m],
+        fallbackName: m.user_names,
+      });
+      setEditingMember(m);
+      setMemberName(m.user_names || '');
+      setMemberPhone(displayIdent || ident);
+      setIdentifierMode(displayIdent.includes('@') ? 'email' : 'phone');
+      setMemberLevel(Number(m.level) || 3);
+      setMemberSalesPointId(m.sales_point_id || '');
+      setMemberActive(Number(m.active) !== 0);
+      setLookupStatus('found');
+      setFoundAccount(null);
+      setFormError('');
+      setModalOpen(true);
+    },
+    [user]
+  );
 
   // Debounced backend check for new user existence (`/yambi/API/check_user_exists`)
   useEffect(() => {
@@ -269,8 +278,9 @@ export const StaffPage = () => {
       return;
     }
 
-    const canonicalIdentifier =
-      !editingMember && foundAccount
+    const canonicalIdentifier = editingMember
+      ? editingMember.user_id || editingMember.phone_number || memberPhone.trim()
+      : foundAccount
         ? foundAccount._id || foundAccount.phone_number || memberPhone.trim()
         : memberPhone.trim();
 
@@ -283,6 +293,7 @@ export const StaffPage = () => {
         salesPointId: memberLevel === 1 ? '' : memberSalesPointId,
         userNames: memberName,
         phoneNumber: canonicalIdentifier,
+        username: editingMember?.username || foundAccount?.username || '',
         level: memberLevel,
         active: memberActive ? 1 : 0,
         ownerPhone: user.phone_number,

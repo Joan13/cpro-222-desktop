@@ -1,7 +1,10 @@
 import { memo } from 'react';
 import { MapPin, Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAppSelector } from '../../store/app/hooks';
+import { selectUser } from '../../store/reducers/userSlice';
 import type { TBusinessUser } from '../../types/types';
+import { resolveUserDisplayLabel } from '../../utils/userDisplay';
 import { YambiAvatar, YambiBadge } from '../ui/YambiCard';
 import { TextSmallYambi, YambiText } from '../ui/YambiText';
 
@@ -23,8 +26,14 @@ export const StaffRowItem = memo(function StaffRowItem({
   onSelect,
 }: StaffRowItemProps) {
   const { t } = useTranslation();
+  const currentUser = useAppSelector(selectUser);
   const isBlocked = Number(member.active) === 0;
-  const displayPhone = member.user_id || member.phone_number || '';
+  const rawIdent = member.user_id || member.phone_number || '';
+  const displayPhone = resolveUserDisplayLabel(rawIdent, {
+    currentUser,
+    staffList: [member],
+    fallbackName: member.user_names,
+  });
   const roleTone =
     member.level === 1 ? 'primary' : member.level === 2 ? 'success' : 'default';
 

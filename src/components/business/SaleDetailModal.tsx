@@ -22,7 +22,10 @@ import {
   renderCurrency,
   resolveItemImageUrl,
 } from '../../config/Constants';
-import { deleteSaleOfflineFirst } from '../../db/repositories/businessManagementRepo';
+import {
+  deleteSaleOfflineFirst,
+  getBusinessUsersFromSqlite,
+} from '../../db/repositories/businessManagementRepo';
 import {
   addSalePaymentOfflineFirst,
   computeSalePaymentSummary,
@@ -41,7 +44,8 @@ import {
   selectPersistedApp,
 } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
-import type { TSale } from '../../types/types';
+import type { TBusinessUser, TSale } from '../../types/types';
+import { resolveUserDisplayLabel } from '../../utils/userDisplay';
 import { Button } from '../ui/button';
 import { YambiBadge } from '../ui/YambiCard';
 import {
@@ -86,6 +90,7 @@ export const SaleDetailModal = ({
 
   // Payments & installment state
   const [payments, setPayments] = useState<SalePaymentRow[]>([]);
+  const [staffList, setStaffList] = useState<TBusinessUser[]>([]);
   const [paymentAmountInput, setPaymentAmountInput] = useState('');
   const [installmentMethod, setInstallmentMethod] = useState<
     'cash' | 'mobile_money' | 'card'
@@ -112,10 +117,14 @@ export const SaleDetailModal = ({
     setInstallmentMethod('cash');
     if (sale?._id) {
       void loadPayments(sale._id);
+      if (sale.business_id) {
+        void getBusinessUsersFromSqlite(sale.business_id).then(setStaffList);
+      }
     } else {
       setPayments([]);
+      setStaffList([]);
     }
-  }, [loadPayments, sale?._id]);
+  }, [loadPayments, sale?._id, sale?.business_id]);
 
   const paymentSummary = useMemo(
     () => (sale ? computeSalePaymentSummary(sale, payments) : null),
@@ -630,7 +639,13 @@ export const SaleDetailModal = ({
               {sale.sale_operator && (
                 <div className="py-2.5 flex items-center justify-between gap-2">
                   <TextSmallYambi text={t('seller')} />
-                  <YambiText size="small" text={sale.sale_operator} />
+                  <YambiText
+                    size="small"
+                    text={resolveUserDisplayLabel(sale.sale_operator, {
+                      currentUser: user,
+                      staffList,
+                    })}
+                  />
                 </div>
               )}
               <div className="py-2.5 flex items-center justify-between gap-2">

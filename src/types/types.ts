@@ -247,6 +247,7 @@ export interface TBusinessUser {
   user_id: string;
   user_names?: string;
   phone_number?: string;
+  username?: string;
   level: number;
   active?: number;
   createdAt?: string;

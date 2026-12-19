@@ -39,6 +39,7 @@ import {
 } from '../../components/ui/YambiText';
 import { renderCurrency } from '../../config/Constants';
 import { triggerNativePrintDialog } from '../../services/printService';
+import { getBusinessUsersFromSqlite } from '../../db/repositories/businessManagementRepo';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   buildReportCsv,
@@ -49,6 +50,9 @@ import {
 } from '../../db/repositories/reportsRepo';
 import { useAppSelector } from '../../store/app/hooks';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
+import { selectUser } from '../../store/reducers/userSlice';
+import type { TBusinessUser } from '../../types/types';
+import { resolveUserDisplayLabel } from '../../utils/userDisplay';
 
 const PERIODS: Array<{ id: ReportPeriod; labelKey: string }> = [
   { id: 'today', labelKey: 'today' },
@@ -59,12 +63,14 @@ const PERIODS: Array<{ id: ReportPeriod; labelKey: string }> = [
 
 export const ReportsPage = () => {
   const { t } = useTranslation();
+  const user = useAppSelector(selectUser);
   const { activeBusinessId, activeSalesPointId } =
     useAppSelector(selectPersistedApp);
 
   const [period, setPeriod] = useState<ReportPeriod>('today');
   const [operatorFilter, setOperatorFilter] = useState<string | null>(null);
   const [report, setReport] = useState<BusinessReportData>(EMPTY_REPORT_DATA);
+  const [staffList, setStaffList] = useState<TBusinessUser[]>([]);
   const [loading, setLoading] = useState(false);
 
   const loadReport = useCallback(async () => {
@@ -75,14 +81,18 @@ export const ReportsPage = () => {
         businesses.find((b) => b._id === activeBusinessId) || businesses[0];
       const currency = renderCurrency(biz?.business_currency || 'USD');
 
-      const data = await getBusinessReportFromSqlite({
-        businessId: biz?._id || activeBusinessId,
-        salesPointId: activeSalesPointId,
-        period,
-        operatorFilter,
-        fallbackCurrency: currency,
-      });
+      const [data, users] = await Promise.all([
+        getBusinessReportFromSqlite({
+          businessId: biz?._id || activeBusinessId,
+          salesPointId: activeSalesPointId,
+          period,
+          operatorFilter,
+          fallbackCurrency: currency,
+        }),
+        getBusinessUsersFromSqlite(biz?._id || activeBusinessId),
+      ]);
       setReport(data);
+      setStaffList(users);
     } finally {
       setLoading(false);
     }
@@ -170,7 +180,12 @@ export const ReportsPage = () => {
               <Button type="button" variant="outline" size="sm">
                 <User className="w-3.5 h-3.5" />
                 <span className="max-w-[140px] truncate">
-                  {operatorFilter || t('all_users')}
+                  {operatorFilter
+                    ? resolveUserDisplayLabel(operatorFilter, {
+                        currentUser: user,
+                        staffList,
+                      })
+                    : t('all_users')}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 opacity-70" />
               </Button>
@@ -184,7 +199,10 @@ export const ReportsPage = () => {
                   key={op}
                   onSelect={() => setOperatorFilter(op)}
                 >
-                  {op}
+                  {resolveUserDisplayLabel(op, {
+                    currentUser: user,
+                    staffList,
+                  })}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

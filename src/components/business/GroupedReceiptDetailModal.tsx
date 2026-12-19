@@ -20,6 +20,7 @@ import {
   renderCurrency,
   resolveItemImageUrl,
 } from '../../config/Constants';
+import { getBusinessUsersFromSqlite } from '../../db/repositories/businessManagementRepo';
 import {
   deleteGroupedTransactionOfflineFirst,
   type GroupedReceiptWithItems,
@@ -41,6 +42,8 @@ import {
   selectPersistedApp,
 } from '../../store/reducers/persistedAppSlice';
 import { selectUser } from '../../store/reducers/userSlice';
+import type { TBusinessUser } from '../../types/types';
+import { resolveUserDisplayLabel } from '../../utils/userDisplay';
 import { Button } from '../ui/button';
 import { YambiBadge } from '../ui/YambiCard';
 import {
@@ -84,6 +87,7 @@ export const GroupedReceiptDetailModal = ({
   const [paymentsBySale, setPaymentsBySale] = useState<
     Map<string, SalePaymentRow[]>
   >(new Map());
+  const [staffList, setStaffList] = useState<TBusinessUser[]>([]);
   const [settlingAll, setSettlingAll] = useState(false);
   const [payModalOpen, setPayModalOpen] = useState(false);
   const [payMethod, setPayMethod] = useState<'cash' | 'mobile_money' | 'card'>(
@@ -106,8 +110,12 @@ export const GroupedReceiptDetailModal = ({
     setPayError('');
     if (receipt) {
       void loadReceiptPayments(receipt);
+      if (receipt.business_id) {
+        void getBusinessUsersFromSqlite(receipt.business_id).then(setStaffList);
+      }
     } else {
       setPaymentsBySale(new Map());
+      setStaffList([]);
     }
   }, [loadReceiptPayments, receipt]);
 
@@ -651,7 +659,13 @@ export const GroupedReceiptDetailModal = ({
               {receipt.sale_operator && (
                 <div className="py-2 flex items-center justify-between gap-2">
                   <TextSmallYambi text={t('seller')} />
-                  <YambiText size="small" text={receipt.sale_operator} />
+                  <YambiText
+                    size="small"
+                    text={resolveUserDisplayLabel(receipt.sale_operator, {
+                      currentUser: user,
+                      staffList,
+                    })}
+                  />
                 </div>
               )}
             </div>

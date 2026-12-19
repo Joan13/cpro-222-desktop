@@ -1,6 +1,7 @@
 import { getCurrencyCodeFromLabel, renderCurrency } from '../../config/Constants';
 import apiClient from '../../services/api';
 import { flushSyncOutbox, refreshPendingOutboxBadge } from '../../services/syncEngine';
+import { extractUsernameFromRawJson, formatUsername } from '../../utils/userDisplay';
 import type {
   TBusiness,
   TBusinessUser,
@@ -900,15 +901,29 @@ export const getBusinessUsersFromSqlite = async (
   const db = await getDb();
   if (!db || !businessId) return [];
 
-  return db.select<TBusinessUser[]>(
+  const rows = await db.select<Array<TBusinessUser & { raw_json?: string }>>(
     `SELECT _id, business_id, sales_point_id, user_id, user_names,
             COALESCE(NULLIF(user_id, ''), phone_number, '') AS phone_number,
-            level, active, createdAt, updatedAt
+            level, active, raw_json, createdAt, updatedAt
      FROM business_users
      WHERE business_id = $1 AND active != 2
      ORDER BY level ASC, user_names ASC`,
     [businessId]
   );
+
+  return rows.map((r) => ({
+    _id: r._id,
+    business_id: r.business_id,
+    sales_point_id: r.sales_point_id,
+    user_id: r.user_id,
+    user_names: r.user_names,
+    phone_number: r.phone_number,
+    username: extractUsernameFromRawJson(r.raw_json),
+    level: r.level,
+    active: r.active,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  }));
 };
 
 export const saveBusinessUserOfflineFirst = async (params: {
@@ -917,6 +932,7 @@ export const saveBusinessUserOfflineFirst = async (params: {
   salesPointId?: string | null;
   userNames: string;
   phoneNumber: string;
+  username?: string;
   level: number;
   active?: number;
   ownerPhone: string;
@@ -928,6 +944,7 @@ export const saveBusinessUserOfflineFirst = async (params: {
   const effectiveSalesPointId = params.level === 1 ? '' : (params.salesPointId || '');
   const activeFlag = params.active !== undefined ? params.active : 1;
   const memberPhone = params.phoneNumber.trim();
+  const normalizedUsername = formatUsername(params.username);
 
   const businessUserPayload = {
     _id: id,
@@ -936,6 +953,7 @@ export const saveBusinessUserOfflineFirst = async (params: {
     user_name: params.userNames.trim(),
     user: memberPhone,
     phone_number: params.ownerPhone,
+    username: normalizedUsername,
     level: params.level,
     user_active: activeFlag,
     createdAt: params.createdAt || now,
