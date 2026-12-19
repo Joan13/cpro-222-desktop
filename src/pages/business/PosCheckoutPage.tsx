@@ -432,7 +432,7 @@ export const PosCheckoutPage = () => {
                 variant={defaultSaleMode === 'retail' ? 'default' : 'ghost'}
                 onClick={() => setDefaultSaleMode('retail')}
               >
-                {t('retail')}
+                {t('retail_quantity')}
               </Button>
               <Button
                 type="button"

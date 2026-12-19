@@ -88,7 +88,7 @@ export const ArticleCardItem = memo(function ArticleCardItem({
         style={{ borderColor: 'var(--yambi-border)' }}
       >
         <div className="flex flex-col">
-          <TextSmallYambi text={t('retail')} />
+          <TextSmallYambi text={t('retail_quantity')} />
           <YambiText
             size="normal"
             bold

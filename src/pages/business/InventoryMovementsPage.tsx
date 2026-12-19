@@ -136,7 +136,7 @@ export const InventoryMovementsPage = () => {
       const modeTag =
         unitMode === 'wholesale'
           ? `${t('wholesale_quantity')} (${rawQty} x ${wholesaleContentNumber})`
-          : t('retail');
+          : t('retail_quantity');
       const fullReason = reason.trim()
         ? `${modeTag} · ${reason.trim()}`
         : modeTag;
@@ -333,7 +333,7 @@ export const InventoryMovementsPage = () => {
                   <TextSmallYambi
                     uppercase
                     weight="semibold"
-                    text={`${t('retail')} / ${t('wholesale_quantity')}`}
+                    text={`${t('retail_quantity')} / ${t('wholesale_quantity')}`}
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <Button
@@ -342,7 +342,7 @@ export const InventoryMovementsPage = () => {
                       variant={unitMode === 'retail' ? 'default' : 'outline'}
                       onClick={() => setUnitMode('retail')}
                     >
-                      {t('retail')}
+                      {t('retail_quantity')}
                     </Button>
                     <Button
                       type="button"

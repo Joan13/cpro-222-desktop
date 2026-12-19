@@ -488,7 +488,7 @@ export const EditArticleModal = ({
                 <YambiText
                   size="small"
                   weight="semibold"
-                  text={`${t('retail')} & ${t('wholesale_quantity')}`}
+                  text={`${t('retail_quantity')} & ${t('wholesale_quantity')}`}
                 />
                 <Switch
                   checked={wholesaleAndRetail}
