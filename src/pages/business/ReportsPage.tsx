@@ -38,6 +38,7 @@ import {
   YambiText,
 } from '../../components/ui/YambiText';
 import { renderCurrency } from '../../config/Constants';
+import { triggerNativePrintDialog } from '../../services/printService';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   buildReportCsv,
@@ -105,7 +106,7 @@ export const ReportsPage = () => {
   };
 
   const handlePrint = () => {
-    window.print();
+    void triggerNativePrintDialog();
   };
 
   const kpiCards = [

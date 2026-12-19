@@ -552,3 +552,234 @@ export const recordPosCheckoutOffline = async (
     savedToSqlite: Boolean(db),
   };
 };
+
+export interface PosReservationInput {
+  businessId: string;
+  salesPointId?: string | null;
+  operatorPhone: string;
+  operatorId: string;
+  items: TCartItem[];
+  paymentMethod: 'cash' | 'mobile_money' | 'card';
+  depositByCurrency?: Record<string, number>;
+  buyerName?: string;
+  buyerPhone?: string;
+  dueDate?: string;
+  currency: string;
+}
+
+export interface PosReservationResult {
+  reservationIds: string[];
+  paymentIds: string[];
+  receiptNumber: string;
+  totalsByCurrency: Record<string, number>;
+}
+
+/**
+ * Records a POS cart as Reservations offline-first (`reservations` + optional deposit `payments`)
+ * and enqueues `newReservations` (+ `newPayments`) in `sync_outbox`.
+ */
+export const recordPosReservationOffline = async (
+  input: PosReservationInput
+): Promise<PosReservationResult> => {
+  const now = new Date().toISOString();
+  const db = await getDb();
+
+  let resolvedSalesPointId = (input.salesPointId || '').trim();
+  if (db && !resolvedSalesPointId) {
+    const spRows = await db.select<Array<{ _id: string }>>(
+      `SELECT _id FROM sells_points WHERE business_id = $1 AND active != 2 LIMIT 1`,
+      [input.businessId]
+    );
+    resolvedSalesPointId = spRows[0]?._id || '';
+  }
+
+  const remainingDepositByCurrency: Record<string, number> = {};
+  if (input.depositByCurrency) {
+    for (const [cur, amt] of Object.entries(input.depositByCurrency)) {
+      const n = Number(amt) || 0;
+      if (n > 0) remainingDepositByCurrency[renderCurrency(cur)] = n;
+    }
+  }
+
+  const reservationIds: string[] = [];
+  const paymentIds: string[] = [];
+  const totalsByCurrency: Record<string, number> = {};
+  const reservationPayloads: Record<string, unknown>[] = [];
+  const paymentPayloads: Record<string, unknown>[] = [];
+  const methodCode = PAYMENT_METHOD_CODE[input.paymentMethod] ?? 1;
+
+  for (const item of input.items) {
+    const resId = generateObjectId();
+    const lineCurrency = renderCurrency(item.currency || input.currency);
+    const lineCurrencyCode = getCurrencyCodeFromLabel(lineCurrency);
+    const lineGross = item.unit_price * item.quantity;
+    const lineNet = Number(
+      (
+        lineGross *
+        (1 - Math.max(0, Math.min(100, item.discount || 0)) / 100)
+      ).toFixed(2)
+    );
+
+    totalsByCurrency[lineCurrency] = Number(
+      ((totalsByCurrency[lineCurrency] || 0) + lineNet).toFixed(2)
+    );
+
+    const availableDep = remainingDepositByCurrency[lineCurrency] || 0;
+    const depositAmount = Number(Math.min(lineNet, availableDep).toFixed(2));
+    remainingDepositByCurrency[lineCurrency] = Number(
+      Math.max(0, availableDep - depositAmount).toFixed(2)
+    );
+    const remainingAmount = Number(Math.max(0, lineNet - depositAmount).toFixed(2));
+    const status = remainingAmount <= 0.009 ? 3 : depositAmount > 0 ? 2 : 1;
+
+    reservationIds.push(resId);
+
+    const resPayload = {
+      _id: resId,
+      business_id: input.businessId,
+      sales_point_id: resolvedSalesPointId,
+      item_id: item.item_id,
+      quantity: item.quantity,
+      total_amount: lineNet,
+      deposit_amount: depositAmount,
+      remaining_amount: remainingAmount,
+      currency: lineCurrencyCode,
+      buyer_name: input.buyerName?.trim() || '',
+      buyer_phone: input.buyerPhone?.trim() || '',
+      status,
+      due_date: input.dueDate || '',
+      operator_id: input.operatorPhone || input.operatorId,
+      createdAt: now,
+      updatedAt: now,
+    };
+    reservationPayloads.push(resPayload);
+
+    if (db) {
+      await db.execute(
+        `INSERT INTO reservations (
+          _id, business_id, sales_point_id, item_id, quantity, total_amount,
+          deposit_amount, remaining_amount, currency, buyer_name, buyer_phone,
+          status, due_date, operator_id, uploaded, raw_json, createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+        [
+          resId,
+          input.businessId,
+          resolvedSalesPointId,
+          item.item_id,
+          item.quantity,
+          lineNet,
+          depositAmount,
+          remainingAmount,
+          lineCurrency,
+          resPayload.buyer_name,
+          resPayload.buyer_phone,
+          status,
+          resPayload.due_date,
+          resPayload.operator_id,
+          0,
+          JSON.stringify(resPayload),
+          now,
+          now,
+        ]
+      );
+
+      if (depositAmount > 0) {
+        const paymentId = generateObjectId();
+        paymentIds.push(paymentId);
+        const pmtPayload = {
+          _id: paymentId,
+          sale_id: '',
+          reservation_id: resId,
+          item_id: item.item_id,
+          business_id: input.businessId,
+          sales_point_id: resolvedSalesPointId,
+          amount: String(depositAmount),
+          currency: lineCurrencyCode,
+          payment_method: methodCode,
+          payment_status: 2,
+          payment_details: '{}',
+          agent_paid: input.operatorPhone || input.operatorId,
+          createdAt: now,
+          updatedAt: now,
+        };
+        paymentPayloads.push(pmtPayload);
+
+        await db.execute(
+          `INSERT INTO payments (
+            _id, business_id, sales_point_id, sale_id, reservation_id, amount,
+            currency, payment_method, payment_status, operator_id, notes,
+            uploaded, raw_json, createdAt, updatedAt
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+          [
+            paymentId,
+            input.businessId,
+            resolvedSalesPointId,
+            '',
+            resId,
+            depositAmount,
+            lineCurrency,
+            input.paymentMethod,
+            2,
+            input.operatorPhone || input.operatorId,
+            '{}',
+            0,
+            JSON.stringify(pmtPayload),
+            now,
+            now,
+          ]
+        );
+      }
+    }
+  }
+
+  if (db && reservationPayloads.length > 0) {
+    await db.execute(
+      `INSERT INTO sync_outbox (
+        entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        'reservation',
+        reservationIds.join(','),
+        'newReservations',
+        JSON.stringify({
+          phone_number: input.operatorPhone || input.operatorId,
+          items: reservationPayloads,
+        }),
+        0,
+        'pending',
+        now,
+        now,
+      ]
+    );
+
+    if (paymentPayloads.length > 0) {
+      await db.execute(
+        `INSERT INTO sync_outbox (
+          entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          'payment',
+          paymentIds.join(','),
+          'newPayments',
+          JSON.stringify({
+            phone_number: input.operatorPhone || input.operatorId,
+            items: paymentPayloads,
+          }),
+          0,
+          'pending',
+          now,
+          now,
+        ]
+      );
+    }
+  }
+
+  const datePart = now.slice(0, 10).replace(/-/g, '');
+  const shortSuffix = (reservationIds[0] || generateObjectId()).slice(-4).toUpperCase();
+  return {
+    reservationIds,
+    paymentIds,
+    receiptNumber: `RES-${datePart}-${shortSuffix}`,
+    totalsByCurrency,
+  };
+};

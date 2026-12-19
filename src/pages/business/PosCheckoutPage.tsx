@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Banknote,
   Barcode,
+  CalendarClock,
   CheckCircle2,
   CreditCard,
   Package,
@@ -18,6 +19,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { PosArticleCardItem, PosCartRowItem } from '../../components/lists';
 import { Button } from '../../components/ui/button';
+import { DatePicker } from '../../components/ui/DatePicker';
 import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import {
   TextBigYambi,
@@ -31,6 +33,7 @@ import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
 import {
   getPosArticlesFromSqlite,
   recordPosCheckoutOffline,
+  recordPosReservationOffline,
   type PosArticleWithPrice,
 } from '../../db/repositories/posRepo';
 import { syncBusinessCatalogFromServer } from '../../services/businessSyncService';
@@ -79,8 +82,9 @@ export const PosCheckoutPage = () => {
 
   // Checkout controls
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mobile_money' | 'card'>('cash');
-  const [isDebt, setIsDebt] = useState(false);
+  const [checkoutMode, setCheckoutMode] = useState<'full' | 'debt' | 'reservation'>('full');
   const [depositInputs, setDepositInputs] = useState<Record<string, string>>({});
+  const [reservationDueDate, setReservationDueDate] = useState('');
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [isValidating, setIsValidating] = useState(false);
@@ -236,22 +240,26 @@ export const PosCheckoutPage = () => {
     }));
   }, [businessCurrency, posCart]);
 
-  // Debt / partial payment breakdown per currency
+  const isDebt = checkoutMode === 'debt';
+  const isReservation = checkoutMode === 'reservation';
+  const needsDepositPanel = isDebt || isReservation;
+
+  // Debt / reservation partial payment breakdown per currency
   const debtBreakdown = useMemo(() => {
-    if (!isDebt) return [];
+    if (!needsDepositPanel) return [];
     return currencyTotals.map((ct) => {
       const raw = parseFloat(depositInputs[ct.currency] || '') || 0;
       const paid = Number(Math.max(0, Math.min(ct.total, raw)).toFixed(2));
       const remaining = Number(Math.max(0, ct.total - paid).toFixed(2));
       return { currency: ct.currency, total: ct.total, paid, remaining };
     });
-  }, [currencyTotals, depositInputs, isDebt]);
+  }, [currencyTotals, depositInputs, needsDepositPanel]);
 
   const executeCheckout = useCallback(async () => {
     if (posCart.length === 0 || !activeBusinessId || isValidating) return;
 
     const depositByCurrency: Record<string, number> = {};
-    if (isDebt) {
+    if (needsDepositPanel) {
       for (const row of debtBreakdown) {
         if (row.paid > 0) depositByCurrency[row.currency] = row.paid;
       }
@@ -260,33 +268,63 @@ export const PosCheckoutPage = () => {
     setConfirmNoBuyerOpen(false);
     setIsValidating(true);
     try {
-      const result = await recordPosCheckoutOffline({
-        businessId: activeBusinessId,
-        salesPointId: activeSalesPointId,
-        operatorPhone: user.phone_number,
-        operatorId: user.user_id,
-        items: posCart,
-        paymentMethod,
-        isDebt,
-        depositByCurrency,
-        globalDiscountPercent: 0,
-        buyerName,
-        buyerPhone,
-        currency: businessCurrency,
-      });
+      if (isReservation) {
+        const res = await recordPosReservationOffline({
+          businessId: activeBusinessId,
+          salesPointId: activeSalesPointId,
+          operatorPhone: user.phone_number,
+          operatorId: user.user_id,
+          items: posCart,
+          paymentMethod,
+          depositByCurrency,
+          buyerName,
+          buyerPhone,
+          dueDate: reservationDueDate,
+          currency: businessCurrency,
+        });
 
-      dispatch(clearPosCart());
-      setIsDebt(false);
-      setDepositInputs({});
-      setBuyerName('');
-      setBuyerPhone('');
+        dispatch(clearPosCart());
+        setCheckoutMode('full');
+        setDepositInputs({});
+        setReservationDueDate('');
+        setBuyerName('');
+        setBuyerPhone('');
 
-      setCheckoutToast({
-        totalsByCurrency: result.totalsByCurrency,
-        receiptNumber: result.receiptNumber,
-        count: result.saleIds.length,
-      });
-      setTimeout(() => setCheckoutToast(null), 4000);
+        setCheckoutToast({
+          totalsByCurrency: res.totalsByCurrency,
+          receiptNumber: res.receiptNumber,
+          count: res.reservationIds.length,
+        });
+        setTimeout(() => setCheckoutToast(null), 4000);
+      } else {
+        const result = await recordPosCheckoutOffline({
+          businessId: activeBusinessId,
+          salesPointId: activeSalesPointId,
+          operatorPhone: user.phone_number,
+          operatorId: user.user_id,
+          items: posCart,
+          paymentMethod,
+          isDebt,
+          depositByCurrency,
+          globalDiscountPercent: 0,
+          buyerName,
+          buyerPhone,
+          currency: businessCurrency,
+        });
+
+        dispatch(clearPosCart());
+        setCheckoutMode('full');
+        setDepositInputs({});
+        setBuyerName('');
+        setBuyerPhone('');
+
+        setCheckoutToast({
+          totalsByCurrency: result.totalsByCurrency,
+          receiptNumber: result.receiptNumber,
+          count: result.saleIds.length,
+        });
+        setTimeout(() => setCheckoutToast(null), 4000);
+      }
 
       // Refresh local stock & trigger immediate outbox sync if online
       await Promise.all([
@@ -306,10 +344,13 @@ export const PosCheckoutPage = () => {
     debtBreakdown,
     dispatch,
     isDebt,
+    isReservation,
     isValidating,
     loadCatalog,
+    needsDepositPanel,
     paymentMethod,
     posCart,
+    reservationDueDate,
     user.phone_number,
     user.user_id,
   ]);
@@ -603,16 +644,16 @@ export const PosCheckoutPage = () => {
             />
           </div>
 
-          {/* Payment Status: Full Payment vs Debt / Partial Payment */}
+          {/* Payment Status: Full Payment vs Debt vs Reservation */}
           <div className="flex flex-col gap-1.5">
             <TextSmallYambi uppercase weight="semibold" text={t('payment_status')} />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-1.5">
               <Button
                 type="button"
                 size="sm"
-                variant={!isDebt ? 'default' : 'outline'}
-                onClick={() => setIsDebt(false)}
-                className="justify-center"
+                variant={checkoutMode === 'full' ? 'default' : 'outline'}
+                onClick={() => setCheckoutMode('full')}
+                className="justify-center px-2"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{t('full_payment')}</span>
@@ -620,12 +661,22 @@ export const PosCheckoutPage = () => {
               <Button
                 type="button"
                 size="sm"
-                variant={isDebt ? 'destructive' : 'outline'}
-                onClick={() => setIsDebt(true)}
-                className="justify-center"
+                variant={checkoutMode === 'debt' ? 'destructive' : 'outline'}
+                onClick={() => setCheckoutMode('debt')}
+                className="justify-center px-2"
               >
                 <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">{t('debt')}</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={checkoutMode === 'reservation' ? 'default' : 'outline'}
+                onClick={() => setCheckoutMode('reservation')}
+                className="justify-center px-2"
+              >
+                <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{t('reservations')}</span>
               </Button>
             </div>
           </div>
@@ -654,8 +705,8 @@ export const PosCheckoutPage = () => {
             </div>
           </div>
 
-          {/* Deposit / Partial Payment Inputs when Debt is selected */}
-          {isDebt && currencyTotals.length > 0 && (
+          {/* Deposit / Partial Payment Inputs when Debt or Reservation is selected */}
+          {needsDepositPanel && currencyTotals.length > 0 && (
             <div
               className="rounded-xl p-3 border flex flex-col gap-2"
               style={{
@@ -698,6 +749,21 @@ export const PosCheckoutPage = () => {
                   </span>
                 </div>
               ))}
+
+              {isReservation && (
+                <div className="flex flex-col gap-1 pt-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('expiry_date')}
+                  />
+                  <DatePicker
+                    value={reservationDueDate}
+                    onChange={setReservationDueDate}
+                    placeholder={t('expiry_date')}
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -756,7 +822,7 @@ export const PosCheckoutPage = () => {
                 )}
               </div>
             </div>
-            {isDebt && debtBreakdown.length > 0 && (
+            {needsDepositPanel && debtBreakdown.length > 0 && (
               <div
                 className="flex flex-col gap-1 pt-2 mt-1 border-t"
                 style={{ borderColor: 'var(--yambi-border)' }}

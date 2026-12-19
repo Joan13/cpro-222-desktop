@@ -347,3 +347,10 @@ pub fn open_cash_drawer(request: CashDrawerRequest) -> Result<String, String> {
         &payload,
     )
 }
+
+/// Triggers the native OS Print Dialog (NSPrintOperation on macOS, Print Dialog on Windows/Linux)
+/// directly from Tauri's WebviewWindow so printing always works inside WKWebView / WebView2.
+#[tauri::command]
+pub fn print_current_webview(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| format!("Native print failed: {}", e))
+}

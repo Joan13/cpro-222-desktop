@@ -51,7 +51,15 @@ body,
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+#yambi-print-root {
+  display: none;
+}
+
 @media print {
+  @page {
+    margin: 6mm;
+  }
+
   aside,
   header,
   .yambi-no-print {
@@ -69,5 +77,19 @@ body,
     background: #ffffff !important;
     color: #000000 !important;
     height: auto !important;
+  }
+
+  body.yambi-printing-receipt > *:not(#yambi-print-root) {
+    display: none !important;
+  }
+
+  body.yambi-printing-receipt #yambi-print-root {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #111111 !important;
   }
 }

@@ -1,69 +1,75 @@
+import { invoke } from '@tauri-apps/api/core';
 import {
+  isTauriDesktop,
   printEscPosReceipt,
   type EscPosReceiptPayload,
 } from './nativeDesktopService';
 import type { TThermalPrinterConfig } from '../types/types';
 
 /**
- * Prints an HTML document using a hidden iframe so it works reliably inside
- * Tauri WKWebView (macOS), WebView2 (Windows), WebKitGTK (Linux), and browsers,
- * opening the native OS print dialog and adapting automatically to any printer
- * (58mm/80mm thermal, A4/Letter laser/inkjet, or Save as PDF).
+ * Triggers the native OS Print Dialog on Tauri Desktop (via Rust `WebviewWindow::print()`,
+ * which invokes NSPrintOperation on macOS WKWebView and native Print on Windows WebView2)
+ * or falls back to `window.print()` in a regular browser.
  */
-export const printHtmlDocument = (html: string): Promise<void> => {
-  return new Promise((resolve) => {
-    const existing = document.getElementById('yambi-print-iframe');
-    if (existing) existing.remove();
-
-    const iframe = document.createElement('iframe');
-    iframe.id = 'yambi-print-iframe';
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
-
-    const cleanup = () => {
-      setTimeout(() => {
-        iframe.remove();
-        resolve();
-      }, 1000);
-    };
-
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc || !iframe.contentWindow) {
-      iframe.remove();
-      window.print();
-      resolve();
+export const triggerNativePrintDialog = async (): Promise<void> => {
+  if (isTauriDesktop()) {
+    try {
+      await invoke('print_current_webview');
       return;
+    } catch (err) {
+      console.warn('[printService] Native webview print failed, falling back:', err);
     }
+  }
+  window.print();
+};
 
-    doc.open();
-    doc.write(html);
-    doc.close();
+/**
+ * Extracts the inner HTML of `<body>...</body>` and `<style>...</style>` from a full HTML
+ * receipt document, injects it into `#yambi-print-root`, activates `@media print` isolation
+ * via `body.yambi-printing-receipt`, and opens the native OS Print Dialog so the receipt
+ * adapts automatically to whichever printer the user chooses (58mm, 80mm, A4, Letter, PDF).
+ */
+export const printHtmlDocument = async (html: string): Promise<void> => {
+  const existing = document.getElementById('yambi-print-root');
+  if (existing) existing.remove();
 
-    // Give the iframe a tick to lay out fonts/styles before triggering the native print dialog
-    setTimeout(() => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } catch {
-        window.print();
-      } finally {
-        cleanup();
-      }
-    }, 120);
-  });
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  const styleMatch = html.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  const innerBody = bodyMatch ? bodyMatch[1] : html;
+  const scopedStyles = styleMatch
+    ? styleMatch[1].replace(/\bbody\b/g, '#yambi-print-root')
+    : '';
+
+  const container = document.createElement('div');
+  container.id = 'yambi-print-root';
+  container.innerHTML = `${scopedStyles ? `<style>${scopedStyles}</style>` : ''}${innerBody}`;
+  document.body.appendChild(container);
+  document.body.classList.add('yambi-printing-receipt');
+
+  const cleanup = () => {
+    document.body.classList.remove('yambi-printing-receipt');
+    container.remove();
+    window.removeEventListener('afterprint', cleanup);
+  };
+
+  window.addEventListener('afterprint', cleanup);
+
+  // Allow browser/WebView to commit the DOM node before opening native print dialog
+  await new Promise((r) => setTimeout(r, 60));
+
+  try {
+    await triggerNativePrintDialog();
+  } finally {
+    // Safety cleanup in case WKWebView doesn't fire `afterprint`
+    setTimeout(cleanup, 1500);
+  }
 };
 
 /**
  * Adaptive receipt printing:
  * 1. If a thermal ESC/POS printer is enabled in Settings, tries direct Rust ESC/POS first.
  * 2. Otherwise (or if the thermal printer is unreachable), opens the native OS Print Dialog
- *    via `printHtmlDocument` with responsive CSS that adapts to any printer size (58mm, 80mm, A4, Letter).
+ *    via `printHtmlDocument` + Rust `print_current_webview`, adapting to any installed printer.
  */
 export const printReceiptSmart = async (
   printerConfig: TThermalPrinterConfig,
@@ -80,28 +86,20 @@ export const printReceiptSmart = async (
 export const RESPONSIVE_RECEIPT_CSS = `
   @page { margin: 6mm; }
   * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #111;
-    background: #fff;
-  }
   .receipt {
     width: 100%;
     max-width: 100%;
     margin: 0 auto;
     padding: 8px 4px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #111;
+    background: #fff;
   }
-  h1 { font-size: 18px; margin: 0 0 4px; text-align: center; }
-  .sub { font-size: 12px; color: #555; text-align: center; margin-bottom: 8px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
-  td { padding: 5px 0; border-bottom: 1px dashed #ccc; vertical-align: top; }
-  .row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed #ddd; }
-  .total { font-size: 14px; font-weight: 700; border-top: 1px solid #111; border-bottom: none; padding-top: 8px; margin-top: 4px; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-  @media screen {
-    .receipt { max-width: 380px; }
-  }
+  .receipt h1 { font-size: 18px; margin: 0 0 4px; text-align: center; }
+  .receipt .sub { font-size: 12px; color: #555; text-align: center; margin-bottom: 8px; }
+  .receipt table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0; }
+  .receipt td { padding: 5px 0; border-bottom: 1px dashed #ccc; vertical-align: top; }
+  .receipt .row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed #ddd; }
+  .receipt .total { font-size: 14px; font-weight: 700; border-top: 1px solid #111; border-bottom: none; padding-top: 8px; margin-top: 4px; }
+  .receipt .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 `;

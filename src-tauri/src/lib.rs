@@ -12,6 +12,7 @@ pub fn run() {
       printer::list_system_printers,
       printer::print_escpos_receipt,
       printer::open_cash_drawer,
+      printer::print_current_webview,
       backup::get_database_info,
       backup::create_database_backup,
       backup::restore_database_backup,
