@@ -81,7 +81,6 @@ export const PosCheckoutPage = () => {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'mobile_money' | 'card'>('cash');
   const [isDebt, setIsDebt] = useState(false);
   const [depositInputs, setDepositInputs] = useState<Record<string, string>>({});
-  const [cashReceived, setCashReceived] = useState<string>('');
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [isValidating, setIsValidating] = useState(false);
@@ -237,17 +236,6 @@ export const PosCheckoutPage = () => {
     }));
   }, [businessCurrency, posCart]);
 
-  const singleCurrencyTotal =
-    currencyTotals.length === 1 ? currencyTotals[0] : null;
-  const receivedNum = parseFloat(cashReceived) || 0;
-  const changeDue =
-    !isDebt &&
-    paymentMethod === 'cash' &&
-    singleCurrencyTotal &&
-    receivedNum > singleCurrencyTotal.total
-      ? Number((receivedNum - singleCurrencyTotal.total).toFixed(2))
-      : 0;
-
   // Debt / partial payment breakdown per currency
   const debtBreakdown = useMemo(() => {
     if (!isDebt) return [];
@@ -288,7 +276,6 @@ export const PosCheckoutPage = () => {
       });
 
       dispatch(clearPosCart());
-      setCashReceived('');
       setIsDebt(false);
       setDepositInputs({});
       setBuyerName('');
@@ -714,30 +701,6 @@ export const PosCheckoutPage = () => {
             </div>
           )}
 
-          {/* Cash Received (when Full Payment + Cash) */}
-          {!isDebt && paymentMethod === 'cash' && (
-            <div className="flex flex-col gap-1">
-              <TextSmallYambi text={t('payed_cash')} />
-              <input
-                type="number"
-                min={0}
-                value={cashReceived}
-                onChange={(e) => setCashReceived(e.target.value)}
-                placeholder={
-                  singleCurrencyTotal
-                    ? `${singleCurrencyTotal.total} ${singleCurrencyTotal.currency}`
-                    : '0'
-                }
-                className="w-full px-3 py-2 rounded-xl border text-xs font-mono outline-none"
-                style={{
-                  backgroundColor: 'var(--yambi-bg)',
-                  borderColor: 'var(--yambi-border)',
-                  color: 'var(--yambi-text)',
-                }}
-              />
-            </div>
-          )}
-
           {/* Multi-Currency Totals Summary */}
           <div
             className="rounded-2xl p-3.5 flex flex-col gap-1.5 border"
@@ -769,18 +732,6 @@ export const PosCheckoutPage = () => {
                 )}
               </div>
             </div>
-            {changeDue > 0 && singleCurrencyTotal && (
-              <div className="flex items-center justify-between">
-                <TextSmallYambi text={t('payed_cash')} />
-                <YambiText
-                  size="small"
-                  color="success"
-                  bold
-                  className="font-mono"
-                  text={`+${changeDue.toLocaleString()} ${singleCurrencyTotal.currency}`}
-                />
-              </div>
-            )}
             <div
               className="flex items-start justify-between gap-2 pt-2 mt-1 border-t"
               style={{ borderColor: 'var(--yambi-border)' }}
