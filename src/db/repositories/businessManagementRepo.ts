@@ -776,26 +776,65 @@ export const getReservationsFromSqlite = async (
   const db = await getDb();
   if (!db || !businessId) return [];
 
-  const rows = await db.select<ReservationWithItem[]>(
+  const rows = await db.select<
+    Array<ReservationWithItem & { confirmed_payments_sum?: number; confirmed_payments_count?: number }>
+  >(
     `SELECT
       r._id, r.business_id, r.sales_point_id, r.item_id, r.quantity,
       r.total_amount, r.deposit_amount, r.remaining_amount, r.currency,
       r.buyer_name, r.buyer_phone, r.status, r.due_date, r.operator_id,
       r.uploaded, r.createdAt, r.updatedAt,
       COALESCE(a.item_name, r.item_id) AS item_name,
-      COALESCE(a.item_image, '') AS item_image
+      COALESCE(a.item_image, '') AS item_image,
+      COALESCE(p.paid_sum, 0) AS confirmed_payments_sum,
+      COALESCE(p.paid_cnt, 0) AS confirmed_payments_count
      FROM reservations r
      LEFT JOIN business_articles a ON a._id = r.item_id
-     WHERE r.business_id = $1
+     LEFT JOIN (
+       SELECT reservation_id,
+              SUM(CASE WHEN payment_status = 2 THEN amount ELSE 0 END) AS paid_sum,
+              SUM(CASE WHEN payment_status = 2 THEN 1 ELSE 0 END) AS paid_cnt
+       FROM payments
+       WHERE reservation_id != ''
+       GROUP BY reservation_id
+     ) p ON p.reservation_id = r._id
+     WHERE r.business_id = $1 AND r.status != 4
      ORDER BY r.createdAt DESC
      LIMIT 200`,
     [businessId]
   );
 
-  return rows.map((r) => ({
-    ...r,
-    currency: renderCurrency(r.currency),
-  }));
+  return rows.map((r) => {
+    const totalAmt = Number(r.total_amount || 0);
+    const storedDeposit = Number(r.deposit_amount || 0);
+    const paidFromPayments = Number(r.confirmed_payments_sum || 0);
+    const hasConfirmedPayments = Number(r.confirmed_payments_count || 0) > 0;
+    const effectiveDeposit = hasConfirmedPayments
+      ? Number(Math.min(totalAmt, Math.max(storedDeposit, paidFromPayments)).toFixed(2))
+      : storedDeposit;
+    const effectiveRemaining = Number(Math.max(0, totalAmt - effectiveDeposit).toFixed(2));
+    return {
+      _id: r._id,
+      business_id: r.business_id,
+      sales_point_id: r.sales_point_id,
+      item_id: r.item_id,
+      quantity: r.quantity,
+      total_amount: totalAmt,
+      deposit_amount: effectiveDeposit,
+      remaining_amount: effectiveRemaining,
+      currency: renderCurrency(r.currency),
+      buyer_name: r.buyer_name,
+      buyer_phone: r.buyer_phone,
+      status: r.status,
+      due_date: r.due_date,
+      operator_id: r.operator_id,
+      uploaded: r.uploaded,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      item_name: r.item_name,
+      item_image: r.item_image,
+    };
+  });
 };
 
 export const createReservationOfflineFirst = async (params: {
@@ -813,29 +852,46 @@ export const createReservationOfflineFirst = async (params: {
 }): Promise<string> => {
   const now = new Date().toISOString();
   const id = generateObjectId();
-  const remaining = Math.max(0, Number((params.totalAmount - params.depositAmount).toFixed(2)));
-  const status = remaining <= 0 ? 3 : params.depositAmount > 0 ? 2 : 1;
+  const totalAmt = Number((Number(params.totalAmount) || 0).toFixed(2));
+  const depAmt = Number(
+    Math.min(totalAmt, Math.max(0, Number(params.depositAmount) || 0)).toFixed(2)
+  );
+  const remaining = Math.max(0, Number((totalAmt - depAmt).toFixed(2)));
+  const status = remaining <= 0.009 ? 3 : depAmt > 0 ? 2 : 1;
+  const currencyCode = getCurrencyCodeFromLabel(params.currency);
 
+  const db = await getDb();
+  let resolvedSpId = (params.salesPointId || '').trim();
+  if (db && !resolvedSpId) {
+    const spRows = await db.select<Array<{ _id: string }>>(
+      `SELECT _id FROM sells_points WHERE business_id = $1 AND active != 2 LIMIT 1`,
+      [params.businessId]
+    );
+    resolvedSpId = spRows[0]?._id || '';
+  }
+
+  // Exact backend Socket.mjs (`newReservations`) & Mobile Realm (`Reservations`) contract
   const payload = {
     _id: id,
     business_id: params.businessId,
-    sales_point_id: params.salesPointId || '',
+    sales_point_id: resolvedSpId,
     item_id: params.itemId,
-    quantity: params.quantity,
-    total_amount: params.totalAmount,
-    deposit_amount: params.depositAmount,
-    remaining_amount: remaining,
-    currency: params.currency,
-    buyer_name: params.buyerName.trim(),
-    buyer_phone: params.buyerPhone.trim(),
+    customer_id: '',
+    customer_name: params.buyerName.trim(),
+    customer_phone: params.buyerPhone.trim(),
+    quantity: Math.max(1, Math.round(Number(params.quantity) || 1)),
+    total_amount: String(totalAmt),
+    deposit_amount: String(depAmt),
+    remaining_amount: String(remaining),
+    currency: currencyCode,
     status,
+    sale_id: '',
     due_date: params.dueDate || '',
     operator_id: params.operatorPhone,
     createdAt: now,
     updatedAt: now,
   };
 
-  const db = await getDb();
   if (db) {
     await db.execute(
       `INSERT INTO reservations (
@@ -846,15 +902,15 @@ export const createReservationOfflineFirst = async (params: {
       [
         id,
         params.businessId,
-        params.salesPointId || '',
+        resolvedSpId,
         params.itemId,
-        params.quantity,
-        params.totalAmount,
-        params.depositAmount,
+        payload.quantity,
+        totalAmt,
+        depAmt,
         remaining,
-        params.currency,
-        payload.buyer_name,
-        payload.buyer_phone,
+        renderCurrency(currencyCode),
+        payload.customer_name,
+        payload.customer_phone,
         status,
         params.dueDate || '',
         params.operatorPhone,
@@ -880,6 +936,68 @@ export const createReservationOfflineFirst = async (params: {
         now,
       ]
     );
+
+    if (depAmt > 0) {
+      const paymentId = generateObjectId();
+      const pmtPayload = {
+        _id: paymentId,
+        sale_id: '',
+        reservation_id: id,
+        item_id: params.itemId,
+        business_id: params.businessId,
+        sales_point_id: resolvedSpId,
+        amount: String(depAmt),
+        currency: currencyCode,
+        payment_method: 1,
+        payment_status: 2,
+        payment_details: '{}',
+        agent_paid: params.operatorPhone || '',
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      await db.execute(
+        `INSERT INTO payments (
+          _id, business_id, sales_point_id, sale_id, reservation_id, amount,
+          currency, payment_method, payment_status, operator_id, notes,
+          uploaded, raw_json, createdAt, updatedAt
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [
+          paymentId,
+          params.businessId,
+          resolvedSpId,
+          '',
+          id,
+          depAmt,
+          renderCurrency(currencyCode),
+          'cash',
+          2,
+          params.operatorPhone || '',
+          '{}',
+          0,
+          JSON.stringify(pmtPayload),
+          now,
+          now,
+        ]
+      );
+
+      await db.execute(
+        `INSERT INTO sync_outbox (
+          entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [
+          'payment',
+          paymentId,
+          'newPayments',
+          JSON.stringify({ phone_number: params.operatorPhone, items: [pmtPayload] }),
+          0,
+          'pending',
+          now,
+          now,
+        ]
+      );
+    }
+
     await refreshPendingOutboxBadge();
     void flushSyncOutbox();
   }
@@ -889,15 +1007,74 @@ export const createReservationOfflineFirst = async (params: {
 
 export const updateReservationStatusLocal = async (
   reservationId: string,
-  status: number
+  status: number,
+  operatorPhone?: string,
+  saleId?: string
 ): Promise<void> => {
   const db = await getDb();
   if (!db) return;
   const now = new Date().toISOString();
-  await db.execute(
-    `UPDATE reservations SET status = $1, uploaded = 0, updatedAt = $2 WHERE _id = $3`,
-    [status, now, reservationId]
+  const rows = await db.select<Array<ReservationWithItem & { raw_json?: string }>>(
+    `SELECT * FROM reservations WHERE _id = $1 LIMIT 1`,
+    [reservationId]
   );
+  const r = rows[0];
+  if (!r) return;
+
+  let resolvedSpId = (r.sales_point_id || '').trim();
+  if (!resolvedSpId) {
+    const spRows = await db.select<Array<{ _id: string }>>(
+      `SELECT _id FROM sells_points WHERE business_id = $1 AND active != 2 LIMIT 1`,
+      [r.business_id]
+    );
+    resolvedSpId = spRows[0]?._id || '';
+  }
+
+  const currencyCode = getCurrencyCodeFromLabel(r.currency);
+  const resPayload = {
+    _id: r._id,
+    business_id: r.business_id,
+    sales_point_id: resolvedSpId,
+    item_id: r.item_id,
+    customer_id: '',
+    customer_name: r.buyer_name || '',
+    customer_phone: r.buyer_phone || '',
+    quantity: Math.max(1, Math.round(Number(r.quantity) || 1)),
+    total_amount: String(Number(r.total_amount || 0)),
+    deposit_amount: String(Number(r.deposit_amount || 0)),
+    remaining_amount: String(Number(r.remaining_amount || 0)),
+    currency: currencyCode,
+    status,
+    sale_id: saleId || '',
+    createdAt: r.createdAt || now,
+    updatedAt: now,
+  };
+
+  await db.execute(
+    `UPDATE reservations SET status = $1, uploaded = 0, raw_json = $2, updatedAt = $3 WHERE _id = $4`,
+    [status, JSON.stringify(resPayload), now, reservationId]
+  );
+
+  await db.execute(
+    `INSERT INTO sync_outbox (
+      entity_type, entity_id, event_name, payload_json, attempts, status, created_at, updated_at
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      'reservation',
+      reservationId,
+      'newReservations',
+      JSON.stringify({
+        phone_number: operatorPhone || r.operator_id || '',
+        items: [resPayload],
+      }),
+      0,
+      'pending',
+      now,
+      now,
+    ]
+  );
+  await refreshPendingOutboxBadge();
+  void flushSyncOutbox();
 };
 
 export const addReservationDepositOfflineFirst = async (params: {
@@ -954,19 +1131,22 @@ export const addReservationDepositOfflineFirst = async (params: {
     updatedAt: now,
   };
 
+  // Exact backend Socket.mjs (`newReservations`) & Mobile Realm (`Reservations`) contract
   const resPayload = {
     _id: r._id,
     business_id: r.business_id,
     sales_point_id: resolvedSpId,
     item_id: r.item_id,
-    quantity: r.quantity,
-    total_amount: r.total_amount,
-    deposit_amount: newDeposit,
-    remaining_amount: newRemaining,
+    customer_id: '',
+    customer_name: r.buyer_name || '',
+    customer_phone: r.buyer_phone || '',
+    quantity: Math.max(1, Math.round(Number(r.quantity) || 1)),
+    total_amount: String(r.total_amount),
+    deposit_amount: String(newDeposit),
+    remaining_amount: String(newRemaining),
     currency: currencyCode,
-    buyer_name: r.buyer_name || '',
-    buyer_phone: r.buyer_phone || '',
     status: newStatus,
+    sale_id: '',
     due_date: r.due_date || '',
     operator_id: r.operator_id || params.operatorPhone || '',
     createdAt: r.createdAt || now,
@@ -1065,7 +1245,7 @@ export const convertReservationToSaleOfflineFirst = async (params: {
   const unitPrice = Number((r.total_amount / qty).toFixed(2));
   const cur = renderCurrency(r.currency);
 
-  await recordPosCheckoutOffline({
+  const checkoutRes = await recordPosCheckoutOffline({
     businessId: r.business_id,
     salesPointId: r.sales_point_id || '',
     operatorPhone: params.operatorPhone,
@@ -1092,9 +1272,12 @@ export const convertReservationToSaleOfflineFirst = async (params: {
     currency: cur,
   });
 
-  await updateReservationStatusLocal(r._id, 3);
-  await refreshPendingOutboxBadge();
-  void flushSyncOutbox();
+  await updateReservationStatusLocal(
+    r._id,
+    3,
+    params.operatorPhone,
+    checkoutRes.saleIds[0] || ''
+  );
 };
 
 // ============================================================================

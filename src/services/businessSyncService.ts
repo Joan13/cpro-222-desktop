@@ -134,8 +134,236 @@ export const syncBusinessCatalogFromServer = async (
   }
 };
 
+export const reconcilePaymentBalancesInSqlite = async (): Promise<void> => {
+  const db = await getDb();
+  if (!db) return;
+
+  // 1. Reconcile reservation deposit_amount & remaining_amount from confirmed payments (payment_status = 2)
+  const resPaymentAggs = await db.select<
+    Array<{ reservation_id: string; paid_sum: number }>
+  >(
+    `SELECT reservation_id,
+            SUM(CASE WHEN payment_status = 2 THEN amount ELSE 0 END) AS paid_sum
+     FROM payments
+     WHERE reservation_id != ''
+     GROUP BY reservation_id`
+  );
+
+  for (const agg of resPaymentAggs) {
+    if (!agg.reservation_id) continue;
+    const resRows = await db.select<
+      Array<{ total_amount: number; deposit_amount: number; status: number }>
+    >(
+      `SELECT total_amount, deposit_amount, status FROM reservations WHERE _id = $1 LIMIT 1`,
+      [agg.reservation_id]
+    );
+    const res = resRows[0];
+    if (!res) continue;
+    const totalAmt = Number(res.total_amount || 0);
+    const paidSum = Number((Number(agg.paid_sum) || 0).toFixed(2));
+    const effectiveDeposit = Number(
+      Math.min(totalAmt, Math.max(Number(res.deposit_amount || 0), paidSum)).toFixed(2)
+    );
+    const effectiveRemaining = Number(Math.max(0, totalAmt - effectiveDeposit).toFixed(2));
+    const nextStatus =
+      res.status === 1 && effectiveDeposit > 0 ? 2 : res.status;
+    await db.execute(
+      `UPDATE reservations
+       SET deposit_amount = $1, remaining_amount = $2, status = $3
+       WHERE _id = $4`,
+      [effectiveDeposit, effectiveRemaining, nextStatus, agg.reservation_id]
+    );
+  }
+
+  // 2. Reconcile sale debt flags (type_sale = 0 when confirmed payments cover total_price)
+  const salePaymentAggs = await db.select<
+    Array<{ sale_id: string; paid_sum: number }>
+  >(
+    `SELECT sale_id,
+            SUM(CASE WHEN payment_status = 2 THEN amount ELSE 0 END) AS paid_sum
+     FROM payments
+     WHERE sale_id != ''
+     GROUP BY sale_id`
+  );
+
+  for (const agg of salePaymentAggs) {
+    if (!agg.sale_id) continue;
+    const saleRows = await db.select<
+      Array<{ total_price: number; type_sale: number }>
+    >(
+      `SELECT total_price, type_sale FROM business_items_sale WHERE _id = $1 LIMIT 1`,
+      [agg.sale_id]
+    );
+    const s = saleRows[0];
+    if (!s) continue;
+    const totalPrice = Number(s.total_price || 0);
+    const paidSum = Number((Number(agg.paid_sum) || 0).toFixed(2));
+    if (totalPrice > 0 && paidSum >= totalPrice - 0.009 && Number(s.type_sale) !== 0) {
+      await db.execute(
+        `UPDATE business_items_sale SET type_sale = 0 WHERE _id = $1`,
+        [agg.sale_id]
+      );
+    }
+  }
+};
+
+export const upsertSalesInSqlite = async (
+  sales: Record<string, unknown>[]
+): Promise<void> => {
+  const db = await getDb();
+  if (!db || sales.length === 0) return;
+
+  for (const s of sales) {
+    const saleId = String(s._id || '');
+    if (!saleId) continue;
+    const qty = parseNumericPrice(s.number ?? s.quantity ?? 1) || 1;
+    const unitPrice = parseNumericPrice(s.selling_price ?? s.unit_price ?? 0);
+    const totalPrice =
+      s.total_price !== undefined
+        ? parseNumericPrice(s.total_price)
+        : Number((qty * unitPrice).toFixed(2));
+    await db.execute(
+      `INSERT OR REPLACE INTO business_items_sale (
+        _id, business_id, sales_point_id, item_id, item_name, quantity,
+        unit_price, total_price, discount, currency, type_sale, sale_operator,
+        buyer_name, buyer_phone, payment_method, status, uploaded, raw_json,
+        createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+      [
+        saleId,
+        String(s.business_id || ''),
+        String(s.sales_point_id || ''),
+        String(s.item_id || ''),
+        String(s.item_name || ''),
+        qty,
+        unitPrice,
+        totalPrice,
+        parseNumericPrice(s.discount_price ?? s.discount ?? 0),
+        String(s.currency ?? '2'),
+        parseInt(String(s.type_sale ?? 0), 10) || 0,
+        String(s.sale_operator || ''),
+        String(s.buyer_name || ''),
+        String(s.buyer_phone || ''),
+        String(s.payment_method || 'cash'),
+        parseInt(String(s.sale_active ?? 1), 10) || 1,
+        1,
+        JSON.stringify(s),
+        String(s.createdAt || ''),
+        String(s.updatedAt || ''),
+      ]
+    );
+  }
+};
+
+export const upsertPaymentsInSqlite = async (
+  payments: Record<string, unknown>[]
+): Promise<void> => {
+  const db = await getDb();
+  if (!db || payments.length === 0) return;
+
+  for (const pay of payments) {
+    const payId = String(pay._id || '');
+    if (!payId) continue;
+    let businessId = String(pay.business_id || '');
+    const spId = String(pay.sales_point_id || '');
+    if (!businessId && spId) {
+      const spRows = await db.select<Array<{ business_id: string }>>(
+        `SELECT business_id FROM sells_points WHERE _id = $1 LIMIT 1`,
+        [spId]
+      );
+      businessId = spRows[0]?.business_id || '';
+    }
+    const methodRaw = pay.payment_method;
+    const methodNormalized =
+      String(methodRaw) === '2' || String(methodRaw).toLowerCase() === 'mobile_money'
+        ? 'mobile_money'
+        : String(methodRaw) === '3' || String(methodRaw).toLowerCase() === 'card'
+          ? 'card'
+          : 'cash';
+
+    await db.execute(
+      `INSERT OR REPLACE INTO payments (
+        _id, business_id, sales_point_id, sale_id, reservation_id, amount,
+        currency, payment_method, payment_status, operator_id, notes,
+        uploaded, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      [
+        payId,
+        businessId,
+        spId,
+        String(pay.sale_id || ''),
+        String(pay.reservation_id || ''),
+        parseNumericPrice(pay.amount ?? 0),
+        String(pay.currency ?? '2'),
+        methodNormalized,
+        parseInt(String(pay.payment_status ?? 2), 10) || 2,
+        String(pay.agent_paid || pay.operator_id || ''),
+        typeof pay.payment_details === 'string'
+          ? pay.payment_details
+          : JSON.stringify(pay.payment_details || {}),
+        1,
+        JSON.stringify(pay),
+        String(pay.createdAt || ''),
+        String(pay.updatedAt || ''),
+      ]
+    );
+  }
+
+  await reconcilePaymentBalancesInSqlite();
+};
+
+export const upsertReservationsInSqlite = async (
+  reservations: Record<string, unknown>[]
+): Promise<void> => {
+  const db = await getDb();
+  if (!db || reservations.length === 0) return;
+
+  for (const r of reservations) {
+    const resId = String(r._id || '');
+    if (!resId) continue;
+    const totalAmt = parseNumericPrice(r.total_amount ?? 0);
+    const depositAmt = parseNumericPrice(r.deposit_amount ?? 0);
+    const remainingAmt =
+      r.remaining_amount !== undefined &&
+      r.remaining_amount !== null &&
+      r.remaining_amount !== ''
+        ? parseNumericPrice(r.remaining_amount)
+        : Math.max(0, Number((totalAmt - depositAmt).toFixed(2)));
+
+    await db.execute(
+      `INSERT OR REPLACE INTO reservations (
+        _id, business_id, sales_point_id, item_id, quantity, total_amount,
+        deposit_amount, remaining_amount, currency, buyer_name, buyer_phone,
+        status, due_date, operator_id, uploaded, raw_json, createdAt, updatedAt
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      [
+        resId,
+        String(r.business_id || ''),
+        String(r.sales_point_id || ''),
+        String(r.item_id || ''),
+        parseNumericPrice(r.quantity ?? 1) || 1,
+        totalAmt,
+        depositAmt,
+        remainingAmt,
+        String(r.currency ?? '2'),
+        String(r.customer_name || r.buyer_name || ''),
+        String(r.customer_phone || r.buyer_phone || ''),
+        parseInt(String(r.status ?? 1), 10) || 1,
+        String(r.due_date || ''),
+        String(r.operator_id || ''),
+        1,
+        JSON.stringify(r),
+        String(r.createdAt || ''),
+        String(r.updatedAt || ''),
+      ]
+    );
+  }
+
+  await reconcilePaymentBalancesInSqlite();
+};
+
 /**
- * Pulls all businesses, sells points, items, prices, sales & payments for the user
+ * Pulls all businesses, sells points, items, prices, sales, reservations & payments for the user
  * via `/yambi/API/check_data` (mirrors Yambi Mobile `Businesses.tsx`).
  */
 export const syncAllBusinessDataFromServer = async (
@@ -143,20 +371,38 @@ export const syncAllBusinessDataFromServer = async (
 ): Promise<boolean> => {
   if (!phoneNumber) return false;
   try {
+    const db = await getDb();
+    let pendingPaymentsPayload: Record<string, unknown>[] = [];
+    if (db) {
+      const localUnsyncedPayments = await db.select<Array<{ raw_json?: string }>>(
+        `SELECT raw_json FROM payments WHERE uploaded = 0 LIMIT 100`
+      );
+      pendingPaymentsPayload = localUnsyncedPayments
+        .map((row) => {
+          try {
+            return row.raw_json
+              ? (JSON.parse(row.raw_json) as Record<string, unknown>)
+              : null;
+          } catch {
+            return null;
+          }
+        })
+        .filter((x): x is Record<string, unknown> => x !== null);
+    }
+
     const res = await apiClient.post(
       '/yambi/API/check_data',
       {
         o_items: [],
         o_prices: [],
         o_sales: [],
-        o_payments: [],
+        o_payments: pendingPaymentsPayload,
         phone_number: phoneNumber,
       },
       { timeout: 15000 }
     );
     if (res.data?.success !== '1') return false;
 
-    const db = await getDb();
     if (!db) return false;
 
     const businesses: Record<string, unknown>[] = Array.isArray(res.data.businesses)
@@ -176,6 +422,11 @@ export const syncAllBusinessDataFromServer = async (
       : [];
     const payments: Record<string, unknown>[] = Array.isArray(res.data.payments)
       ? res.data.payments
+      : [];
+    const reservations: Record<string, unknown>[] = Array.isArray(
+      res.data.reservations
+    )
+      ? res.data.reservations
       : [];
     const businessUsers: Record<string, unknown>[] = Array.isArray(res.data.users)
       ? res.data.users
@@ -278,79 +529,14 @@ export const syncAllBusinessDataFromServer = async (
       );
     }
 
-    for (const s of sales) {
-      const saleId = String(s._id || '');
-      if (!saleId) continue;
-      const qty = parseNumericPrice(s.number ?? s.quantity ?? 1) || 1;
-      const unitPrice = parseNumericPrice(s.selling_price ?? s.unit_price ?? 0);
-      const totalPrice =
-        s.total_price !== undefined
-          ? parseNumericPrice(s.total_price)
-          : Number((qty * unitPrice).toFixed(2));
-      await db.execute(
-        `INSERT OR REPLACE INTO business_items_sale (
-          _id, business_id, sales_point_id, item_id, item_name, quantity,
-          unit_price, total_price, discount, currency, type_sale, sale_operator,
-          buyer_name, buyer_phone, payment_method, status, uploaded, raw_json,
-          createdAt, updatedAt
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
-        [
-          saleId,
-          String(s.business_id || ''),
-          String(s.sales_point_id || ''),
-          String(s.item_id || ''),
-          String(s.item_name || ''),
-          qty,
-          unitPrice,
-          totalPrice,
-          parseNumericPrice(s.discount_price ?? s.discount ?? 0),
-          String(s.currency ?? '2'),
-          parseInt(String(s.type_sale ?? 0), 10) || 0,
-          String(s.sale_operator || ''),
-          String(s.buyer_name || ''),
-          String(s.buyer_phone || ''),
-          String(s.payment_method || 'cash'),
-          parseInt(String(s.sale_active ?? 1), 10) || 1,
-          1,
-          JSON.stringify(s),
-          String(s.createdAt || ''),
-          String(s.updatedAt || ''),
-        ]
-      );
-    }
-
-    for (const pay of payments) {
-      const payId = String(pay._id || '');
-      if (!payId) continue;
-      await db.execute(
-        `INSERT OR REPLACE INTO payments (
-          _id, business_id, sales_point_id, sale_id, reservation_id, amount,
-          currency, payment_method, payment_status, operator_id, notes,
-          uploaded, raw_json, createdAt, updatedAt
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [
-          payId,
-          String(pay.business_id || ''),
-          String(pay.sales_point_id || ''),
-          String(pay.sale_id || ''),
-          String(pay.reservation_id || ''),
-          parseNumericPrice(pay.amount ?? 0),
-          String(pay.currency ?? '2'),
-          String(pay.payment_method ?? 'cash'),
-          parseInt(String(pay.payment_status ?? 1), 10) || 1,
-          String(pay.agent_paid || ''),
-          typeof pay.payment_details === 'string'
-            ? pay.payment_details
-            : JSON.stringify(pay.payment_details || {}),
-          1,
-          JSON.stringify(pay),
-          String(pay.createdAt || ''),
-          String(pay.updatedAt || ''),
-        ]
-      );
-    }
-
+    await upsertSalesInSqlite(sales);
+    await upsertReservationsInSqlite(reservations);
+    await upsertPaymentsInSqlite(payments);
     await upsertGroupedTransactionsInSqlite(groupedTransactions);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('yambi:sync-data-updated'));
+    }
 
     return true;
   } catch (err) {
