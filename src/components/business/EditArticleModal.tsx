@@ -65,6 +65,15 @@ const GENERAL_SIZES = [
   'One Size',
 ];
 
+const isLightHex = (hex: string): boolean => {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 160;
+};
+
 const parseStringArray = (raw: unknown): string[] => {
   if (Array.isArray(raw)) return raw.filter((v): v is string => typeof v === 'string');
   if (typeof raw === 'string' && raw.trim()) {
@@ -278,7 +287,11 @@ export const EditArticleModal = ({
     setMarketplaceVisible(
       Number(variantsObj.marketplace_visibility ?? rawObj.marketplace_visibility ?? 0) === 1
     );
-    setSelectedColors(parseStringArray(variantsObj.colors ?? rawObj.colors));
+    setSelectedColors(
+      parseStringArray(variantsObj.colors ?? rawObj.colors).map((c) =>
+        c.trim().toUpperCase()
+      )
+    );
     setSelectedSizes(parseStringArray(variantsObj.sizes ?? rawObj.sizes));
 
     return () => {
@@ -287,8 +300,11 @@ export const EditArticleModal = ({
   }, [article, open]);
 
   const toggleColor = (hex: string) => {
+    const norm = hex.trim().toUpperCase();
     setSelectedColors((prev) =>
-      prev.includes(hex) ? prev.filter((c) => c !== hex) : [...prev, hex]
+      prev.some((c) => c.toUpperCase() === norm)
+        ? prev.filter((c) => c.toUpperCase() !== norm)
+        : [...prev, norm]
     );
   };
 
@@ -1183,34 +1199,37 @@ export const EditArticleModal = ({
                 )}
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {COLORS_LIST.map((hex) => {
-                  const active = selectedColors.includes(hex);
+                  const norm = hex.toUpperCase();
+                  const active = selectedColors.some(
+                    (c) => c.toUpperCase() === norm
+                  );
+                  const checkColor = isLightHex(norm) ? '#000000' : '#FFFFFF';
                   return (
                     <button
                       key={hex}
                       type="button"
                       onClick={() => toggleColor(hex)}
                       title={hex}
-                      className="w-6 h-6 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+                      aria-pressed={active}
+                      className={`w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${
+                        active ? 'ring-2 ring-offset-1 scale-105' : ''
+                      }`}
                       style={{
                         backgroundColor: hex,
                         borderColor: active
                           ? 'var(--yambi-btn-bg)'
                           : 'var(--yambi-border)',
+                        // @ts-expect-error CSS custom ring color
+                        '--tw-ring-color': 'var(--yambi-btn-bg)',
                       }}
                     >
                       {active && (
                         <Check
-                          className="w-3 h-3"
-                          style={{
-                            color:
-                              hex === '#FFFFFF' ||
-                              hex === '#FFF59D' ||
-                              hex === '#E0F7FA'
-                                ? '#000000'
-                                : '#FFFFFF',
-                          }}
+                          className="w-4 h-4 shrink-0"
+                          strokeWidth={3}
+                          style={{ color: checkColor }}
                         />
                       )}
                     </button>
