@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
+  Coins,
   Copy,
   Package,
+  Palette,
   Pencil,
+  Percent,
   Share2,
   ShoppingCart,
+  Store,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,7 +24,10 @@ import {
   renderCurrency,
   resolveItemImageUrls,
 } from '../../config/Constants';
-import { translateItemCategory } from '../../lang/categories';
+import {
+  translateItemCategory,
+  translateItemSubcategory,
+} from '../../lang/categories';
 import { deleteArticleOfflineFirst } from '../../db/repositories/businessManagementRepo';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
 import { useAppSelector } from '../../store/app/hooks';
@@ -32,6 +40,32 @@ import {
   TextTitleYambi,
   YambiText,
 } from '../ui/YambiText';
+
+const parseStringArray = (raw: unknown): string[] => {
+  if (Array.isArray(raw)) {
+    return raw.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (v): v is string => typeof v === 'string' && v.trim().length > 0
+        );
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+const formatDateShort = (raw?: string | null): string => {
+  if (!raw) return '';
+  const trimmed = String(raw).trim();
+  if (!trimmed) return '';
+  return trimmed.slice(0, 10);
+};
 
 interface ArticleDetailModalProps {
   article: PosArticleWithPrice | null;
@@ -120,10 +154,67 @@ export const ArticleDetailModal = ({
     validImages[Math.min(activePhotoIndex, Math.max(0, validImages.length - 1))] ||
     '';
   const currency = article ? renderCurrency(article.currency) : 'USD';
-  const outOfStock = (article?.items_number_stock || 0) <= 0;
-  const lowStock =
-    !outOfStock &&
-    (article?.items_number_stock || 0) <= (article?.alert_low_stock || 5);
+  const storeQty = Number(article?.items_number_stock || 0);
+  const warehouseQty = Number(article?.items_number_warehouse || 0);
+  const totalQty = storeQty + warehouseQty;
+  const outOfStock = storeQty <= 0;
+  const lowStock = !outOfStock && storeQty <= (article?.alert_low_stock || 5);
+
+  const meta = useMemo(() => {
+    if (!article) {
+      return {
+        isWholesaleAndRetail: true,
+        wholesaleContentNumber: 1,
+        subcategory: '',
+        supplier: '',
+        manufactureDate: '',
+        expiryDate: '',
+        marketplaceVisible: false,
+        colors: [] as string[],
+        sizes: [] as string[],
+      };
+    }
+    let rawObj: Record<string, unknown> = {};
+    let variantsObj: Record<string, unknown> = {};
+    try {
+      rawObj = JSON.parse(article.raw_json || '{}') || {};
+    } catch {
+      rawObj = {};
+    }
+    try {
+      variantsObj = JSON.parse(article.variants_json || '{}') || {};
+    } catch {
+      variantsObj = {};
+    }
+    return {
+      isWholesaleAndRetail: Number(rawObj.item_type ?? 1) !== 0,
+      wholesaleContentNumber: Math.max(
+        1,
+        Number(
+          variantsObj.wholesale_content_number ||
+            rawObj.wholesale_content_number ||
+            1
+        )
+      ),
+      subcategory: String(variantsObj.subcategory || rawObj.subcategory || '').trim(),
+      supplier: String(variantsObj.supplier || rawObj.supplier || '').trim(),
+      manufactureDate: formatDateShort(
+        String(variantsObj.manufacture_date || rawObj.manufacture_date || '')
+      ),
+      expiryDate: formatDateShort(article.expiry_date || String(rawObj.expiry_date || '')),
+      marketplaceVisible:
+        Number(variantsObj.marketplace_visibility ?? rawObj.marketplace_visibility ?? 0) === 1,
+      colors: parseStringArray(variantsObj.colors ?? rawObj.colors),
+      sizes: parseStringArray(variantsObj.sizes ?? rawObj.sizes),
+    };
+  }, [article]);
+
+  const retailCostPrice =
+    meta.isWholesaleAndRetail &&
+    meta.wholesaleContentNumber > 1 &&
+    (article?.cost_price || 0) > 0
+      ? Number(((article?.cost_price || 0) / meta.wholesaleContentNumber).toFixed(2))
+      : null;
 
   return (
     <AnimatePresence>
@@ -168,12 +259,21 @@ export const ArticleDetailModal = ({
                     <Package className="w-5 h-5" />
                   )}
                 </div>
-                <div className="min-w-0 flex flex-col gap-0.5">
+                <div className="min-w-0 flex flex-col gap-1">
                   <TextTitleYambi text={article.item_name} numberLines={2} />
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {article.item_category && (
                       <YambiBadge tone="default">
                         {translateItemCategory(t, article.item_category)}
+                      </YambiBadge>
+                    )}
+                    {meta.subcategory && (
+                      <YambiBadge tone="default">
+                        {translateItemSubcategory(
+                          t,
+                          article.item_category,
+                          meta.subcategory
+                        )}
                       </YambiBadge>
                     )}
                     <YambiBadge
@@ -183,8 +283,21 @@ export const ArticleDetailModal = ({
                     >
                       {outOfStock
                         ? t('out_of_stock')
-                        : `${t('store')}: ${article.items_number_stock}`}
+                        : `${t('in_store')}: ${storeQty.toLocaleString()}`}
                     </YambiBadge>
+                    {article.discount_percentage > 0 && (
+                      <YambiBadge tone="warning">
+                        -{article.discount_percentage}%
+                      </YambiBadge>
+                    )}
+                    {meta.marketplaceVisible && (
+                      <YambiBadge tone="success">
+                        <span className="inline-flex items-center gap-1">
+                          <Store className="w-3 h-3" />
+                          {t('marketplace')}
+                        </span>
+                      </YambiBadge>
+                    )}
                   </div>
                 </div>
               </div>
@@ -304,90 +417,369 @@ export const ArticleDetailModal = ({
               />
             )}
 
-            {/* Price Highlight Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div
-                className="rounded-2xl p-3.5 border flex flex-col gap-0.5"
-                style={{
-                  backgroundColor: 'var(--yambi-bg)',
-                  borderColor: 'var(--yambi-border)',
-                }}
-              >
-                <TextSmallYambi text={t('retail_quantity')} />
-                <TextBigYambi
-                  bold
-                  color="high"
-                  className="font-mono"
-                  text={`${article.selling_price.toLocaleString()} ${currency}`}
-                />
+            {/* Pricing Card */}
+            <div
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Coins
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText size="normal" bold text={t('price')} />
+                </div>
+                <YambiBadge tone="default">{currency}</YambiBadge>
               </div>
 
-              <div
-                className="rounded-2xl p-3.5 border flex flex-col gap-0.5"
-                style={{
-                  backgroundColor: 'var(--yambi-bg)',
-                  borderColor: 'var(--yambi-border)',
-                }}
-              >
-                <TextSmallYambi text={t('wholesale_quantity')} />
-                <TextBigYambi
-                  bold
-                  className="font-mono"
-                  text={`${article.wholesale_price.toLocaleString()} ${currency}`}
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div
+                  className="rounded-xl p-3 border flex flex-col gap-0.5"
+                  style={{
+                    backgroundColor: 'var(--yambi-card)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  <TextSmallYambi
+                    text={
+                      meta.isWholesaleAndRetail
+                        ? `${t('selling_price')} (${t('detail')})`
+                        : t('selling_price')
+                    }
+                    numberLines={1}
+                  />
+                  <TextBigYambi
+                    bold
+                    color="high"
+                    className="font-mono"
+                    text={`${article.selling_price.toLocaleString()} ${currency}`}
+                  />
+                </div>
 
-              <div
-                className="rounded-2xl p-3.5 border flex flex-col gap-0.5"
-                style={{
-                  backgroundColor: 'var(--yambi-bg)',
-                  borderColor: 'var(--yambi-border)',
-                }}
-              >
-                <TextSmallYambi text={t('total_cost_price')} />
-                <TextBigYambi
-                  bold
-                  color="gray"
-                  className="font-mono"
-                  text={`${article.cost_price.toLocaleString()} ${currency}`}
-                />
+                {meta.isWholesaleAndRetail && (
+                  <div
+                    className="rounded-xl p-3 border flex flex-col gap-0.5"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                    }}
+                  >
+                    <TextSmallYambi
+                      text={`${t('selling_price')} (${t('gros')})`}
+                      numberLines={1}
+                    />
+                    <TextBigYambi
+                      bold
+                      className="font-mono"
+                      text={`${article.wholesale_price.toLocaleString()} ${currency}`}
+                    />
+                  </div>
+                )}
+
+                <div
+                  className="rounded-xl p-3 border flex flex-col gap-0.5"
+                  style={{
+                    backgroundColor: 'var(--yambi-card)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  <TextSmallYambi
+                    text={
+                      meta.isWholesaleAndRetail
+                        ? `${t('cost_price')} (${t('gros')})`
+                        : t('cost_price')
+                    }
+                    numberLines={1}
+                  />
+                  <TextBigYambi
+                    bold
+                    color="gray"
+                    className="font-mono"
+                    text={`${article.cost_price.toLocaleString()} ${currency}`}
+                  />
+                </div>
+
+                {retailCostPrice !== null && (
+                  <div
+                    className="rounded-xl p-3 border flex flex-col gap-0.5"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                    }}
+                  >
+                    <TextSmallYambi
+                      text={`${t('cost_price')} (${t('detail')})`}
+                      numberLines={1}
+                    />
+                    <TextBigYambi
+                      bold
+                      color="gray"
+                      className="font-mono"
+                      text={`${retailCostPrice.toLocaleString()} ${currency}`}
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Stock & Metadata Rows */}
-            <div className="divide-y divide-[var(--yambi-border)]">
-              <div className="py-2.5 flex items-center justify-between gap-2">
-                <TextSmallYambi text={t('store')} />
-                <YambiText
-                  size="small"
-                  bold
-                  className="font-mono"
-                  text={article.items_number_stock}
-                />
+            {/* Quantity & Inventory Card (pure item counts, never currency) */}
+            <div
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Package
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText size="normal" bold text={t('quantity')} />
+                </div>
+                <span
+                  className="text-xs font-mono font-semibold px-2.5 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--yambi-card)',
+                    color: 'var(--yambi-text)',
+                  }}
+                >
+                  {t('total')}: {totalQty.toLocaleString()}
+                </span>
               </div>
-              <div className="py-2.5 flex items-center justify-between gap-2">
-                <TextSmallYambi text={t('warehouse')} />
-                <YambiText
-                  size="small"
-                  bold
-                  className="font-mono"
-                  text={article.items_number_warehouse}
-                />
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div
+                  className="rounded-xl p-3 border flex flex-col gap-0.5"
+                  style={{
+                    backgroundColor: 'var(--yambi-card)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  <TextSmallYambi text={t('in_store')} numberLines={1} />
+                  <TextBigYambi
+                    bold
+                    color={outOfStock ? 'error' : 'default'}
+                    className="font-mono"
+                    text={storeQty.toLocaleString()}
+                  />
+                  {meta.isWholesaleAndRetail && meta.wholesaleContentNumber > 1 && (
+                    <TextSmallYambi
+                      color="muted"
+                      className="font-mono"
+                      text={`${Number((storeQty / meta.wholesaleContentNumber).toFixed(2))} ${t('gros')}`}
+                      numberLines={1}
+                    />
+                  )}
+                </div>
+
+                <div
+                  className="rounded-xl p-3 border flex flex-col gap-0.5"
+                  style={{
+                    backgroundColor: 'var(--yambi-card)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  <TextSmallYambi text={t('in_warehouse')} numberLines={1} />
+                  <TextBigYambi
+                    bold
+                    className="font-mono"
+                    text={warehouseQty.toLocaleString()}
+                  />
+                  {meta.isWholesaleAndRetail && meta.wholesaleContentNumber > 1 && (
+                    <TextSmallYambi
+                      color="muted"
+                      className="font-mono"
+                      text={`${Number((warehouseQty / meta.wholesaleContentNumber).toFixed(2))} ${t('gros')}`}
+                      numberLines={1}
+                    />
+                  )}
+                </div>
+
+                {meta.isWholesaleAndRetail && (
+                  <div
+                    className="rounded-xl p-3 border flex flex-col gap-0.5"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                    }}
+                  >
+                    <TextSmallYambi
+                      text={t('wholesale_content_number')}
+                      numberLines={1}
+                    />
+                    <TextBigYambi
+                      bold
+                      className="font-mono"
+                      text={meta.wholesaleContentNumber.toLocaleString()}
+                    />
+                  </div>
+                )}
+
+                <div
+                  className="rounded-xl p-3 border flex flex-col gap-0.5"
+                  style={{
+                    backgroundColor: 'var(--yambi-card)',
+                    borderColor: 'var(--yambi-border)',
+                  }}
+                >
+                  <TextSmallYambi text={t('low_stock_index')} numberLines={1} />
+                  <TextBigYambi
+                    bold
+                    color="gray"
+                    className="font-mono"
+                    text={Number(article.alert_low_stock || 0).toLocaleString()}
+                  />
+                </div>
               </div>
-              <div className="py-2.5 flex items-center justify-between gap-2">
-                <TextSmallYambi text={t('low_stock_index')} />
-                <YambiText
-                  size="small"
-                  className="font-mono"
-                  text={article.alert_low_stock}
-                />
-              </div>
-              {article.discount_percentage > 0 && (
-                <div className="py-2.5 flex items-center justify-between gap-2">
-                  <TextSmallYambi text={t('discount_percentage')} />
+            </div>
+
+            {/* Discount Card */}
+            {article.discount_percentage > 0 && (
+              <div
+                className="rounded-2xl border p-4 flex flex-col gap-2.5"
+                style={{
+                  backgroundColor: 'var(--yambi-bg)',
+                  borderColor: 'var(--yambi-border)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Percent
+                      className="w-4 h-4 shrink-0"
+                      style={{ color: 'var(--yambi-accent)' }}
+                    />
+                    <YambiText size="normal" bold text={t('discount')} />
+                  </div>
                   <YambiBadge tone="warning">
                     -{article.discount_percentage}%
                   </YambiBadge>
+                </div>
+                {(article.discount_start_date || article.discount_end_date) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {article.discount_start_date && (
+                      <div className="flex items-center justify-between gap-2">
+                        <TextSmallYambi text={t('discount_start_date')} />
+                        <YambiText
+                          size="small"
+                          className="font-mono"
+                          text={formatDateShort(article.discount_start_date)}
+                        />
+                      </div>
+                    )}
+                    {article.discount_end_date && (
+                      <div className="flex items-center justify-between gap-2">
+                        <TextSmallYambi text={t('discount_end_date')} />
+                        <YambiText
+                          size="small"
+                          className="font-mono"
+                          text={formatDateShort(article.discount_end_date)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Variants Card (Colors & Sizes) */}
+            {(meta.colors.length > 0 || meta.sizes.length > 0) && (
+              <div
+                className="rounded-2xl border p-4 flex flex-col gap-3"
+                style={{
+                  backgroundColor: 'var(--yambi-bg)',
+                  borderColor: 'var(--yambi-border)',
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <Palette
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText
+                    size="normal"
+                    bold
+                    text={`${t('colors')} & ${t('sizes')}`}
+                  />
+                </div>
+                {meta.colors.length > 0 && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <TextSmallYambi text={`${t('colors')}:`} />
+                    {meta.colors.map((hex) => (
+                      <span
+                        key={hex}
+                        title={hex}
+                        className="w-5 h-5 rounded-full border"
+                        style={{
+                          backgroundColor: hex,
+                          borderColor: 'var(--yambi-border)',
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+                {meta.sizes.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <TextSmallYambi text={`${t('sizes')}:`} />
+                    {meta.sizes.map((sz) => (
+                      <YambiBadge key={sz} tone="default">
+                        {sz}
+                      </YambiBadge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Additional Details & Dates */}
+            <div
+              className="rounded-2xl border px-4 py-1 divide-y divide-[var(--yambi-border)]"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              {meta.supplier && (
+                <div className="py-2.5 flex items-center justify-between gap-2">
+                  <TextSmallYambi text={t('suppliers')} />
+                  <YambiText size="small" bold text={meta.supplier} />
+                </div>
+              )}
+              {meta.manufactureDate && (
+                <div className="py-2.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays
+                      className="w-3.5 h-3.5"
+                      style={{ color: 'var(--yambi-gray)' }}
+                    />
+                    <TextSmallYambi text={t('manufacture_date')} />
+                  </span>
+                  <YambiText
+                    size="small"
+                    className="font-mono"
+                    text={meta.manufactureDate}
+                  />
+                </div>
+              )}
+              {meta.expiryDate && (
+                <div className="py-2.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays
+                      className="w-3.5 h-3.5"
+                      style={{ color: 'var(--yambi-gray)' }}
+                    />
+                    <TextSmallYambi text={t('expiry_date')} />
+                  </span>
+                  <YambiText
+                    size="small"
+                    className="font-mono"
+                    text={meta.expiryDate}
+                  />
                 </div>
               )}
               <div className="py-2.5 flex items-center justify-between gap-2">
