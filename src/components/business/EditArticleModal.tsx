@@ -75,15 +75,37 @@ const isLightHex = (hex: string): boolean => {
 };
 
 const parseStringArray = (raw: unknown): string[] => {
-  if (Array.isArray(raw)) return raw.filter((v): v is string => typeof v === 'string');
-  if (typeof raw === 'string' && raw.trim()) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.filter((v): v is string => typeof v === 'string');
+  if (raw === null || raw === undefined) return [];
+  if (Array.isArray(raw)) {
+    const out: string[] = [];
+    for (const item of raw) {
+      if (typeof item === 'string') {
+        const t = item.trim();
+        if (!t) continue;
+        if (t.startsWith('[') && t.endsWith(']')) {
+          out.push(...parseStringArray(t));
+        } else {
+          out.push(t);
+        }
       }
+    }
+    return out;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === '[]') return [];
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parseStringArray(parsed);
+      if (typeof parsed === 'string') return parseStringArray(parsed);
     } catch {
-      return [];
+      if (trimmed.includes(',')) {
+        return trimmed
+          .split(',')
+          .map((s) => s.trim().replace(/^["']|["']$/g, ''))
+          .filter(Boolean);
+      }
+      return [trimmed.replace(/^["']|["']$/g, '')].filter(Boolean);
     }
   }
   return [];
@@ -287,12 +309,23 @@ export const EditArticleModal = ({
     setMarketplaceVisible(
       Number(variantsObj.marketplace_visibility ?? rawObj.marketplace_visibility ?? 0) === 1
     );
+    const parsedColorsFromVariants = parseStringArray(variantsObj.colors);
+    const parsedColorsFromRaw = parseStringArray(rawObj.colors);
+    const resolvedColors =
+      parsedColorsFromVariants.length > 0
+        ? parsedColorsFromVariants
+        : parsedColorsFromRaw;
     setSelectedColors(
-      parseStringArray(variantsObj.colors ?? rawObj.colors).map((c) =>
-        c.trim().toUpperCase()
-      )
+      Array.from(new Set(resolvedColors.map((c) => c.trim().toUpperCase())))
     );
-    setSelectedSizes(parseStringArray(variantsObj.sizes ?? rawObj.sizes));
+
+    const parsedSizesFromVariants = parseStringArray(variantsObj.sizes);
+    const parsedSizesFromRaw = parseStringArray(rawObj.sizes);
+    setSelectedSizes(
+      parsedSizesFromVariants.length > 0
+        ? parsedSizesFromVariants
+        : parsedSizesFromRaw
+    );
 
     return () => {
       cancelled = true;
@@ -1200,12 +1233,16 @@ export const EditArticleModal = ({
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {COLORS_LIST.map((hex) => {
-                  const norm = hex.toUpperCase();
+                {Array.from(
+                  new Set([
+                    ...COLORS_LIST.map((c) => c.toUpperCase()),
+                    ...selectedColors.map((c) => c.toUpperCase()),
+                  ])
+                ).map((hex) => {
                   const active = selectedColors.some(
-                    (c) => c.toUpperCase() === norm
+                    (c) => c.toUpperCase() === hex
                   );
-                  const checkColor = isLightHex(norm) ? '#000000' : '#FFFFFF';
+                  const checkColor = isLightHex(hex) ? '#111827' : '#FFFFFF';
                   return (
                     <button
                       key={hex}
@@ -1213,7 +1250,7 @@ export const EditArticleModal = ({
                       onClick={() => toggleColor(hex)}
                       title={hex}
                       aria-pressed={active}
-                      className={`w-7 h-7 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${
+                      className={`w-7 h-7 p-0 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${
                         active ? 'ring-2 ring-offset-1 scale-105' : ''
                       }`}
                       style={{
@@ -1221,17 +1258,27 @@ export const EditArticleModal = ({
                         borderColor: active
                           ? 'var(--yambi-btn-bg)'
                           : 'var(--yambi-border)',
+                        color: checkColor,
                         // @ts-expect-error CSS custom ring color
                         '--tw-ring-color': 'var(--yambi-btn-bg)',
                       }}
                     >
-                      {active && (
-                        <Check
-                          className="w-4 h-4 shrink-0"
-                          strokeWidth={3}
-                          style={{ color: checkColor }}
-                        />
-                      )}
+                      {active ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="16"
+                          height="16"
+                          fill="none"
+                          stroke={checkColor}
+                          strokeWidth="3.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                          style={{ display: 'block', pointerEvents: 'none' }}
+                        >
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      ) : null}
                     </button>
                   );
                 })}
