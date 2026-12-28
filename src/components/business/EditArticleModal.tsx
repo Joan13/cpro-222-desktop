@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, ImagePlus, Lock, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ImagePlus, Lock, Package, Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   getCurrencyCodeFromLabel,
@@ -102,7 +102,8 @@ export const EditArticleModal = ({
   const [wholesalePrice, setWholesalePrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
 
-  // Stock
+  // Stock & Quantity mode (wholesale packs vs retail units, matching mobile NewBusinessItem.tsx)
+  const [quantityMode, setQuantityMode] = useState<'wholesale' | 'retail'>('retail');
   const [storeStock, setStoreStock] = useState('0');
   const [warehouseStock, setWarehouseStock] = useState('0');
   const [lowStockAlert, setLowStockAlert] = useState('5');
@@ -148,6 +149,7 @@ export const EditArticleModal = ({
       setCurrencyCode(2);
       setWholesaleAndRetail(true);
       setWholesaleContentNumber('1');
+      setQuantityMode('retail');
       setSellingPrice('');
       setWholesalePrice('');
       setCostPrice('');
@@ -191,6 +193,7 @@ export const EditArticleModal = ({
     setSellingPrice(String(article.selling_price || 0));
     setWholesalePrice(String(article.wholesale_price || 0));
     setCostPrice(String(article.cost_price || 0));
+    setQuantityMode('retail');
     setStoreStock(String(article.items_number_stock || 0));
     setWarehouseStock(String(article.items_number_warehouse || 0));
     setLowStockAlert(String(article.alert_low_stock || 5));
@@ -258,6 +261,15 @@ export const EditArticleModal = ({
     if (!itemName.trim() || !activeBusinessId) return;
     setSaving(true);
     try {
+      const contentNum = wholesaleAndRetail
+        ? Math.max(1, parseInt(wholesaleContentNumber, 10) || 1)
+        : 1;
+      const qtyMultiplier =
+        wholesaleAndRetail && quantityMode === 'wholesale' ? contentNum : 1;
+      const computedStoreStock = (parseFloat(storeStock) || 0) * qtyMultiplier;
+      const computedWarehouseStock =
+        (parseFloat(warehouseStock) || 0) * qtyMultiplier;
+
       const savedItemId = await saveArticleWithPriceOfflineFirst({
         _id: article?._id,
         business_id: activeBusinessId,
@@ -269,13 +281,13 @@ export const EditArticleModal = ({
         item_subcategory: itemSubcategory,
         supplier,
         wholesale_and_retail: wholesaleAndRetail,
-        wholesale_content_number: Math.max(1, parseInt(wholesaleContentNumber, 10) || 1),
+        wholesale_content_number: contentNum,
         selling_price: parseFloat(sellingPrice) || 0,
         wholesale_price: parseFloat(wholesalePrice) || parseFloat(sellingPrice) || 0,
         cost_price: parseFloat(costPrice) || 0,
         currencyCode,
-        items_number_stock: parseFloat(storeStock) || 0,
-        items_number_warehouse: parseFloat(warehouseStock) || 0,
+        items_number_stock: computedStoreStock,
+        items_number_warehouse: computedWarehouseStock,
         alert_low_stock: parseFloat(lowStockAlert) || 5,
         discount_percentage: parseFloat(discountPct) || 0,
         discount_start_date: discountStartDate,
@@ -603,7 +615,7 @@ export const EditArticleModal = ({
               </div>
             </div>
 
-            {/* 2. Pricing & Wholesale */}
+            {/* 2. Pricing (matching NewBusinessItem.tsx Card 5) */}
             <div
               className="pt-3 border-t flex flex-col gap-3"
               style={{ borderColor: 'var(--yambi-border)' }}
@@ -612,46 +624,31 @@ export const EditArticleModal = ({
                 <YambiText
                   size="small"
                   weight="semibold"
-                  text={`${t('retail_quantity')} & ${t('wholesale_quantity')}`}
+                  text={`${t('gros')} ${t('and')} ${t('detail')}`}
                 />
                 <Switch
                   checked={wholesaleAndRetail}
-                  onCheckedChange={setWholesaleAndRetail}
+                  onCheckedChange={(checked) => {
+                    setWholesaleAndRetail(checked);
+                    if (!checked) {
+                      setWholesaleContentNumber('1');
+                      setQuantityMode('retail');
+                    }
+                  }}
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
-                  <TextSmallYambi uppercase weight="semibold" text={t('selling_price')} />
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    required
-                    value={sellingPrice}
-                    onChange={(e) => setSellingPrice(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
-                    style={inputStyle}
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={
+                      wholesaleAndRetail
+                        ? `${t('cost_price')} (${t('gros')})`
+                        : t('cost_price')
+                    }
                   />
-                </div>
-
-                {wholesaleAndRetail && (
-                  <div className="flex flex-col gap-1">
-                    <TextSmallYambi uppercase weight="semibold" text={t('wholesale_quantity')} />
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={wholesalePrice}
-                      onChange={(e) => setWholesalePrice(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
-                      style={inputStyle}
-                    />
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-1">
-                  <TextSmallYambi uppercase weight="semibold" text={t('total_cost_price')} />
                   <input
                     type="number"
                     step="any"
@@ -663,63 +660,213 @@ export const EditArticleModal = ({
                   />
                 </div>
 
-                {wholesaleAndRetail && (
-                  <div className="sm:col-span-3 flex flex-col gap-1">
+                {wholesaleAndRetail ? (
+                  <div className="flex flex-col gap-1">
                     <TextSmallYambi
                       uppercase
                       weight="semibold"
-                      text={t('wholesale_content_number')}
+                      text={`${t('selling_price')} (${t('gros')})`}
                     />
                     <input
                       type="number"
-                      min="1"
-                      value={wholesaleContentNumber}
-                      onChange={(e) => setWholesaleContentNumber(e.target.value)}
-                      className="w-full sm:w-48 px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                      step="any"
+                      min="0"
+                      value={wholesalePrice}
+                      onChange={(e) => setWholesalePrice(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                      style={inputStyle}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1">
+                    <TextSmallYambi
+                      uppercase
+                      weight="semibold"
+                      text={t('selling_price')}
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      required
+                      value={sellingPrice}
+                      onChange={(e) => setSellingPrice(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
                       style={inputStyle}
                     />
                   </div>
                 )}
+
+                {wholesaleAndRetail && (
+                  <>
+                    <div className="flex flex-col gap-1">
+                      <TextSmallYambi
+                        uppercase
+                        weight="semibold"
+                        text={`${t('selling_price')} (${t('detail')})`}
+                      />
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        required
+                        value={sellingPrice}
+                        onChange={(e) => setSellingPrice(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                        style={inputStyle}
+                      />
+                    </div>
+
+                    {parseFloat(costPrice) > 0 &&
+                      parseInt(wholesaleContentNumber, 10) > 0 && (
+                        <div className="flex flex-col gap-1">
+                          <TextSmallYambi
+                            uppercase
+                            weight="semibold"
+                            text={`${t('cost_price')} (${t('detail')})`}
+                          />
+                          <input
+                            type="text"
+                            readOnly
+                            value={(
+                              parseFloat(costPrice) /
+                              Math.max(1, parseInt(wholesaleContentNumber, 10))
+                            ).toFixed(2)}
+                            className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none opacity-75"
+                            style={inputStyle}
+                          />
+                        </div>
+                      )}
+                  </>
+                )}
               </div>
             </div>
 
-            {/* 3. Stock & Alert */}
+            {/* 3. Single Unified Quantity & Inventory Box (matching NewBusinessItem.tsx Card 6) */}
             <div
-              className="pt-3 border-t grid grid-cols-1 sm:grid-cols-3 gap-3"
-              style={{ borderColor: 'var(--yambi-border)' }}
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
             >
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('store')} />
-                <input
-                  type="number"
-                  min="0"
-                  value={storeStock}
-                  onChange={(e) => setStoreStock(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
-                  style={inputStyle}
-                />
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Package
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText size="normal" bold text={t('quantity')} />
+                </div>
+
+                {wholesaleAndRetail && (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={quantityMode === 'retail' ? 'default' : 'outline'}
+                      className="h-7 text-xs px-2.5"
+                      onClick={() => setQuantityMode('retail')}
+                    >
+                      {t('retail_quantity')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={
+                        quantityMode === 'wholesale' ? 'default' : 'outline'
+                      }
+                      className="h-7 text-xs px-2.5"
+                      onClick={() => setQuantityMode('wholesale')}
+                    >
+                      {t('wholesale_quantity')}
+                    </Button>
+                  </div>
+                )}
               </div>
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('warehouse')} />
-                <input
-                  type="number"
-                  min="0"
-                  value={warehouseStock}
-                  onChange={(e) => setWarehouseStock(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
-                  style={inputStyle}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('low_stock_index')} />
-                <input
-                  type="number"
-                  min="0"
-                  value={lowStockAlert}
-                  onChange={(e) => setLowStockAlert(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
-                  style={inputStyle}
-                />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('wholesale_content_number')}
+                    numberLines={1}
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    disabled={!wholesaleAndRetail}
+                    value={wholesaleContentNumber}
+                    onChange={(e) => setWholesaleContentNumber(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none disabled:opacity-50"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                      color: 'var(--yambi-text)',
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={`${t('items_number')} (${t('in_store')})`}
+                    numberLines={1}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    value={storeStock}
+                    onChange={(e) => setStoreStock(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                      color: 'var(--yambi-text)',
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={`${t('items_number')} (${t('in_warehouse')})`}
+                    numberLines={1}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    value={warehouseStock}
+                    onChange={(e) => setWarehouseStock(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                      color: 'var(--yambi-text)',
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('low_stock_index')}
+                    numberLines={1}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    value={lowStockAlert}
+                    onChange={(e) => setLowStockAlert(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                      color: 'var(--yambi-text)',
+                    }}
+                  />
+                </div>
               </div>
             </div>
 
