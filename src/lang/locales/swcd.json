@@ -3507,5 +3507,6 @@
   "days_remaining": "siku zilizobaki",
   "catalog_delete_confirm": "Je, una uhakika unataka kufuta katalogi hii? Bidhaa zako za hesabu hazitafutwa.",
   "export_pdf": "Hamisha / Chapisha PDF",
-  "catalog_style_label": "Mtindo"
+  "catalog_style_label": "Mtindo",
+  "catalog_export_photo_error": "Imeshindwa kuhamisha picha ya katalogi. Tafadhali jaribu tena."
 }

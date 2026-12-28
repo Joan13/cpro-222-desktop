@@ -3507,5 +3507,6 @@
   "days_remaining": "دن باقی",
   "catalog_delete_confirm": "کیا آپ واقعی یہ کیٹلاگ حذف کرنا چاہتے ہیں؟ آپ کی انوینٹری آئٹمز حذف نہیں ہوں گی۔",
   "export_pdf": "PDF برآمد / پرنٹ",
-  "catalog_style_label": "انداز"
+  "catalog_style_label": "انداز",
+  "catalog_export_photo_error": "کیٹلاگ کی تصویر برآمد نہیں کی جا سکی۔ براہ کرم دوبارہ کوشش کریں۔"
 }

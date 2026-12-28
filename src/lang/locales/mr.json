@@ -3507,5 +3507,6 @@
   "days_remaining": "दिवस बाकी",
   "catalog_delete_confirm": "तुम्हाला खरोखर हा कॅटलॉग हटवायचा आहे का? तुमच्या इन्व्हेंटरीमधील आयटम हटवले जाणार नाहीत.",
   "export_pdf": "PDF निर्यात / प्रिंट",
-  "catalog_style_label": "स्टाईल"
+  "catalog_style_label": "स्टाईल",
+  "catalog_export_photo_error": "कॅटलॉग प्रतिमा निर्यात करता आली नाही. कृपया पुन्हा प्रयत्न करा."
 }

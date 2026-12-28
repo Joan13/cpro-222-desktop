@@ -3507,5 +3507,6 @@
   "days_remaining": "ngày còn lại",
   "catalog_delete_confirm": "Bạn có thực sự muốn xóa danh mục này không? Các mặt hàng tồn kho của bạn sẽ không bị xóa.",
   "export_pdf": "Xuất / In PDF",
-  "catalog_style_label": "Phong cách"
+  "catalog_style_label": "Phong cách",
+  "catalog_export_photo_error": "Không thể xuất hình ảnh danh mục. Vui lòng thử lại."
 }

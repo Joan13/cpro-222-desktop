@@ -3507,5 +3507,6 @@
   "days_remaining": "日残り",
   "catalog_delete_confirm": "このカタログを本当に削除しますか？在庫アイテムは削除されません。",
   "export_pdf": "PDF書き出し / 印刷",
-  "catalog_style_label": "スタイル"
+  "catalog_style_label": "スタイル",
+  "catalog_export_photo_error": "カタログ画像を書き出せませんでした。もう一度お試しください。"
 }

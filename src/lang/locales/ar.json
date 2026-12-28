@@ -3507,5 +3507,6 @@
   "days_remaining": "أيام متبقية",
   "catalog_delete_confirm": "هل تريد حقًا حذف هذا الكتالوج؟ لن يتم حذف عناصر المخزون الخاصة بك.",
   "export_pdf": "تصدير / طباعة PDF",
-  "catalog_style_label": "النمط"
+  "catalog_style_label": "النمط",
+  "catalog_export_photo_error": "تعذر تصدير صورة الكتالوج. يرجى المحاولة مرة أخرى."
 }

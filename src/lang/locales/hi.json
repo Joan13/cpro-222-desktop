@@ -3507,5 +3507,6 @@
   "days_remaining": "दिन शेष",
   "catalog_delete_confirm": "क्या आप वाकई इस कैटलॉग को हटाना चाहते हैं? आपकी इन्वेंट्री के आइटम हटाए नहीं जाएंगे।",
   "export_pdf": "PDF निर्यात / प्रिंट",
-  "catalog_style_label": "स्टाइल"
+  "catalog_style_label": "स्टाइल",
+  "catalog_export_photo_error": "कैटलॉग छवि निर्यात नहीं की जा सकी। कृपया पुनः प्रयास करें।"
 }

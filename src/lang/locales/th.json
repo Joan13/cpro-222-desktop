@@ -3507,5 +3507,6 @@
   "days_remaining": "วันที่เหลือ",
   "catalog_delete_confirm": "คุณต้องการลบแคตตาล็อกนี้จริงหรือไม่? รายการสินค้าคงคลังของคุณจะไม่ถูกลบ",
   "export_pdf": "ส่งออก / พิมพ์ PDF",
-  "catalog_style_label": "สไตล์"
+  "catalog_style_label": "สไตล์",
+  "catalog_export_photo_error": "ไม่สามารถส่งออกรูปภาพแคตตาล็อกได้ โปรดลองอีกครั้ง"
 }

@@ -224,3 +224,18 @@ export const exportImageDataUrl = async (
     };
   }
 };
+
+/**
+ * Fetches a remote image natively via Rust (bypassing WebView CORS limits) and returns a `data:` URL.
+ */
+export const fetchImageAsDataUrl = async (url: string): Promise<string | null> => {
+  if (!url || url.startsWith('data:')) return url || null;
+  if (isTauriDesktop()) {
+    try {
+      return await invoke<string>('fetch_remote_image_data_url', { url });
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};

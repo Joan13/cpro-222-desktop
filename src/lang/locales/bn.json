@@ -3507,5 +3507,6 @@
   "days_remaining": "দিন বাকি",
   "catalog_delete_confirm": "আপনি কি সত্যিই এই ক্যাটালগটি মুছে ফেলতে চান? আপনার ইনভেন্টরি আইটেমগুলি মুছে ফেলা হবে না।",
   "export_pdf": "PDF রপ্তানি / প্রিন্ট",
-  "catalog_style_label": "স্টাইল"
+  "catalog_style_label": "স্টাইল",
+  "catalog_export_photo_error": "ক্যাটালগের ছবি রপ্তানি করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
 }

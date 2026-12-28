@@ -3507,5 +3507,6 @@
   "days_remaining": "Tage verbleibend",
   "catalog_delete_confirm": "Möchten Sie diesen Katalog wirklich löschen? Ihre Bestandsartikel werden nicht gelöscht.",
   "export_pdf": "PDF exportieren / drucken",
-  "catalog_style_label": "Stil"
+  "catalog_style_label": "Stil",
+  "catalog_export_photo_error": "Das Katalogbild konnte nicht exportiert werden. Bitte versuchen Sie es erneut."
 }

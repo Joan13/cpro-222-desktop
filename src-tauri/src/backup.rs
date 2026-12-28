@@ -415,3 +415,61 @@ pub fn export_binary_file(
 
     Ok(dest_str)
 }
+
+/// Minimal standard-library base64 encoder.
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = if chunk.len() > 1 { chunk[1] } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] } else { 0 };
+
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(b2 & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+/// Downloads a remote image (http/https) natively outside WebView CORS restrictions
+/// and returns a `data:<mime>;base64,...` URL so HTML-to-PNG/JPEG exports include every photo cleanly.
+#[tauri::command]
+pub fn fetch_remote_image_data_url(url: String) -> Result<String, String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
+        return Err("Unsupported image URL scheme".to_string());
+    }
+
+    let output = std::process::Command::new("curl")
+        .args(["-fsSL", "--max-time", "10", trimmed])
+        .output()
+        .map_err(|e| format!("Failed invoking curl: {}", e))?;
+
+    if !output.status.success() || output.stdout.is_empty() {
+        return Err("Failed fetching remote image".to_string());
+    }
+
+    let bytes = &output.stdout;
+    let mime = if bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47]) {
+        "image/png"
+    } else if bytes.starts_with(b"RIFF") && bytes.len() > 12 && &bytes[8..12] == b"WEBP" {
+        "image/webp"
+    } else if bytes.starts_with(b"GIF8") {
+        "image/gif"
+    } else {
+        "image/jpeg"
+    };
+
+    Ok(format!("data:{};base64,{}", mime, encode_base64(bytes)))
+}

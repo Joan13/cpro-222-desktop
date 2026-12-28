@@ -29,7 +29,10 @@ import {
   resolveCatalogArticle,
   type TCatalogStyleId,
 } from '../../../pages/business/catalog/catalogTemplates';
-import { exportImageDataUrl } from '../../../services/nativeDesktopService';
+import {
+  exportImageDataUrl,
+  fetchImageAsDataUrl,
+} from '../../../services/nativeDesktopService';
 import { printHtmlDocument } from '../../../services/printService';
 import type { TBusiness, TSellsPoint } from '../../../types/types';
 import { Button } from '../../ui/button';
@@ -140,27 +143,54 @@ export const CatalogStudioModal = ({
     if (!posterRef.current || exportingPhoto) return;
     setExportingPhoto(true);
     setExportFeedback(null);
+
+    const node = posterRef.current;
+    const imgs = Array.from(node.querySelectorAll('img'));
+    const originalSrcs: Array<{ img: HTMLImageElement; src: string }> = [];
+
     try {
-      const node = posterRef.current;
+      // Inline all remote http(s) images via native Rust fetch so WebView CORS never blocks export
+      const urlCache = new Map<string, string | null>();
+      for (const img of imgs) {
+        const src = img.getAttribute('src') || '';
+        if (!src || src.startsWith('data:') || src.startsWith('blob:')) continue;
+        if (!urlCache.has(src)) {
+          urlCache.set(src, await fetchImageAsDataUrl(src));
+        }
+        const dataUrl = urlCache.get(src);
+        if (dataUrl) {
+          originalSrcs.push({ img, src });
+          img.setAttribute('src', dataUrl);
+        }
+      }
+
+      // Let the DOM settle after swapping inlined data URLs
+      await new Promise((r) => setTimeout(r, 60));
+
+      // Transparent 1x1 pixel fallback so any unreachable image never aborts the whole export
+      const emptyPixel =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
       const dataUrl =
         format === 'png'
           ? await toPng(node, {
               pixelRatio: 2,
-              cacheBust: true,
               backgroundColor: currentTheme.background,
+              imagePlaceholder: emptyPixel,
             })
           : await toJpeg(node, {
               pixelRatio: 2,
               quality: 0.94,
-              cacheBust: true,
               backgroundColor: currentTheme.background,
+              imagePlaceholder: emptyPixel,
             });
 
-      const slug = (catalog.title || 'yambi-catalog')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 32) || 'yambi-catalog';
+      const slug =
+        (catalog.title || 'yambi-catalog')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 32) || 'yambi-catalog';
       const ext = format === 'png' ? 'png' : 'jpg';
       const filename = `${slug}-${Date.now()}.${ext}`;
       const res = await exportImageDataUrl(filename, dataUrl);
@@ -172,16 +202,19 @@ export const CatalogStudioModal = ({
       } else {
         setExportFeedback({
           ok: false,
-          text: res.message || t('error'),
+          text: t('catalog_export_photo_error'),
         });
       }
     } catch (err) {
       console.error('[CatalogStudioModal] photo export failed:', err);
       setExportFeedback({
         ok: false,
-        text: err instanceof Error ? err.message : t('error'),
+        text: t('catalog_export_photo_error'),
       });
     } finally {
+      for (const { img, src } of originalSrcs) {
+        img.setAttribute('src', src);
+      }
       setExportingPhoto(false);
     }
   };

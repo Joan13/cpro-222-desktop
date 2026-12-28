@@ -3507,5 +3507,6 @@
   "days_remaining": "gün kaldı",
   "catalog_delete_confirm": "Bu kataloğu gerçekten silmek istiyor musunuz? Envanter öğeleriniz silinmeyecektir.",
   "export_pdf": "PDF Dışa Aktar / Yazdır",
-  "catalog_style_label": "Stil"
+  "catalog_style_label": "Stil",
+  "catalog_export_photo_error": "Katalog görseli dışa aktarılamadı. Lütfen tekrar deneyin."
 }

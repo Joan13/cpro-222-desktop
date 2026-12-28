@@ -3507,5 +3507,6 @@
   "days_remaining": "giorni rimanenti",
   "catalog_delete_confirm": "Vuoi davvero eliminare questo catalogo? I tuoi articoli di inventario non saranno eliminati.",
   "export_pdf": "Esporta / Stampa PDF",
-  "catalog_style_label": "Stile"
+  "catalog_style_label": "Stile",
+  "catalog_export_photo_error": "Impossibile esportare l’immagine del catalogo. Riprova."
 }

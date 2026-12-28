@@ -3507,5 +3507,6 @@
   "days_remaining": "天剩余",
   "catalog_delete_confirm": "您确定要删除此目录吗？您的库存商品不会被删除。",
   "export_pdf": "导出 / 打印 PDF",
-  "catalog_style_label": "样式"
+  "catalog_style_label": "样式",
+  "catalog_export_photo_error": "无法导出目录图片，请重试。"
 }

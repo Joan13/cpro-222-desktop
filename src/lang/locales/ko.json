@@ -3507,5 +3507,6 @@
   "days_remaining": "일 남음",
   "catalog_delete_confirm": "이 카탈로그를 정말 삭제하시겠습니까? 재고 항목은 삭제되지 않습니다.",
   "export_pdf": "PDF 내보내기 / 인쇄",
-  "catalog_style_label": "스타일"
+  "catalog_style_label": "스타일",
+  "catalog_export_photo_error": "카탈로그 이미지를 내보낼 수 없습니다. 다시 시도해 주세요."
 }

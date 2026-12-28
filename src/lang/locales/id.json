@@ -3507,5 +3507,6 @@
   "days_remaining": "hari tersisa",
   "catalog_delete_confirm": "Apakah Anda benar-benar ingin menghapus katalog ini? Item inventaris Anda tidak akan dihapus.",
   "export_pdf": "Ekspor / Cetak PDF",
-  "catalog_style_label": "Gaya"
+  "catalog_style_label": "Gaya",
+  "catalog_export_photo_error": "Tidak dapat mengekspor gambar katalog. Silakan coba lagi."
 }

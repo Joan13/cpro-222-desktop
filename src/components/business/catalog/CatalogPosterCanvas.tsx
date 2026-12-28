@@ -198,7 +198,6 @@ export const CatalogPosterCanvas = ({
         <img
           src={art.imageUrl}
           alt={art.article.item_name}
-          crossOrigin="anonymous"
           className="w-full h-full object-cover"
         />
       ) : (
@@ -262,8 +261,7 @@ export const CatalogPosterCanvas = ({
             <img
               src={businessLogoUrl}
               alt={business.business_name}
-              crossOrigin="anonymous"
-              className="w-11 h-11 rounded-full object-cover shrink-0"
+                  className="w-11 h-11 rounded-full object-cover shrink-0"
               style={{ border: `2px solid ${colorTheme.primary}` }}
             />
           ) : (
@@ -343,8 +341,7 @@ export const CatalogPosterCanvas = ({
                     <img
                       src={art.imageUrl}
                       alt={art.article.item_name}
-                      crossOrigin="anonymous"
-                      className="w-full h-full object-cover"
+                                  className="w-full h-full object-cover"
                     />
                   ) : (
                     <div
@@ -399,8 +396,7 @@ export const CatalogPosterCanvas = ({
                     <img
                       src={art.imageUrl}
                       alt={art.article.item_name}
-                      crossOrigin="anonymous"
-                      className="w-full h-full object-cover"
+                                  className="w-full h-full object-cover"
                     />
                   ) : (
                     <div

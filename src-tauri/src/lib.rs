@@ -19,6 +19,7 @@ pub fn run() {
       backup::delete_database_backup,
       backup::export_csv_file,
       backup::export_binary_file,
+      backup::fetch_remote_image_data_url,
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

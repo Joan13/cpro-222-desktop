@@ -3507,5 +3507,6 @@
   "days_remaining": "days remaining",
   "catalog_delete_confirm": "Do you really want to delete this catalog? Your inventory items will not be deleted.",
   "export_pdf": "Export / Print PDF",
-  "catalog_style_label": "Style"
+  "catalog_style_label": "Style",
+  "catalog_export_photo_error": "Could not export the catalog image. Please try again."
 }
