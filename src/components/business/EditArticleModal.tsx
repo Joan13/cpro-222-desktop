@@ -103,7 +103,7 @@ export const EditArticleModal = ({
   const [costPrice, setCostPrice] = useState('');
 
   // Stock & Quantity mode (wholesale packs vs retail units, matching mobile NewBusinessItem.tsx)
-  const [quantityMode, setQuantityMode] = useState<'wholesale' | 'retail'>('retail');
+  const [quantityMode, setQuantityMode] = useState<'wholesale' | 'retail'>('wholesale');
   const [storeStock, setStoreStock] = useState('0');
   const [warehouseStock, setWarehouseStock] = useState('0');
   const [lowStockAlert, setLowStockAlert] = useState('5');
@@ -149,7 +149,7 @@ export const EditArticleModal = ({
       setCurrencyCode(2);
       setWholesaleAndRetail(true);
       setWholesaleContentNumber('1');
-      setQuantityMode('retail');
+      setQuantityMode('wholesale');
       setSellingPrice('');
       setWholesalePrice('');
       setCostPrice('');
@@ -186,16 +186,33 @@ export const EditArticleModal = ({
     setItemSubcategory(String(variantsObj.subcategory || rawObj.subcategory || ''));
     setSupplier(String(variantsObj.supplier || rawObj.supplier || ''));
     setCurrencyCode(getCurrencyCodeFromLabel(article.currency));
-    setWholesaleAndRetail(Number(rawObj.item_type ?? 1) !== 0);
-    setWholesaleContentNumber(
-      String(variantsObj.wholesale_content_number || rawObj.wholesale_content_number || 1)
+    const isWholesaleAndRetail = Number(rawObj.item_type ?? 1) !== 0;
+    const contentNum = Math.max(
+      1,
+      Number(variantsObj.wholesale_content_number || rawObj.wholesale_content_number || 1)
     );
+    setWholesaleAndRetail(isWholesaleAndRetail);
+    setWholesaleContentNumber(String(contentNum));
     setSellingPrice(String(article.selling_price || 0));
     setWholesalePrice(String(article.wholesale_price || 0));
     setCostPrice(String(article.cost_price || 0));
-    setQuantityMode('retail');
-    setStoreStock(String(article.items_number_stock || 0));
-    setWarehouseStock(String(article.items_number_warehouse || 0));
+    setQuantityMode(isWholesaleAndRetail ? 'wholesale' : 'retail');
+    const rawStoreStock = Number(article.items_number_stock || 0);
+    const rawWarehouseStock = Number(article.items_number_warehouse || 0);
+    setStoreStock(
+      String(
+        isWholesaleAndRetail
+          ? Number((rawStoreStock / contentNum).toFixed(4))
+          : rawStoreStock
+      )
+    );
+    setWarehouseStock(
+      String(
+        isWholesaleAndRetail
+          ? Number((rawWarehouseStock / contentNum).toFixed(4))
+          : rawWarehouseStock
+      )
+    );
     setLowStockAlert(String(article.alert_low_stock || 5));
     setDiscountPct(String(article.discount_percentage || 0));
     setDiscountStartDate((article.discount_start_date || '').slice(0, 10));
@@ -633,6 +650,8 @@ export const EditArticleModal = ({
                     if (!checked) {
                       setWholesaleContentNumber('1');
                       setQuantityMode('retail');
+                    } else {
+                      setQuantityMode('wholesale');
                     }
                   }}
                 />
@@ -764,15 +783,6 @@ export const EditArticleModal = ({
                     <Button
                       type="button"
                       size="sm"
-                      variant={quantityMode === 'retail' ? 'default' : 'outline'}
-                      className="h-7 text-xs px-2.5"
-                      onClick={() => setQuantityMode('retail')}
-                    >
-                      {t('retail_quantity')}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
                       variant={
                         quantityMode === 'wholesale' ? 'default' : 'outline'
                       }
@@ -780,6 +790,15 @@ export const EditArticleModal = ({
                       onClick={() => setQuantityMode('wholesale')}
                     >
                       {t('wholesale_quantity')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={quantityMode === 'retail' ? 'default' : 'outline'}
+                      className="h-7 text-xs px-2.5"
+                      onClick={() => setQuantityMode('retail')}
+                    >
+                      {t('retail_quantity')}
                     </Button>
                   </div>
                 )}
@@ -816,6 +835,7 @@ export const EditArticleModal = ({
                   />
                   <input
                     type="number"
+                    step="any"
                     min="0"
                     value={storeStock}
                     onChange={(e) => setStoreStock(e.target.value)}
@@ -836,6 +856,7 @@ export const EditArticleModal = ({
                   />
                   <input
                     type="number"
+                    step="any"
                     min="0"
                     value={warehouseStock}
                     onChange={(e) => setWarehouseStock(e.target.value)}
