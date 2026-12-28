@@ -2,7 +2,7 @@ import { type CSSProperties, type RefObject } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useTranslation } from 'react-i18next';
 import yambiLogo from '../../../assets/logo_icon.png';
-import { resolveMediaUrl } from '../../../config/Constants';
+import { resolveBusinessLogoUrl } from '../../../config/Constants';
 import {
   formatCatalogPrice,
   getCatalogStyleById,
@@ -59,9 +59,7 @@ export const CatalogPosterCanvas = ({
   const primaryPhone =
     salesPoint?.sells_point_phone || business.business_phone || '';
   const primaryEmail = business.business_email || '';
-  const businessLogoUrl = business.business_logo
-    ? resolveMediaUrl(business.business_logo)
-    : '';
+  const businessLogoUrl = resolveBusinessLogoUrl(business.business_logo);
 
   const isGradient = styleId === 'social_gradient' || styleId === 'promo_flash';
   const isList = styleId === 'pro_pricelist';

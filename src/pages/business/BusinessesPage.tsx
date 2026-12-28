@@ -18,7 +18,7 @@ import {
   TextSmallYambi,
   YambiText,
 } from '../../components/ui/YambiText';
-import { GLOBAL_CURRENCIES, renderCurrency, resolveMediaUrl } from '../../config/Constants';
+import { GLOBAL_CURRENCIES, renderCurrency, resolveBusinessLogoUrl } from '../../config/Constants';
 import { uploadBusinessLogo } from '../../services/mediaUploadService';
 import {
   saveBusinessOfflineFirst,
@@ -132,7 +132,7 @@ export const BusinessesPage = () => {
     setBizType(b.business_type || '');
     setBizCurrency(Number(b.business_currency) || 2);
     setBizLogoFile(null);
-    setBizLogoPreview(resolveMediaUrl(b.business_logo || ''));
+    setBizLogoPreview(resolveBusinessLogoUrl(b.business_logo || ''));
     setBizModalOpen(true);
   }, []);
 

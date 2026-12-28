@@ -178,6 +178,31 @@ export const resolveProfileImageUrl = (userProfile?: string | null): string => {
 };
 
 /**
+ * Resolves a business logo filename into a full Yambi business logo URL
+ * (mirrors mobile: `${media_url}/business_logos/${logo}`).
+ */
+export const resolveBusinessLogoUrl = (logo?: string | null): string => {
+  if (!logo) return '';
+  const trimmed = logo.trim();
+  if (!trimmed || trimmed === '0' || trimmed === 'null' || trimmed === 'undefined') {
+    return '';
+  }
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed;
+  }
+  if (trimmed.includes('/')) {
+    return resolveMediaUrl(trimmed);
+  }
+  const cleanBase = media_url.replace(/\/+$/, '');
+  return `${cleanBase}/business_logos/${trimmed}`;
+};
+
+/**
  * Resolves ALL image URLs from an article's `images` field (single filename,
  * comma-separated list, or JSON array) into full Yambi item image URLs.
  */
