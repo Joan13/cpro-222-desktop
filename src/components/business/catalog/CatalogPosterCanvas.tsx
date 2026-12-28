@@ -198,6 +198,7 @@ export const CatalogPosterCanvas = ({
         <img
           src={art.imageUrl}
           alt={art.article.item_name}
+          crossOrigin="anonymous"
           className="w-full h-full object-cover"
         />
       ) : (
@@ -241,32 +242,33 @@ export const CatalogPosterCanvas = ({
     isList || isZigZag || isCinema
       ? 'grid-cols-1'
       : isCompact3
-      ? 'grid-cols-2 sm:grid-cols-3'
-      : 'grid-cols-1 sm:grid-cols-2';
+      ? 'grid-cols-3'
+      : 'grid-cols-2';
 
   const padIdx = (idx: number) => String(idx + 1).padStart(2, '0');
 
   return (
-    <div className="rounded-2xl p-5 sm:p-6 shadow-inner" style={bgStyle}>
+    <div className="rounded-2xl p-4 shadow-md" style={bgStyle}>
       {/* Header Card */}
       <div
-        className="rounded-2xl px-5 py-4 mb-5 flex items-center justify-between gap-4 flex-wrap"
+        className="rounded-2xl px-4 py-3 mb-4 flex items-center justify-between gap-3 flex-wrap"
         style={{
           backgroundColor: colorTheme.card,
           border: `1.5px solid ${colorTheme.primary}45`,
         }}
       >
-        <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex items-center gap-3 min-w-0">
           {businessLogoUrl ? (
             <img
               src={businessLogoUrl}
               alt={business.business_name}
-              className="w-14 h-14 rounded-full object-cover shrink-0"
+              crossOrigin="anonymous"
+              className="w-11 h-11 rounded-full object-cover shrink-0"
               style={{ border: `2px solid ${colorTheme.primary}` }}
             />
           ) : (
             <div
-              className="w-14 h-14 rounded-full flex items-center justify-center font-extrabold text-lg shrink-0"
+              className="w-11 h-11 rounded-full flex items-center justify-center font-extrabold text-sm shrink-0"
               style={{
                 backgroundColor: `${colorTheme.primary}1A`,
                 border: `2px solid ${colorTheme.primary}`,
@@ -278,20 +280,20 @@ export const CatalogPosterCanvas = ({
           )}
           <div className="min-w-0">
             <div
-              className="text-[11px] font-extrabold uppercase tracking-wider truncate"
+              className="text-[10px] font-extrabold uppercase tracking-wider truncate"
               style={{ color: colorTheme.primary }}
             >
               {business.business_name} • {styleMeta.name}
             </div>
             <div
-              className="text-xl font-extrabold leading-tight truncate"
+              className="text-base font-extrabold leading-tight truncate"
               style={{ color: colorTheme.text }}
             >
               {title || business.business_name}
             </div>
             {subtitle && (
               <div
-                className="text-xs mt-0.5 truncate"
+                className="text-[11px] mt-0.5 truncate"
                 style={{ color: colorTheme.subtext }}
               >
                 {subtitle}
@@ -300,10 +302,10 @@ export const CatalogPosterCanvas = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          {isBusinessCard && renderQrBlock(60)}
+        <div className="flex items-center gap-2">
+          {isBusinessCard && renderQrBlock(52)}
           <span
-            className="text-[11px] font-extrabold px-3 py-1.5 rounded-full whitespace-nowrap"
+            className="text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap"
             style={{
               backgroundColor: colorTheme.primary,
               color: colorTheme.badgeText,
@@ -315,16 +317,16 @@ export const CatalogPosterCanvas = ({
       </div>
 
       {/* Articles Body */}
-      <div className={`grid ${gridClass} gap-3.5`}>
+      <div className={`grid ${gridClass} gap-2.5`}>
         {articles.map((art, index) => {
           const isHero =
             (isHeroFirst && index === 0) ||
             (styleId === 'magazine_lookbook' && index % 3 === 0);
           const spanClass =
             isHero && !isList && !isCompact3 && !isZigZag && !isCinema
-              ? 'sm:col-span-full'
+              ? 'col-span-full'
               : '';
-          const imgHeight = isHero ? 230 : isCompact3 ? 120 : 170;
+          const imgHeight = isHero ? 185 : isCompact3 ? 92 : 128;
 
           if (isList && !isSingle) {
             return (
@@ -341,6 +343,7 @@ export const CatalogPosterCanvas = ({
                     <img
                       src={art.imageUrl}
                       alt={art.article.item_name}
+                      crossOrigin="anonymous"
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -383,19 +386,20 @@ export const CatalogPosterCanvas = ({
             return (
               <div
                 key={art.article._id}
-                className={`flex flex-col sm:flex-row ${
-                  reverse ? 'sm:flex-row-reverse' : ''
-                } rounded-2xl overflow-hidden border sm:col-span-full`}
+                className={`flex flex-row ${
+                  reverse ? 'flex-row-reverse' : ''
+                } rounded-2xl overflow-hidden border col-span-full`}
                 style={{
                   backgroundColor: colorTheme.card,
                   borderColor: colorTheme.border,
                 }}
               >
-                <div className="relative sm:w-[46%] h-48 sm:h-auto min-h-[180px] shrink-0">
+                <div className="relative w-[44%] min-h-[138px] shrink-0">
                   {art.imageUrl ? (
                     <img
                       src={art.imageUrl}
                       alt={art.article.item_name}
+                      crossOrigin="anonymous"
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -448,7 +452,7 @@ export const CatalogPosterCanvas = ({
                 key={art.article._id}
                 className="relative rounded-2xl overflow-hidden border"
                 style={{
-                  height: isCinema ? 230 : 210,
+                  height: isCinema ? 190 : 170,
                   borderColor: 'rgba(255,255,255,0.22)',
                 }}
               >

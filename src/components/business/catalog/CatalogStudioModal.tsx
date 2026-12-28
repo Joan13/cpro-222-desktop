@@ -1,9 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { toJpeg, toPng } from 'html-to-image';
 import {
   Check,
+  CheckCircle2,
+  ChevronDown,
   Copy,
   CopyPlus,
+  ImageDown,
   Pencil,
   Printer,
   Trash2,
@@ -25,9 +29,16 @@ import {
   resolveCatalogArticle,
   type TCatalogStyleId,
 } from '../../../pages/business/catalog/catalogTemplates';
+import { exportImageDataUrl } from '../../../services/nativeDesktopService';
 import { printHtmlDocument } from '../../../services/printService';
 import type { TBusiness, TSellsPoint } from '../../../types/types';
 import { Button } from '../../ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../ui/dropdown-menu';
 import { YambiBadge } from '../../ui/YambiCard';
 import { TextBigYambi, TextSmallYambi } from '../../ui/YambiText';
 import CatalogPosterCanvas from './CatalogPosterCanvas';
@@ -58,9 +69,15 @@ export const CatalogStudioModal = ({
 }: CatalogStudioModalProps) => {
   const { t } = useTranslation();
   const qrRef = useRef<HTMLDivElement | null>(null);
+  const posterRef = useRef<HTMLDivElement | null>(null);
   const [copied, setCopied] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [exportingPhoto, setExportingPhoto] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   const resolvedArticles = useMemo(() => {
     if (!catalog) return [];
@@ -116,6 +133,56 @@ export const CatalogStudioModal = ({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // ignore
+    }
+  };
+
+  const handleExportPhoto = async (format: 'png' | 'jpeg') => {
+    if (!posterRef.current || exportingPhoto) return;
+    setExportingPhoto(true);
+    setExportFeedback(null);
+    try {
+      const node = posterRef.current;
+      const dataUrl =
+        format === 'png'
+          ? await toPng(node, {
+              pixelRatio: 2,
+              cacheBust: true,
+              backgroundColor: currentTheme.background,
+            })
+          : await toJpeg(node, {
+              pixelRatio: 2,
+              quality: 0.94,
+              cacheBust: true,
+              backgroundColor: currentTheme.background,
+            });
+
+      const slug = (catalog.title || 'yambi-catalog')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 32) || 'yambi-catalog';
+      const ext = format === 'png' ? 'png' : 'jpg';
+      const filename = `${slug}-${Date.now()}.${ext}`;
+      const res = await exportImageDataUrl(filename, dataUrl);
+      if (res.ok) {
+        setExportFeedback({
+          ok: true,
+          text: `${t('exported_to')}: ${res.path || filename}`,
+        });
+      } else {
+        setExportFeedback({
+          ok: false,
+          text: res.message || t('error'),
+        });
+      }
+    } catch (err) {
+      console.error('[CatalogStudioModal] photo export failed:', err);
+      setExportFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : t('error'),
+      });
+    } finally {
+      setExportingPhoto(false);
     }
   };
 
@@ -228,6 +295,28 @@ export const CatalogStudioModal = ({
                 <Pencil className="w-3.5 h-3.5" />
                 <span>{t('edit')}</span>
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    loading={exportingPhoto}
+                  >
+                    {!exportingPhoto && <ImageDown className="w-3.5 h-3.5" />}
+                    <span>PNG / JPEG</span>
+                    <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem onSelect={() => void handleExportPhoto('png')}>
+                    PNG (HD)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleExportPhoto('jpeg')}>
+                    JPEG
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Button
                 type="button"
                 size="sm"
@@ -317,12 +406,42 @@ export const CatalogStudioModal = ({
             </div>
           </div>
 
-          {/* Live Poster Preview Canvas */}
+          {/* Photo Export Feedback Banner */}
+          {exportFeedback && (
+            <div
+              className="mx-6 mt-3 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border text-xs shrink-0"
+              style={{
+                backgroundColor: exportFeedback.ok
+                  ? 'rgba(16, 185, 129, 0.1)'
+                  : 'rgba(239, 68, 68, 0.1)',
+                borderColor: exportFeedback.ok
+                  ? 'var(--yambi-success)'
+                  : 'var(--yambi-error)',
+                color: exportFeedback.ok
+                  ? 'var(--yambi-success)'
+                  : 'var(--yambi-error)',
+              }}
+            >
+              <span className="flex items-center gap-2 truncate">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span className="truncate font-mono">{exportFeedback.text}</span>
+              </span>
+              <button
+                type="button"
+                className="font-semibold opacity-75 hover:opacity-100 shrink-0 cursor-pointer"
+                onClick={() => setExportFeedback(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          {/* Live Poster Preview Canvas (Compact Poster Format ~460px) */}
           <div
             className="flex-1 overflow-y-auto p-6"
             style={{ backgroundColor: 'var(--yambi-bg)' }}
           >
-            <div className="max-w-3xl mx-auto">
+            <div ref={posterRef} className="w-full max-w-[460px] mx-auto">
               <CatalogPosterCanvas
                 business={business}
                 salesPoint={salesPoint}

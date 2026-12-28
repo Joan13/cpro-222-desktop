@@ -316,7 +316,7 @@ export const buildCatalogPrintHtml = ({
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
-    .page-wrap { max-width: 820px; margin: 0 auto; }
+    .page-wrap { max-width: 540px; margin: 0 auto; }
     .header-card {
       background: ${colorTheme.card};
       border: 1.5px solid ${colorTheme.primary}45;

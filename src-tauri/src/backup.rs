@@ -312,3 +312,106 @@ pub fn export_csv_file(
 
     Ok(dest_str)
 }
+
+/// Minimal standard-library base64 decoder (avoids adding external Cargo crates).
+fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    let mut table = [255u8; 256];
+    for (i, b) in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        .iter()
+        .enumerate()
+    {
+        table[*b as usize] = i as u8;
+    }
+
+    let cleaned: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if cleaned.len() % 4 != 0 {
+        return Err("Invalid base64 length".to_string());
+    }
+
+    let mut out = Vec::with_capacity((cleaned.len() / 4) * 3);
+    for chunk in cleaned.chunks(4) {
+        let a = table[chunk[0] as usize];
+        let b = table[chunk[1] as usize];
+        if a == 255 || b == 255 {
+            return Err("Invalid base64 character".to_string());
+        }
+        out.push((a << 2) | (b >> 4));
+
+        if chunk[2] != b'=' {
+            let c = table[chunk[2] as usize];
+            if c == 255 {
+                return Err("Invalid base64 character".to_string());
+            }
+            out.push((b << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = table[chunk[3] as usize];
+                if d == 255 {
+                    return Err("Invalid base64 character".to_string());
+                }
+                out.push((c << 6) | d);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Saves a base64-encoded binary file (PNG, JPEG, etc.) into the user's Downloads folder
+/// and reveals it in Finder / Explorer.
+#[tauri::command]
+pub fn export_binary_file(
+    app: AppHandle,
+    filename: String,
+    base64_content: String,
+) -> Result<String, String> {
+    let safe_name: String = filename
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .collect();
+    let final_name = if safe_name.is_empty() || safe_name.contains("..") {
+        "yambi-catalog.png".to_string()
+    } else {
+        safe_name
+    };
+
+    let bytes = decode_base64(&base64_content)?;
+
+    let target_dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .or_else(|_| app.path().desktop_dir())
+        .map_err(|e| format!("Failed resolving export directory: {}", e))?;
+
+    fs::create_dir_all(&target_dir)
+        .map_err(|e| format!("Failed creating export directory: {}", e))?;
+
+    let dest = target_dir.join(&final_name);
+    fs::write(&dest, &bytes)
+        .map_err(|e| format!("Failed writing exported file: {}", e))?;
+
+    let dest_str = dest.to_string_lossy().to_string();
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open")
+            .args(["-R", &dest_str])
+            .spawn();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer")
+            .arg(format!("/select,{}", dest_str))
+            .spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open")
+            .arg(target_dir.to_string_lossy().to_string())
+            .spawn();
+    }
+
+    Ok(dest_str)
+}

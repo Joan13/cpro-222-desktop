@@ -182,3 +182,45 @@ export const formatFileSize = (bytes: number): string => {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
+
+/**
+ * Exports a data URL image (PNG / JPEG) natively on Tauri Desktop (saves directly to Downloads
+ * and reveals in Finder / Explorer), or falls back to `<a download>` in a standard browser.
+ */
+export const exportImageDataUrl = async (
+  filename: string,
+  dataUrl: string
+): Promise<{ ok: boolean; path?: string; message?: string }> => {
+  const commaIdx = dataUrl.indexOf(',');
+  const base64Content = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+
+  if (isTauriDesktop()) {
+    try {
+      const savedPath = await invoke<string>('export_binary_file', {
+        filename,
+        base64Content,
+      });
+      return { ok: true, path: savedPath };
+    } catch (err) {
+      return {
+        ok: false,
+        message: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  try {
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return { ok: true, path: filename };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+};
