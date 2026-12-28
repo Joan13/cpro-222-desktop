@@ -105,20 +105,18 @@ export const buildCatalogPrintHtml = ({
     const isHeroItem =
       (isHeroFirst && index === 0) ||
       (styleId === 'magazine_lookbook' && index % 3 === 0);
-    const spanCss =
-      isHeroItem && !isList && !isCompact3 && !isZigZag && !isCinema
-        ? 'grid-column: 1 / -1;'
-        : '';
-    const imgHeight = isHeroItem ? '240px' : isCompact3 ? '125px' : '175px';
-
     const discountBadgeHtml =
       showDiscounts && art.hasDiscount
         ? `<div class="discount-badge">-${art.discountPercent}%</div>`
         : '';
 
+    const spanCss =
+      isHeroItem && !isList && !isCompact3 && !isZigZag && !isCinema
+        ? 'grid-column: 1 / -1;'
+        : '';
     const imgHtml = art.imageUrl
-      ? `<img src="${escapeHtml(art.imageUrl)}" class="item-img" style="height:${imgHeight};" />`
-      : `<div class="item-img-placeholder" style="height:${imgHeight};"><span>${escapeHtml(art.article.item_name.slice(0, 2).toUpperCase())}</span></div>`;
+      ? `<img src="${escapeHtml(art.imageUrl)}" class="item-img" />`
+      : `<div class="item-img-placeholder"><span>${escapeHtml(art.article.item_name.slice(0, 2).toUpperCase())}</span></div>`;
 
     const variantsHtml =
       showVariants && (art.colors.length > 0 || art.sizes.length > 0)
@@ -199,7 +197,7 @@ export const buildCatalogPrintHtml = ({
 
     if (isCinema || styleId === 'social_gradient') {
       return `
-        <div class="overlay-card" style="${isCinema ? 'height:230px;' : 'height:210px;'}">
+        <div class="overlay-card">
           ${
             art.imageUrl
               ? `<img src="${escapeHtml(art.imageUrl)}" class="overlay-img" />`
@@ -355,12 +353,12 @@ export const buildCatalogPrintHtml = ({
       border-radius: 18px; padding: 11px; break-inside: avoid; page-break-inside: avoid;
     }
     .img-container {
-      position: relative; width: 100%; border-radius: 12px;
+      position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 12px;
       overflow: hidden; background: ${colorTheme.primary}12;
     }
-    .item-img { width: 100%; object-fit: cover; display: block; border-radius: 12px; }
+    .item-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 12px; }
     .item-img-placeholder {
-      width: 100%; display: flex; align-items: center; justify-content: center;
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
       font-size: 24px; font-weight: 800; color: ${colorTheme.primary}; background: ${colorTheme.primary}15;
     }
     .discount-badge {
@@ -401,8 +399,8 @@ export const buildCatalogPrintHtml = ({
       border-radius: 18px; overflow: hidden; break-inside: avoid;
     }
     .zigzag-reverse { flex-direction: row-reverse; }
-    .zigzag-media { position: relative; width: 48%; flex-shrink: 0; }
-    .zigzag-img { width: 100%; height: 100%; min-height: 180px; object-fit: cover; display: block; }
+    .zigzag-media { position: relative; width: 45%; aspect-ratio: 1 / 1; flex-shrink: 0; }
+    .zigzag-img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .zigzag-body { flex: 1; padding: 18px; display: flex; flex-direction: column; justify-content: center; }
     .index-tag {
       display: inline-block; align-self: flex-start;
@@ -410,7 +408,7 @@ export const buildCatalogPrintHtml = ({
       font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 6px; margin-bottom: 8px;
     }
     .overlay-card {
-      position: relative; border-radius: 18px; overflow: hidden;
+      position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 18px; overflow: hidden;
       border: 1px solid rgba(255,255,255,0.22); break-inside: avoid;
     }
     .overlay-img { width: 100%; height: 100%; object-fit: cover; display: block; }

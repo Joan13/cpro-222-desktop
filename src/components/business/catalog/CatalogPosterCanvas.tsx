@@ -183,13 +183,11 @@ export const CatalogPosterCanvas = ({
 
   const renderPhoto = (
     art: TCatalogResolvedArticle,
-    heightPx: number,
     radiusCss: string
   ) => (
     <div
-      className="relative w-full overflow-hidden"
+      className="relative w-full aspect-square overflow-hidden"
       style={{
-        height: heightPx,
         borderRadius: radiusCss,
         backgroundColor: `${colorTheme.primary}14`,
       }}
@@ -324,7 +322,6 @@ export const CatalogPosterCanvas = ({
             isHero && !isList && !isCompact3 && !isZigZag && !isCinema
               ? 'col-span-full'
               : '';
-          const imgHeight = isHero ? 185 : isCompact3 ? 92 : 128;
 
           if (isList && !isSingle) {
             return (
@@ -391,7 +388,7 @@ export const CatalogPosterCanvas = ({
                   borderColor: colorTheme.border,
                 }}
               >
-                <div className="relative w-[44%] min-h-[138px] shrink-0">
+                <div className="relative w-[44%] aspect-square shrink-0">
                   {art.imageUrl ? (
                     <img
                       src={art.imageUrl}
@@ -446,9 +443,8 @@ export const CatalogPosterCanvas = ({
             return (
               <div
                 key={art.article._id}
-                className="relative rounded-2xl overflow-hidden border"
+                className="relative w-full aspect-square rounded-2xl overflow-hidden border"
                 style={{
-                  height: isCinema ? 190 : 170,
                   borderColor: 'rgba(255,255,255,0.22)',
                 }}
               >
@@ -517,7 +513,7 @@ export const CatalogPosterCanvas = ({
                 className={`overflow-hidden rounded-xl bg-white ${spanClass}`}
                 style={{ border: '2.5px solid #FACC15' }}
               >
-                {renderPhoto(art, imgHeight, '0px')}
+                {renderPhoto(art, '0px')}
                 <div className="px-3 pt-2.5 pb-1.5">
                   <div className="text-sm font-bold text-slate-900 truncate">
                     {art.article.item_name}
@@ -607,7 +603,7 @@ export const CatalogPosterCanvas = ({
                   {padIdx(index)}
                 </div>
               )}
-              {renderPhoto(art, imgHeight, photoRadius)}
+              {renderPhoto(art, photoRadius)}
               <div className="pt-2.5 px-1">
                 {isLuxury && (
                   <div
