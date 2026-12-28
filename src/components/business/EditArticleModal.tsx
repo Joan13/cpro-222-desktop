@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
+  Coins,
   ImagePlus,
   Lock,
   Package,
@@ -11,6 +12,7 @@ import {
   Percent,
   Ruler,
   Store,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react';
@@ -21,7 +23,10 @@ import {
   renderCurrency,
   resolveItemImageUrls,
 } from '../../config/Constants';
-import { saveArticleWithPriceOfflineFirst } from '../../db/repositories/businessManagementRepo';
+import {
+  hasArticleSales,
+  saveArticleWithPriceOfflineFirst,
+} from '../../db/repositories/businessManagementRepo';
 import type { PosArticleWithPrice } from '../../db/repositories/posRepo';
 import {
   getLocalizedItemCategories,
@@ -75,6 +80,23 @@ const parseStringArray = (raw: unknown): string[] => {
   return [];
 };
 
+const parseRawImagesArray = (raw?: string | null): string[] => {
+  if (!raw) return [];
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '[]') return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [trimmed];
+};
+
 interface EditArticleModalProps {
   open: boolean;
   article: PosArticleWithPrice | null;
@@ -97,8 +119,10 @@ export const EditArticleModal = ({
     [activeBusinessId, business_subscriptions]
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [existingImages, setExistingImages] = useState<string[]>([]);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [pendingPreviews, setPendingPreviews] = useState<string[]>([]);
+  const [hasItemSales, setHasItemSales] = useState(false);
 
   // General
   const [itemName, setItemName] = useState('');
@@ -151,8 +175,10 @@ export const EditArticleModal = ({
 
   useEffect(() => {
     if (!open) {
+      setExistingImages([]);
       setPendingFiles([]);
       setPendingPreviews([]);
+      setHasItemSales(false);
       return;
     }
 
@@ -160,6 +186,8 @@ export const EditArticleModal = ({
     setPendingPreviews([]);
 
     if (!article) {
+      setExistingImages([]);
+      setHasItemSales(false);
       setItemName('');
       setItemDescription('');
       setItemCategory('');
@@ -198,6 +226,13 @@ export const EditArticleModal = ({
     } catch {
       variantsObj = {};
     }
+
+    setExistingImages(parseRawImagesArray(article.item_image));
+    setHasItemSales(false);
+    let cancelled = false;
+    void hasArticleSales(article._id).then((sold) => {
+      if (!cancelled) setHasItemSales(sold);
+    });
 
     setItemName(article.item_name || '');
     setItemDescription(article.item_description || String(rawObj.description_item || ''));
@@ -245,6 +280,10 @@ export const EditArticleModal = ({
     );
     setSelectedColors(parseStringArray(variantsObj.colors ?? rawObj.colors));
     setSelectedSizes(parseStringArray(variantsObj.sizes ?? rawObj.sizes));
+
+    return () => {
+      cancelled = true;
+    };
   }, [article, open]);
 
   const toggleColor = (hex: string) => {
@@ -259,10 +298,19 @@ export const EditArticleModal = ({
     );
   };
 
-  const existingImageUrls = useMemo(
-    () => resolveItemImageUrls(article?.item_image || ''),
-    [article?.item_image]
+  const serializedExistingImages = useMemo(
+    () => (existingImages.length > 0 ? JSON.stringify(existingImages) : ''),
+    [existingImages]
   );
+
+  const existingImageUrls = useMemo(
+    () => resolveItemImageUrls(serializedExistingImages),
+    [serializedExistingImages]
+  );
+
+  const removeExistingPhoto = (idx: number) => {
+    setExistingImages((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   const canPublishToMarketplace = useMemo(() => {
     const hasImage = existingImageUrls.length + pendingFiles.length > 0;
@@ -332,9 +380,12 @@ export const EditArticleModal = ({
         : 1;
       const qtyMultiplier =
         wholesaleAndRetail && quantityMode === 'wholesale' ? contentNum : 1;
-      const computedStoreStock = (parseFloat(storeStock) || 0) * qtyMultiplier;
-      const computedWarehouseStock =
-        (parseFloat(warehouseStock) || 0) * qtyMultiplier;
+      const computedStoreStock = hasItemSales && article
+        ? Number(article.items_number_stock || 0)
+        : (parseFloat(storeStock) || 0) * qtyMultiplier;
+      const computedWarehouseStock = hasItemSales && article
+        ? Number(article.items_number_warehouse || 0)
+        : (parseFloat(warehouseStock) || 0) * qtyMultiplier;
 
       const savedItemId = await saveArticleWithPriceOfflineFirst({
         _id: article?._id,
@@ -345,6 +396,7 @@ export const EditArticleModal = ({
         item_description: itemDescription,
         item_category: itemCategory,
         item_subcategory: itemSubcategory,
+        item_image: serializedExistingImages,
         supplier,
         wholesale_and_retail: wholesaleAndRetail,
         wholesale_content_number: contentNum,
@@ -368,7 +420,7 @@ export const EditArticleModal = ({
       if (pendingFiles.length > 0 && planInfo.plan.imagesAllowed) {
         await uploadArticleImages({
           itemId: savedItemId,
-          existingImages: article?.item_image || '',
+          existingImages: serializedExistingImages,
           files: pendingFiles,
         });
       }
@@ -381,7 +433,7 @@ export const EditArticleModal = ({
   };
 
   const inputStyle = {
-    backgroundColor: 'var(--yambi-bg)',
+    backgroundColor: 'var(--yambi-card)',
     borderColor: 'var(--yambi-border)',
     color: 'var(--yambi-text)',
   };
@@ -475,13 +527,26 @@ export const EditArticleModal = ({
               {(existingImageUrls.length > 0 || pendingPreviews.length > 0) && (
                 <div className="flex items-center gap-2 flex-wrap">
                   {existingImageUrls.map((url, idx) => (
-                    <img
-                      key={`existing-${idx}`}
-                      src={url}
-                      alt=""
-                      className="w-16 h-16 rounded-xl object-cover border"
-                      style={{ borderColor: 'var(--yambi-border)' }}
-                    />
+                    <div key={`existing-${idx}`} className="relative group">
+                      <img
+                        src={url}
+                        alt=""
+                        className="w-16 h-16 rounded-xl object-cover border"
+                        style={{ borderColor: 'var(--yambi-border)' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeExistingPhoto(idx)}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
+                        style={{
+                          backgroundColor: 'var(--yambi-error)',
+                          color: '#fff',
+                        }}
+                        title={t('delete')}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
                   ))}
                   {pendingPreviews.map((url, idx) => (
                     <div key={`pending-${idx}`} className="relative">
@@ -504,8 +569,23 @@ export const EditArticleModal = ({
               )}
             </div>
 
-            {/* 1. General Info */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* 1. General Info Box */}
+            <div
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <Tag
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: 'var(--yambi-accent)' }}
+                />
+                <YambiText size="normal" bold text={t('item_name')} />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2 flex flex-col gap-1">
                 <TextSmallYambi uppercase weight="semibold" text={t('item_name')} />
                 <input
@@ -676,31 +756,44 @@ export const EditArticleModal = ({
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
+              </div>
             </div>
 
-            {/* 2. Pricing (matching NewBusinessItem.tsx Card 5) */}
+            {/* 2. Pricing Box (matching NewBusinessItem.tsx / EditBusinessItem.tsx) */}
             <div
-              className="pt-3 border-t flex flex-col gap-3"
-              style={{ borderColor: 'var(--yambi-border)' }}
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
             >
-              <div className="flex items-center justify-between gap-3">
-                <YambiText
-                  size="small"
-                  weight="semibold"
-                  text={`${t('gros')} ${t('and')} ${t('detail')}`}
-                />
-                <Switch
-                  checked={wholesaleAndRetail}
-                  onCheckedChange={(checked) => {
-                    setWholesaleAndRetail(checked);
-                    if (!checked) {
-                      setWholesaleContentNumber('1');
-                      setQuantityMode('retail');
-                    } else {
-                      setQuantityMode('wholesale');
-                    }
-                  }}
-                />
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Coins
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText size="normal" bold text={t('price')} />
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <YambiText
+                    size="small"
+                    weight="semibold"
+                    text={`${t('gros')} ${t('and')} ${t('detail')}`}
+                  />
+                  <Switch
+                    checked={wholesaleAndRetail}
+                    onCheckedChange={(checked) => {
+                      setWholesaleAndRetail(checked);
+                      if (!checked) {
+                        setWholesaleContentNumber('1');
+                        setQuantityMode('retail');
+                      } else {
+                        setQuantityMode('wholesale');
+                      }
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -883,9 +976,10 @@ export const EditArticleModal = ({
                     type="number"
                     step="any"
                     min="0"
+                    disabled={hasItemSales}
                     value={storeStock}
                     onChange={(e) => setStoreStock(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none"
+                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none disabled:opacity-60"
                     style={{
                       backgroundColor: 'var(--yambi-card)',
                       borderColor: 'var(--yambi-border)',
@@ -904,9 +998,10 @@ export const EditArticleModal = ({
                     type="number"
                     step="any"
                     min="0"
+                    disabled={hasItemSales}
                     value={warehouseStock}
                     onChange={(e) => setWarehouseStock(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none"
+                    className="w-full px-3 py-2 rounded-xl border text-sm font-mono outline-none disabled:opacity-60"
                     style={{
                       backgroundColor: 'var(--yambi-card)',
                       borderColor: 'var(--yambi-border)',
@@ -935,6 +1030,13 @@ export const EditArticleModal = ({
                   />
                 </div>
               </div>
+
+              {hasItemSales && (
+                <TextSmallYambi
+                  color="muted"
+                  text={t('stock_quantities_locked_after_sales')}
+                />
+              )}
             </div>
 
             {/* 4. Discount Box */}

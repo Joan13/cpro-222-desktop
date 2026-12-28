@@ -168,6 +168,17 @@ export const saveSellsPointOfflineFirst = async (
 // 2. ARTICLES & ITEM PRICES (OFFLINE-FIRST + SOCKET.IO SYNC)
 // ============================================================================
 
+export const hasArticleSales = async (itemId: string): Promise<boolean> => {
+  if (!itemId) return false;
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db.select<Array<{ cnt: number }>>(
+    `SELECT COUNT(*) AS cnt FROM business_items_sale WHERE item_id = $1 AND status = 1`,
+    [itemId]
+  );
+  return Number(rows?.[0]?.cnt ?? 0) > 0;
+};
+
 export interface SaveArticleInput {
   _id?: string;
   business_id: string;
@@ -178,6 +189,7 @@ export interface SaveArticleInput {
   item_category?: string;
   item_subcategory?: string;
   item_barcode?: string;
+  item_image?: string;
   supplier?: string;
   wholesale_content_number?: number;
   wholesale_and_retail?: boolean;
@@ -215,6 +227,7 @@ export const saveArticleWithPriceOfflineFirst = async (
     category: input.item_category?.trim() || '',
     subcategory: input.item_subcategory?.trim() || '',
     barcode: input.item_barcode?.trim() || '',
+    images: input.item_image || '',
     supplier: input.supplier?.trim() || '',
     wholesale_content_number: input.wholesale_content_number || 1,
     item_type: input.wholesale_and_retail === false ? 0 : 1,
@@ -266,7 +279,7 @@ export const saveArticleWithPriceOfflineFirst = async (
         itemPayload.description_item,
         itemPayload.category,
         itemPayload.barcode,
-        '',
+        input.item_image || '',
         input.items_number_stock,
         input.items_number_warehouse,
         input.alert_low_stock,
