@@ -923,11 +923,12 @@ export const EditArticleModal = ({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1 min-w-0">
                   <TextSmallYambi
                     uppercase
                     weight="semibold"
                     text={t('discount_percentage')}
+                    numberLines={1}
                   />
                   <input
                     type="number"
@@ -943,11 +944,12 @@ export const EditArticleModal = ({
                     }}
                   />
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1 min-w-0">
                   <TextSmallYambi
                     uppercase
                     weight="semibold"
                     text={t('discount_start_date')}
+                    numberLines={1}
                   />
                   <DatePicker
                     value={discountStartDate}
@@ -955,11 +957,12 @@ export const EditArticleModal = ({
                     placeholder={t('discount_start_date')}
                   />
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1 min-w-0">
                   <TextSmallYambi
                     uppercase
                     weight="semibold"
                     text={t('discount_end_date')}
+                    numberLines={1}
                   />
                   <DatePicker
                     value={discountEndDate}
