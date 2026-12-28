@@ -10,6 +10,7 @@ import {
   Palette,
   Percent,
   Ruler,
+  Store,
   Trash2,
   X,
 } from 'lucide-react';
@@ -263,6 +264,36 @@ export const EditArticleModal = ({
     [article?.item_image]
   );
 
+  const canPublishToMarketplace = useMemo(() => {
+    const hasImage = existingImageUrls.length + pendingFiles.length > 0;
+    const hasName = itemName.trim().length > 0;
+    const hasSellingPrice =
+      (parseFloat(sellingPrice) || 0) > 0 ||
+      (wholesaleAndRetail && (parseFloat(wholesalePrice) || 0) > 0);
+    const hasItemsInStore = (parseFloat(storeStock) || 0) > 0;
+    const hasCategories =
+      itemCategory.trim() !== '' && itemSubcategory.trim() !== '';
+    return (
+      planInfo.plan.imagesAllowed &&
+      hasImage &&
+      hasName &&
+      hasSellingPrice &&
+      hasItemsInStore &&
+      hasCategories
+    );
+  }, [
+    planInfo.plan.imagesAllowed,
+    existingImageUrls.length,
+    pendingFiles.length,
+    itemName,
+    sellingPrice,
+    wholesaleAndRetail,
+    wholesalePrice,
+    storeStock,
+    itemCategory,
+    itemSubcategory,
+  ]);
+
   const handleSelectPhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -329,7 +360,7 @@ export const EditArticleModal = ({
         discount_end_date: discountEndDate,
         manufacture_date: manufactureDate,
         expiry_date: expiryDate,
-        marketplace_visibility: marketplaceVisible ? 1 : 0,
+        marketplace_visibility: canPublishToMarketplace && marketplaceVisible ? 1 : 0,
         colors: selectedColors,
         sizes: selectedSizes,
       });
@@ -981,25 +1012,16 @@ export const EditArticleModal = ({
                 borderColor: 'var(--yambi-border)',
               }}
             >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <CalendarDays
-                    className="w-4 h-4 shrink-0"
-                    style={{ color: 'var(--yambi-accent)' }}
-                  />
-                  <YambiText
-                    size="normal"
-                    bold
-                    text={`${t('manufacture_date')} & ${t('expiry_date')}`}
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <YambiText size="small" weight="semibold" text={t('marketplace')} />
-                  <Switch
-                    checked={marketplaceVisible}
-                    onCheckedChange={setMarketplaceVisible}
-                  />
-                </div>
+              <div className="flex items-center gap-2">
+                <CalendarDays
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: 'var(--yambi-accent)' }}
+                />
+                <YambiText
+                  size="normal"
+                  bold
+                  text={`${t('manufacture_date')} & ${t('expiry_date')}`}
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1141,6 +1163,49 @@ export const EditArticleModal = ({
                   );
                 })}
               </div>
+            </div>
+
+            {/* 8. Marketplace Box (at the end, enabled only when all requirements + photo + paid plan are met) */}
+            <div
+              className="rounded-2xl border p-4 flex flex-col gap-2.5"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div
+                  className={`flex items-center gap-2 ${
+                    canPublishToMarketplace ? '' : 'opacity-50'
+                  }`}
+                >
+                  <Store
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText
+                    size="normal"
+                    bold
+                    text={t('publish_to_marketplace')}
+                  />
+                </div>
+                <Switch
+                  checked={canPublishToMarketplace && marketplaceVisible}
+                  disabled={!canPublishToMarketplace}
+                  onCheckedChange={(checked) => {
+                    if (canPublishToMarketplace) {
+                      setMarketplaceVisible(checked);
+                    }
+                  }}
+                />
+              </div>
+
+              {!canPublishToMarketplace && (
+                <TextSmallYambi
+                  color="muted"
+                  text={t('publish_to_marketplace_description')}
+                />
+              )}
             </div>
 
             {/* Footer */}
