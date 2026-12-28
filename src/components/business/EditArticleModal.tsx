@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, ChevronDown, ImagePlus, Lock, Package, Trash2, X } from 'lucide-react';
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ImagePlus,
+  Lock,
+  Package,
+  Palette,
+  Percent,
+  Ruler,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   getCurrencyCodeFromLabel,
@@ -894,125 +906,237 @@ export const EditArticleModal = ({
               </div>
             </div>
 
-            {/* 4. Discount & Dates */}
+            {/* 4. Discount Box */}
             <div
-              className="pt-3 border-t grid grid-cols-1 sm:grid-cols-3 gap-3"
-              style={{ borderColor: 'var(--yambi-border)' }}
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
             >
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('discount_percentage')} />
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={discountPct}
-                  onChange={(e) => setDiscountPct(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
-                  style={inputStyle}
+              <div className="flex items-center gap-2">
+                <Percent
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: 'var(--yambi-accent)' }}
                 />
-              </div>
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('discount_start_date')} />
-                <DatePicker
-                  value={discountStartDate}
-                  onChange={setDiscountStartDate}
-                  placeholder={t('discount_start_date')}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('discount_end_date')} />
-                <DatePicker
-                  value={discountEndDate}
-                  onChange={setDiscountEndDate}
-                  placeholder={t('discount_end_date')}
-                />
+                <YambiText size="normal" bold text={t('discount')} />
               </div>
 
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('manufacture_date')} />
-                <DatePicker
-                  value={manufactureDate}
-                  onChange={setManufactureDate}
-                  placeholder={t('manufacture_date')}
-                />
-              </div>
-              <div className="flex flex-col gap-1">
-                <TextSmallYambi uppercase weight="semibold" text={t('expiry_date')} />
-                <DatePicker
-                  value={expiryDate}
-                  onChange={setExpiryDate}
-                  placeholder={t('expiry_date')}
-                />
-              </div>
-              <div className="flex items-end pb-2 justify-between gap-2">
-                <YambiText size="small" weight="semibold" text={t('marketplace')} />
-                <Switch
-                  checked={marketplaceVisible}
-                  onCheckedChange={setMarketplaceVisible}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('discount_percentage')}
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={discountPct}
+                    onChange={(e) => setDiscountPct(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono outline-none"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      borderColor: 'var(--yambi-border)',
+                      color: 'var(--yambi-text)',
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('discount_start_date')}
+                  />
+                  <DatePicker
+                    value={discountStartDate}
+                    onChange={setDiscountStartDate}
+                    placeholder={t('discount_start_date')}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('discount_end_date')}
+                  />
+                  <DatePicker
+                    value={discountEndDate}
+                    onChange={setDiscountEndDate}
+                    placeholder={t('discount_end_date')}
+                  />
+                </div>
               </div>
             </div>
 
-            {/* 5. Colors & Sizes Variants */}
+            {/* 5. Manufacture & Expiry Dates Box */}
             <div
-              className="pt-3 border-t flex flex-col gap-3"
-              style={{ borderColor: 'var(--yambi-border)' }}
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
             >
-              <div className="flex flex-col gap-1.5">
-                <TextSmallYambi uppercase weight="semibold" text={t('colors')} />
-                <div className="flex flex-wrap gap-1.5">
-                  {COLORS_LIST.map((hex) => {
-                    const active = selectedColors.includes(hex);
-                    return (
-                      <button
-                        key={hex}
-                        type="button"
-                        onClick={() => toggleColor(hex)}
-                        title={hex}
-                        className="w-6 h-6 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
-                        style={{
-                          backgroundColor: hex,
-                          borderColor: active
-                            ? 'var(--yambi-btn-bg)'
-                            : 'var(--yambi-border)',
-                        }}
-                      >
-                        {active && (
-                          <Check
-                            className="w-3 h-3"
-                            style={{
-                              color:
-                                hex === '#FFFFFF' || hex === '#FFF59D' || hex === '#E0F7FA'
-                                  ? '#000000'
-                                  : '#FFFFFF',
-                            }}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <CalendarDays
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText
+                    size="normal"
+                    bold
+                    text={`${t('manufacture_date')} & ${t('expiry_date')}`}
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <YambiText size="small" weight="semibold" text={t('marketplace')} />
+                  <Switch
+                    checked={marketplaceVisible}
+                    onCheckedChange={setMarketplaceVisible}
+                  />
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <TextSmallYambi uppercase weight="semibold" text={t('sizes')} />
-                <div className="flex flex-wrap gap-1.5">
-                  {GENERAL_SIZES.map((sz) => {
-                    const active = selectedSizes.includes(sz);
-                    return (
-                      <Button
-                        key={sz}
-                        type="button"
-                        size="sm"
-                        variant={active ? 'default' : 'outline'}
-                        onClick={() => toggleSize(sz)}
-                        className="h-7 px-2.5 text-xs"
-                      >
-                        {sz}
-                      </Button>
-                    );
-                  })}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('manufacture_date')}
+                  />
+                  <DatePicker
+                    value={manufactureDate}
+                    onChange={setManufactureDate}
+                    placeholder={t('manufacture_date')}
+                  />
                 </div>
+                <div className="flex flex-col gap-1">
+                  <TextSmallYambi
+                    uppercase
+                    weight="semibold"
+                    text={t('expiry_date')}
+                  />
+                  <DatePicker
+                    value={expiryDate}
+                    onChange={setExpiryDate}
+                    placeholder={t('expiry_date')}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 6. Colors Box */}
+            <div
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Palette
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText size="normal" bold text={t('colors')} />
+                </div>
+                {selectedColors.length > 0 && (
+                  <span
+                    className="text-xs font-mono px-2 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      color: 'var(--yambi-text-muted)',
+                    }}
+                  >
+                    {selectedColors.length}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {COLORS_LIST.map((hex) => {
+                  const active = selectedColors.includes(hex);
+                  return (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => toggleColor(hex)}
+                      title={hex}
+                      className="w-6 h-6 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+                      style={{
+                        backgroundColor: hex,
+                        borderColor: active
+                          ? 'var(--yambi-btn-bg)'
+                          : 'var(--yambi-border)',
+                      }}
+                    >
+                      {active && (
+                        <Check
+                          className="w-3 h-3"
+                          style={{
+                            color:
+                              hex === '#FFFFFF' ||
+                              hex === '#FFF59D' ||
+                              hex === '#E0F7FA'
+                                ? '#000000'
+                                : '#FFFFFF',
+                          }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 7. Sizes Box */}
+            <div
+              className="rounded-2xl border p-4 flex flex-col gap-3"
+              style={{
+                backgroundColor: 'var(--yambi-bg)',
+                borderColor: 'var(--yambi-border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Ruler
+                    className="w-4 h-4 shrink-0"
+                    style={{ color: 'var(--yambi-accent)' }}
+                  />
+                  <YambiText size="normal" bold text={t('sizes')} />
+                </div>
+                {selectedSizes.length > 0 && (
+                  <span
+                    className="text-xs font-mono px-2 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--yambi-card)',
+                      color: 'var(--yambi-text-muted)',
+                    }}
+                  >
+                    {selectedSizes.length}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {GENERAL_SIZES.map((sz) => {
+                  const active = selectedSizes.includes(sz);
+                  return (
+                    <Button
+                      key={sz}
+                      type="button"
+                      size="sm"
+                      variant={active ? 'default' : 'outline'}
+                      onClick={() => toggleSize(sz)}
+                      className="h-7 px-2.5 text-xs"
+                    >
+                      {sz}
+                    </Button>
+                  );
+                })}
               </div>
             </div>
 
