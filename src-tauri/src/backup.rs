@@ -312,3 +312,164 @@ pub fn export_csv_file(
 
     Ok(dest_str)
 }
+
+/// Minimal standard-library base64 decoder (avoids adding external Cargo crates).
+fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    let mut table = [255u8; 256];
+    for (i, b) in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        .iter()
+        .enumerate()
+    {
+        table[*b as usize] = i as u8;
+    }
+
+    let cleaned: Vec<u8> = input
+        .bytes()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    if cleaned.len() % 4 != 0 {
+        return Err("Invalid base64 length".to_string());
+    }
+
+    let mut out = Vec::with_capacity((cleaned.len() / 4) * 3);
+    for chunk in cleaned.chunks(4) {
+        let a = table[chunk[0] as usize];
+        let b = table[chunk[1] as usize];
+        if a == 255 || b == 255 {
+            return Err("Invalid base64 character".to_string());
+        }
+        out.push((a << 2) | (b >> 4));
+
+        if chunk[2] != b'=' {
+            let c = table[chunk[2] as usize];
+            if c == 255 {
+                return Err("Invalid base64 character".to_string());
+            }
+            out.push((b << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = table[chunk[3] as usize];
+                if d == 255 {
+                    return Err("Invalid base64 character".to_string());
+                }
+                out.push((c << 6) | d);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Saves a base64-encoded binary file (PNG, JPEG, etc.) into the user's Downloads folder
+/// and reveals it in Finder / Explorer.
+#[tauri::command]
+pub fn export_binary_file(
+    app: AppHandle,
+    filename: String,
+    base64_content: String,
+) -> Result<String, String> {
+    let safe_name: String = filename
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_' || *c == '.')
+        .collect();
+    let final_name = if safe_name.is_empty() || safe_name.contains("..") {
+        "yambi-catalog.png".to_string()
+    } else {
+        safe_name
+    };
+
+    let bytes = decode_base64(&base64_content)?;
+
+    let target_dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .or_else(|_| app.path().desktop_dir())
+        .map_err(|e| format!("Failed resolving export directory: {}", e))?;
+
+    fs::create_dir_all(&target_dir)
+        .map_err(|e| format!("Failed creating export directory: {}", e))?;
+
+    let dest = target_dir.join(&final_name);
+    fs::write(&dest, &bytes)
+        .map_err(|e| format!("Failed writing exported file: {}", e))?;
+
+    let dest_str = dest.to_string_lossy().to_string();
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("open")
+            .args(["-R", &dest_str])
+            .spawn();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = std::process::Command::new("explorer")
+            .arg(format!("/select,{}", dest_str))
+            .spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = std::process::Command::new("xdg-open")
+            .arg(target_dir.to_string_lossy().to_string())
+            .spawn();
+    }
+
+    Ok(dest_str)
+}
+
+/// Minimal standard-library base64 encoder.
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((bytes.len() + 2) / 3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = if chunk.len() > 1 { chunk[1] } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] } else { 0 };
+
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(b2 & 0x3f) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+/// Downloads a remote image (http/https) natively outside WebView CORS restrictions
+/// and returns a `data:<mime>;base64,...` URL so HTML-to-PNG/JPEG exports include every photo cleanly.
+#[tauri::command]
+pub fn fetch_remote_image_data_url(url: String) -> Result<String, String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
+        return Err("Unsupported image URL scheme".to_string());
+    }
+
+    let output = std::process::Command::new("curl")
+        .args(["-fsSL", "--max-time", "10", trimmed])
+        .output()
+        .map_err(|e| format!("Failed invoking curl: {}", e))?;
+
+    if !output.status.success() || output.stdout.is_empty() {
+        return Err("Failed fetching remote image".to_string());
+    }
+
+    let bytes = &output.stdout;
+    let mime = if bytes.starts_with(&[0x89, 0x50, 0x4E, 0x47]) {
+        "image/png"
+    } else if bytes.starts_with(b"RIFF") && bytes.len() > 12 && &bytes[8..12] == b"WEBP" {
+        "image/webp"
+    } else if bytes.starts_with(b"GIF8") {
+        "image/gif"
+    } else {
+        "image/jpeg"
+    };
+
+    Ok(format!("data:{};base64,{}", mime, encode_base64(bytes)))
+}

@@ -569,35 +569,16 @@ export const syncAuthPayloadToSqliteAndStore = async ({
     }
     onProgress?.(93);
 
-    // 7. Payments
-    for (const pay of payments) {
-      await db.execute(
-        `INSERT OR REPLACE INTO payments (
-          _id, business_id, sales_point_id, sale_id, reservation_id, amount,
-          currency, payment_method, payment_status, operator_id, notes,
-          uploaded, raw_json, createdAt, updatedAt
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-        [
-          String(pay._id || ''),
-          String(pay.business_id || ''),
-          String(pay.sales_point_id || ''),
-          String(pay.sale_id || ''),
-          String(pay.reservation_id || ''),
-          parseFloat(String(pay.amount ?? 0)) || 0,
-          String(pay.currency ?? '0'),
-          String(pay.payment_method ?? '0'),
-          parseInt(String(pay.payment_status ?? 1), 10) || 1,
-          String(pay.agent_paid || ''),
-          typeof pay.payment_details === 'string'
-            ? pay.payment_details
-            : JSON.stringify(pay.payment_details || {}),
-          1,
-          JSON.stringify(pay),
-          String(pay.createdAt || ''),
-          String(pay.updatedAt || ''),
-        ]
-      );
-    }
+    // 7. Reservations & Payments (with balance reconciliation)
+    const {
+      upsertReservationsInSqlite,
+      upsertPaymentsInSqlite,
+    } = await import('./businessSyncService');
+    const reservations: Record<string, unknown>[] = Array.isArray(data.reservations)
+      ? data.reservations
+      : [];
+    await upsertReservationsInSqlite(reservations);
+    await upsertPaymentsInSqlite(payments);
     await upsertGroupedTransactionsInSqlite(groupedTransactions);
     } catch (err) {
       console.error('[authService] SQLite hydration error:', err);

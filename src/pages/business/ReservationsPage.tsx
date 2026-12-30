@@ -71,6 +71,16 @@ export const ReservationsPage = () => {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const onSyncUpdated = () => {
+      void loadData();
+    };
+    window.addEventListener('yambi:sync-data-updated', onSyncUpdated);
+    return () => {
+      window.removeEventListener('yambi:sync-data-updated', onSyncUpdated);
+    };
+  }, [loadData]);
+
   const selectedArticle = articles.find((a) => a._id === selectedItemId);
 
   const handleCreate = async (e: React.FormEvent) => {

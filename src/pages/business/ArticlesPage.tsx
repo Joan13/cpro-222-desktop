@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  Crown,
+  Lock,
   Package,
   Plus,
   RefreshCw,
@@ -24,7 +26,10 @@ import { YambiBadge, YambiCard } from '../../components/ui/YambiCard';
 import { TextBigYambi, TextSmallYambi } from '../../components/ui/YambiText';
 import { renderCurrency } from '../../config/Constants';
 import { translateItemCategory } from '../../lang/categories';
+import { getBusinessUsersFromSqlite } from '../../db/repositories/businessManagementRepo';
 import { getBusinessesFromSqlite } from '../../db/repositories/businessRepo';
+import { selectUser } from '../../store/reducers/userSlice';
+import { resolveBusinessPermissions } from '../../utils/businessPermissions';
 import {
   getPosArticlesFromSqlite,
   type PosArticleWithPrice,
@@ -38,12 +43,22 @@ import {
   setActiveModule,
 } from '../../store/reducers/appSlice';
 import { selectPersistedApp } from '../../store/reducers/persistedAppSlice';
+import {
+  getBusinessPlanLimits,
+  getUnlockedItemIds,
+} from '../../utils/subscriptionRules';
 
 export const ArticlesPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
+  const user = useAppSelector(selectUser);
   const { connected, text_business_search } = useAppSelector(selectApp);
-  const { activeBusinessId } = useAppSelector(selectPersistedApp);
+  const { activeBusinessId, business_subscriptions } = useAppSelector(selectPersistedApp);
+  const [canEditArticles, setCanEditArticles] = useState(true);
+  const planInfo = useMemo(
+    () => getBusinessPlanLimits(activeBusinessId, business_subscriptions || []),
+    [activeBusinessId, business_subscriptions]
+  );
 
   const [articles, setArticles] = useState<PosArticleWithPrice[]>([]);
   const [selectedArticle, setSelectedArticle] =
@@ -129,6 +144,29 @@ export const ArticlesPage = () => {
   }, [articles]);
 
   const query = (localSearch || text_business_search).trim().toLowerCase();
+
+  useEffect(() => {
+    let active = true;
+    if (!activeBusinessId) return;
+    void Promise.all([
+      getBusinessesFromSqlite(),
+      getBusinessUsersFromSqlite(activeBusinessId),
+    ]).then(([bizList, staff]) => {
+      if (!active) return;
+      const biz = bizList.find((b) => b._id === activeBusinessId);
+      const perms = resolveBusinessPermissions(user, biz, staff);
+      setCanEditArticles(perms.canEditArticles);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeBusinessId, user]);
+
+  const unlockedIds = useMemo(
+    () => getUnlockedItemIds(articles, planInfo.plan.maxArticles),
+    [articles, planInfo.plan.maxArticles]
+  );
+  const atArticleLimit = articles.length >= planInfo.plan.maxArticles;
 
   const filtered = useMemo(() => {
     return articles.filter((a) => {
@@ -225,8 +263,10 @@ export const ArticlesPage = () => {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <YambiBadge tone="default">
-              {filtered.length} {t('articles')}
+            <YambiBadge tone={atArticleLimit ? 'error' : 'default'}>
+              {planInfo.plan.hideArticleLimitVisually
+                ? `${articles.length} ${t('articles')}`
+                : `${articles.length}/${planInfo.plan.maxArticles} ${t('articles')}`}
             </YambiBadge>
             <Button
               type="button"
@@ -238,16 +278,32 @@ export const ArticlesPage = () => {
               {!loading && <RefreshCw className="w-3.5 h-3.5" />}
               <span>{t('refresh')}</span>
             </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={openCreateModal}
-              disabled={!activeBusinessId}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t('add')}</span>
-            </Button>
+            {canEditArticles && (atArticleLimit ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="border-[var(--yambi-error)] text-[var(--yambi-error)]"
+                onClick={() => {
+                  dispatch(setActiveModule('business'));
+                  dispatch(setActiveBusinessSection('subscriptions'));
+                }}
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>{t('upgrade')}</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={openCreateModal}
+                disabled={!activeBusinessId}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('add')}</span>
+              </Button>
+            ))}
             <Button
               type="button"
               size="sm"
@@ -262,6 +318,39 @@ export const ArticlesPage = () => {
           </div>
         </div>
       </YambiCard>
+
+      {atArticleLimit && (
+        <div
+          className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs flex-wrap"
+          style={{
+            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+            borderColor: 'var(--yambi-error)',
+            color: 'var(--yambi-error)',
+          }}
+        >
+          <span className="flex items-center gap-2">
+            <Lock className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {planInfo.plan.hideArticleLimitVisually
+                ? `${t('plan_limit_reached')} (${planInfo.plan.name})`
+                : `${t('plan_limit_reached')} (${planInfo.plan.name}: ${articles.length}/${planInfo.plan.maxArticles})`}
+            </span>
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs border-[var(--yambi-error)] text-[var(--yambi-error)]"
+            onClick={() => {
+              dispatch(setActiveModule('business'));
+              dispatch(setActiveBusinessSection('subscriptions'));
+            }}
+          >
+            <Crown className="w-3 h-3" />
+            <span>{t('upgrade')}</span>
+          </Button>
+        </div>
+      )}
 
       {/* Memoized Catalog Grid */}
       {filtered.length === 0 ? (
@@ -294,20 +383,34 @@ export const ArticlesPage = () => {
         </YambiCard>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filtered.map((article) => (
-            <ArticleCardItem
-              key={article._id}
-              article={article}
-              onSelect={handleSelectArticle}
-            />
-          ))}
+          {filtered.map((article) => {
+            const isLocked = !unlockedIds.has(article._id);
+            return (
+              <div
+                key={article._id}
+                className={`relative ${isLocked ? 'opacity-50 pointer-events-none' : ''}`}
+              >
+                <ArticleCardItem
+                  article={article}
+                  onSelect={handleSelectArticle}
+                />
+                {isLocked && (
+                  <div className="absolute top-2 right-2">
+                    <YambiBadge tone="error">
+                      <Lock className="w-3 h-3" />
+                    </YambiBadge>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
       <ArticleDetailModal
         article={selectedArticle}
         onClose={() => setSelectedArticle(null)}
-        onEdit={openEditModal}
+        onEdit={canEditArticles ? openEditModal : undefined}
         onSell={handleQuickSellFromDetail}
         onDeleted={() => void loadArticles()}
       />

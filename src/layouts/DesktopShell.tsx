@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Building2,
   Check,
   ChevronDown,
   Loader2,
+  Lock,
   LogOut,
   MapPin,
   Moon,
@@ -21,6 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import yambiLogo from '../assets/logo_icon.png';
 import LogoutConfirmModal from '../components/auth/LogoutConfirmModal';
+import DesktopAccessGate from '../components/business/DesktopAccessGate';
 import { Button } from '../components/ui/button';
 import {
   DropdownMenu,
@@ -34,6 +36,7 @@ import { isMacOS, WindowControls } from '../components/ui/WindowControls';
 import { YambiAvatar, YambiBadge } from '../components/ui/YambiCard';
 import { YambiText } from '../components/ui/YambiText';
 import { isTauriRuntime } from '../db/client';
+import { getBusinessUsersFromSqlite } from '../db/repositories/businessManagementRepo';
 import {
   EMPTY_SIDEBAR_COUNTS,
   getBusinessesFromSqlite,
@@ -65,7 +68,13 @@ import {
 import { selectTheme, setTheme } from '../store/reducers/themeSlice';
 import { selectUser } from '../store/reducers/userSlice';
 import { darkTheme, whiteTheme } from '../theme/themes';
-import type { TBusiness, TDesktopModuleId, TSellsPoint } from '../types/types';
+import type { TBusiness, TBusinessUser, TDesktopModuleId, TSellsPoint } from '../types/types';
+import { resolveBusinessPermissions } from '../utils/businessPermissions';
+import {
+  fetchBusinessSubscriptionHistory,
+  getBusinessPlanLimits,
+  getUnlockedSalesPointIds,
+} from '../utils/subscriptionRules';
 
 interface DesktopShellProps {
   children: ReactNode;
@@ -84,11 +93,16 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
     syncPendingCount,
     text_business_search,
   } = useAppSelector(selectApp);
-  const { activeBusinessId, activeSalesPointId, sidebarCollapsed } =
-    useAppSelector(selectPersistedApp);
+  const {
+    activeBusinessId,
+    activeSalesPointId,
+    sidebarCollapsed,
+    business_subscriptions,
+  } = useAppSelector(selectPersistedApp);
 
   const [businesses, setBusinesses] = useState<TBusiness[]>([]);
   const [sellsPoints, setSellsPoints] = useState<TSellsPoint[]>([]);
+  const [staffList, setStaffList] = useState<TBusinessUser[]>([]);
   const [sectionCounts, setSectionCounts] =
     useState<SidebarSectionCounts>(EMPTY_SIDEBAR_COUNTS);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -126,16 +140,21 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
     };
   }, [activeBusinessId, dispatch]);
 
-  // Load sells points for selected business
+  // Load staff list & sells points for selected business
   useEffect(() => {
     let active = true;
     if (!activeBusinessId) {
       setSellsPoints([]);
+      setStaffList([]);
       return;
     }
-    void getSellsPointsFromSqlite(activeBusinessId).then((list) => {
+    void Promise.all([
+      getSellsPointsFromSqlite(activeBusinessId),
+      getBusinessUsersFromSqlite(activeBusinessId),
+    ]).then(([list, users]) => {
       if (!active) return;
       setSellsPoints(list);
+      setStaffList(users);
       if (
         list.length > 0 &&
         (!activeSalesPointId || !list.some((sp) => sp._id === activeSalesPointId))
@@ -149,6 +168,86 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
       active = false;
     };
   }, [activeBusinessId, activeSalesPointId, dispatch]);
+
+  // Refresh live subscription history when active business changes or reconnects
+  useEffect(() => {
+    if (!activeBusinessId || !connected) return;
+    void fetchBusinessSubscriptionHistory(activeBusinessId);
+  }, [activeBusinessId, connected]);
+
+  const activeBusiness = useMemo(
+    () => businesses.find((b) => b._id === activeBusinessId) || null,
+    [businesses, activeBusinessId]
+  );
+
+  const permissions = useMemo(
+    () => resolveBusinessPermissions(user, activeBusiness, staffList),
+    [user, activeBusiness, staffList]
+  );
+
+  const planLimits = useMemo(
+    () => getBusinessPlanLimits(activeBusinessId, business_subscriptions || []),
+    [activeBusinessId, business_subscriptions]
+  );
+
+  const businessNeedsDesktopUpgrade =
+    Boolean(activeBusinessId) && !planLimits.hasDesktopAccess;
+
+  const isAlwaysAllowedSection =
+    activeModule === 'settings' ||
+    (activeModule === 'business' &&
+      (activeBusinessSection === 'subscriptions' ||
+        activeBusinessSection === 'businesses'));
+
+  const isDesktopLocked = businessNeedsDesktopUpgrade && !isAlwaysAllowedSection;
+
+  const accessibleSellsPoints = useMemo(() => {
+    const unlockedIds = getUnlockedSalesPointIds(
+      sellsPoints,
+      planLimits.plan.maxPointsOfSale
+    );
+    const unlocked = sellsPoints.filter((sp) => unlockedIds.has(sp._id));
+    if (!permissions.canSwitchSalesPoint && permissions.assignedSalesPointId) {
+      return unlocked.filter((sp) => sp._id === permissions.assignedSalesPointId);
+    }
+    return unlocked;
+  }, [
+    sellsPoints,
+    planLimits.plan.maxPointsOfSale,
+    permissions.canSwitchSalesPoint,
+    permissions.assignedSalesPointId,
+  ]);
+
+  const visibleBusinessSections = useMemo(
+    () => BUSINESS_SECTIONS.filter((sec) => permissions.canViewSection(sec.id)),
+    [permissions]
+  );
+
+  // Enforce assigned POS for managers/cashiers & redirect away from forbidden sections
+  useEffect(() => {
+    if (
+      !permissions.canSwitchSalesPoint &&
+      permissions.assignedSalesPointId &&
+      activeSalesPointId !== permissions.assignedSalesPointId
+    ) {
+      dispatch(setActiveSalesPointId(permissions.assignedSalesPointId));
+    }
+  }, [
+    permissions.canSwitchSalesPoint,
+    permissions.assignedSalesPointId,
+    activeSalesPointId,
+    dispatch,
+  ]);
+
+  useEffect(() => {
+    if (
+      activeModule === 'business' &&
+      !permissions.isRevoked &&
+      !permissions.canViewSection(activeBusinessSection as BusinessSectionId)
+    ) {
+      dispatch(setActiveBusinessSection('pos'));
+    }
+  }, [activeModule, activeBusinessSection, permissions, dispatch]);
 
   // Global desktop keyboard shortcuts (Cmd/Ctrl+K, F1, F2, Esc)
   useEffect(() => {
@@ -606,6 +705,10 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                           ) : (
                             businesses.map((biz) => {
                               const isSelected = biz._id === activeBusinessId;
+                              const bizHasDesktop = getBusinessPlanLimits(
+                                biz._id,
+                                business_subscriptions || []
+                              ).hasDesktopAccess;
                               return (
                                 <DropdownMenuItem
                                   key={biz._id}
@@ -618,12 +721,20 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                                     text={biz.business_name}
                                     numberLines={1}
                                   />
-                                  {isSelected && (
-                                    <Check
-                                      className="w-4 h-4 shrink-0"
-                                      style={{ color: 'var(--yambi-btn-bg)' }}
-                                    />
-                                  )}
+                                  <span className="flex items-center gap-1.5 shrink-0">
+                                    {!bizHasDesktop && (
+                                      <Lock
+                                        className="w-3.5 h-3.5 opacity-60"
+                                        style={{ color: 'var(--yambi-gray)' }}
+                                      />
+                                    )}
+                                    {isSelected && (
+                                      <Check
+                                        className="w-4 h-4 shrink-0"
+                                        style={{ color: 'var(--yambi-btn-bg)' }}
+                                      />
+                                    )}
+                                  </span>
                                 </DropdownMenuItem>
                               );
                             })
@@ -632,7 +743,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                       </DropdownMenu>
                     </div>
 
-                    {sellsPoints.length > 0 && (
+                    {accessibleSellsPoints.length > 0 && (
                       <div className="flex flex-col gap-1">
                         <div className="px-1 flex items-center gap-1.5">
                           <MapPin
@@ -653,13 +764,17 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                               type="button"
                               variant="outline"
                               size="sm"
+                              disabled={
+                                !permissions.canSwitchSalesPoint &&
+                                accessibleSellsPoints.length <= 1
+                              }
                               className="w-full justify-between h-9 px-3"
                             >
                               <YambiText
                                 size="small"
                                 weight="medium"
                                 text={
-                                  sellsPoints.find(
+                                  accessibleSellsPoints.find(
                                     (sp) => sp._id === activeSalesPointId
                                   )?.sells_point_name || t('sales_point')
                                 }
@@ -674,7 +789,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                           <DropdownMenuContent align="start" className="w-56 max-h-72 overflow-y-auto">
                             <DropdownMenuLabel>{t('sells_points')}</DropdownMenuLabel>
                             <DropdownMenuSeparator />
-                            {sellsPoints.map((sp) => {
+                            {accessibleSellsPoints.map((sp) => {
                               const isSelected = sp._id === activeSalesPointId;
                               return (
                                 <DropdownMenuItem
@@ -715,7 +830,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                       className="px-2.5 pb-1"
                       text={t('business_services')}
                     />
-                    {BUSINESS_SECTIONS.map((sec) => {
+                    {visibleBusinessSections.map((sec) => {
                       const Icon = sec.icon;
                       const isSelected =
                         activeModule === 'business' &&
@@ -730,12 +845,18 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                         businesses: sectionCounts.businesses,
                       };
                       const countVal = countMap[sec.id];
+                      const isSectionLocked =
+                        businessNeedsDesktopUpgrade &&
+                        sec.id !== 'subscriptions' &&
+                        sec.id !== 'businesses';
                       return (
                         <button
                           key={sec.id}
                           type="button"
                           onClick={() => handleSelectBusinessSection(sec.id)}
-                          className="relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer"
+                          className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                            isSectionLocked && !isSelected ? 'opacity-65' : ''
+                          }`}
                           style={{
                             color: isSelected
                               ? 'var(--yambi-btn-fg)'
@@ -765,36 +886,49 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                             />
                           </span>
                           <span className="relative z-10 flex items-center gap-1.5 shrink-0">
-                            {countVal !== undefined && countVal > 0 && (
-                              <span
-                                className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono font-semibold flex items-center justify-center"
+                            {isSectionLocked ? (
+                              <Lock
+                                className="w-3.5 h-3.5 opacity-75"
                                 style={{
-                                  backgroundColor: isSelected
-                                    ? 'rgba(255,255,255,0.22)'
-                                    : sec.id === 'inventory'
-                                      ? 'rgba(245, 158, 11, 0.16)'
-                                      : 'var(--yambi-like-border)',
                                   color: isSelected
                                     ? 'var(--yambi-btn-fg)'
-                                    : sec.id === 'inventory'
-                                      ? '#d97706'
-                                      : 'var(--yambi-gray)',
+                                    : 'var(--yambi-gray)',
                                 }}
-                              >
-                                {countVal > 999 ? '999+' : countVal}
-                              </span>
-                            )}
-                            {sec.shortcut && (
-                              <span
-                                className="text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
-                                style={{
-                                  backgroundColor: isSelected
-                                    ? 'rgba(255,255,255,0.2)'
-                                    : 'var(--yambi-like-border)',
-                                }}
-                              >
-                                {sec.shortcut}
-                              </span>
+                              />
+                            ) : (
+                              <>
+                                {countVal !== undefined && countVal > 0 && (
+                                  <span
+                                    className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono font-semibold flex items-center justify-center"
+                                    style={{
+                                      backgroundColor: isSelected
+                                        ? 'rgba(255,255,255,0.22)'
+                                        : sec.id === 'inventory'
+                                          ? 'rgba(245, 158, 11, 0.16)'
+                                          : 'var(--yambi-like-border)',
+                                      color: isSelected
+                                        ? 'var(--yambi-btn-fg)'
+                                        : sec.id === 'inventory'
+                                          ? '#d97706'
+                                          : 'var(--yambi-gray)',
+                                    }}
+                                  >
+                                    {countVal > 999 ? '999+' : countVal}
+                                  </span>
+                                )}
+                                {sec.shortcut && (
+                                  <span
+                                    className="text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
+                                    style={{
+                                      backgroundColor: isSelected
+                                        ? 'rgba(255,255,255,0.2)'
+                                        : 'var(--yambi-like-border)',
+                                    }}
+                                  >
+                                    {sec.shortcut}
+                                  </span>
+                                )}
+                              </>
                             )}
                           </span>
                         </button>
@@ -876,7 +1010,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
               {connected ? t('online') : t('waiting_for_network')}
             </YambiBadge>
 
-            {activeModule !== 'settings' && (
+            {activeModule !== 'settings' && !businessNeedsDesktopUpgrade && (
               <Button
                 size="sm"
                 onClick={() => handleSelectBusinessSection('pos')}
@@ -901,7 +1035,28 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
               transition={{ duration: 0.18, ease: 'easeOut' }}
               className="w-full max-w-7xl mx-auto"
             >
-              {children}
+              {permissions.isRevoked && activeModule !== 'settings' ? (
+                <div
+                  className="rounded-2xl border p-10 flex flex-col items-center justify-center text-center gap-3 max-w-md mx-auto mt-16"
+                  style={{
+                    backgroundColor: 'var(--yambi-card)',
+                    borderColor: 'var(--yambi-error)',
+                  }}
+                >
+                  <Lock className="w-10 h-10" style={{ color: 'var(--yambi-error)' }} />
+                  <YambiText size="big" bold color="error" text={t('access_revoked')} />
+                </div>
+              ) : isDesktopLocked && activeBusinessId ? (
+                <DesktopAccessGate
+                  businessId={activeBusinessId}
+                  businessName={activeBusiness?.business_name}
+                  planInfo={planLimits}
+                  onViewSubscriptions={() => handleSelectBusinessSection('subscriptions')}
+                  onSwitchBusiness={() => handleSelectBusinessSection('businesses')}
+                />
+              ) : (
+                children
+              )}
             </motion.div>
           </AnimatePresence>
         </main>

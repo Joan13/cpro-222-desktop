@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Building2, ChevronDown, MapPin, Plus, RefreshCw, X } from 'lucide-react';
+import { Building2, ChevronDown, Crown, ImagePlus, Lock, MapPin, Plus, RefreshCw, Share2, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import BusinessSubscribersModal from '../../components/business/BusinessSubscribersModal';
+import ShareBusinessModal from '../../components/business/ShareBusinessModal';
 import { BusinessRowCard } from '../../components/lists';
 import { Button } from '../../components/ui/button';
 import {
@@ -16,7 +18,8 @@ import {
   TextSmallYambi,
   YambiText,
 } from '../../components/ui/YambiText';
-import { GLOBAL_CURRENCIES, renderCurrency } from '../../config/Constants';
+import { GLOBAL_CURRENCIES, renderCurrency, resolveBusinessLogoUrl } from '../../config/Constants';
+import { uploadBusinessLogo } from '../../services/mediaUploadService';
 import {
   saveBusinessOfflineFirst,
   saveSellsPointOfflineFirst,
@@ -27,10 +30,18 @@ import {
 } from '../../db/repositories/businessRepo';
 import { useAppDispatch, useAppSelector } from '../../store/app/hooks';
 import {
+  setActiveBusinessSection,
+  setActiveModule,
+} from '../../store/reducers/appSlice';
+import {
   selectPersistedApp,
   setActiveBusinessId,
   setActiveSalesPointId,
 } from '../../store/reducers/persistedAppSlice';
+import {
+  getBusinessPlanLimits,
+  getUnlockedSalesPointIds,
+} from '../../utils/subscriptionRules';
 import { selectUser } from '../../store/reducers/userSlice';
 import type { TBusiness, TSellsPoint } from '../../types/types';
 
@@ -38,8 +49,12 @@ export const BusinessesPage = () => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const user = useAppSelector(selectUser);
-  const { activeBusinessId, activeSalesPointId } =
+  const { activeBusinessId, activeSalesPointId, business_subscriptions } =
     useAppSelector(selectPersistedApp);
+  const planInfo = getBusinessPlanLimits(
+    activeBusinessId,
+    business_subscriptions || []
+  );
 
   const [businesses, setBusinesses] = useState<TBusiness[]>([]);
   const [spCounts, setSpCounts] = useState<Record<string, number>>({});
@@ -53,6 +68,9 @@ export const BusinessesPage = () => {
   const [bizAddress, setBizAddress] = useState('');
   const [bizType, setBizType] = useState('');
   const [bizCurrency, setBizCurrency] = useState<number>(2);
+  const [bizLogoFile, setBizLogoFile] = useState<File | null>(null);
+  const [bizLogoPreview, setBizLogoPreview] = useState<string>('');
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [savingBiz, setSavingBiz] = useState(false);
 
   // Sells point modal state
@@ -60,6 +78,10 @@ export const BusinessesPage = () => {
   const [spName, setSpName] = useState('');
   const [spAddress, setSpAddress] = useState('');
   const [savingSp, setSavingSp] = useState(false);
+
+  // Share QR & Subscribers modals
+  const [shareOpen, setShareOpen] = useState(false);
+  const [subscribersOpen, setSubscribersOpen] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -91,6 +113,8 @@ export const BusinessesPage = () => {
     setBizAddress('');
     setBizType('');
     setBizCurrency(2);
+    setBizLogoFile(null);
+    setBizLogoPreview('');
     setBizModalOpen(true);
   };
 
@@ -107,6 +131,8 @@ export const BusinessesPage = () => {
     setBizAddress(b.business_address || '');
     setBizType(b.business_type || '');
     setBizCurrency(Number(b.business_currency) || 2);
+    setBizLogoFile(null);
+    setBizLogoPreview(resolveBusinessLogoUrl(b.business_logo || ''));
     setBizModalOpen(true);
   }, []);
 
@@ -123,6 +149,13 @@ export const BusinessesPage = () => {
         business_currency: String(bizCurrency),
         ownerPhone: user.phone_number,
       });
+      if (bizLogoFile) {
+        await uploadBusinessLogo({
+          businessId: saved._id,
+          existingLogo: editingBiz?.business_logo || '',
+          file: bizLogoFile,
+        });
+      }
       dispatch(setActiveBusinessId(saved._id));
       setBizModalOpen(false);
       await loadAll();
@@ -161,7 +194,29 @@ export const BusinessesPage = () => {
           <TextBigYambi bold text={t('businesses')} />
           <YambiBadge tone="default">{businesses.length}</YambiBadge>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {activeBusinessId && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSubscribersOpen(true)}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>{t('subscribers')}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>{t('share')}</span>
+              </Button>
+            </>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -200,52 +255,94 @@ export const BusinessesPage = () => {
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4" style={{ color: 'var(--yambi-accent)' }} />
               <TextBigYambi bold text={t('sells_points')} />
-              <YambiBadge tone="default">{activeSellsPoints.length}</YambiBadge>
+              <YambiBadge
+                tone={
+                  activeSellsPoints.length >= planInfo.plan.maxPointsOfSale
+                    ? 'error'
+                    : 'default'
+                }
+              >
+                {activeSellsPoints.length}/{planInfo.plan.maxPointsOfSale}
+              </YambiBadge>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSpModalOpen(true)}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{t('add')}</span>
-            </Button>
+            {activeSellsPoints.length >= planInfo.plan.maxPointsOfSale ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="border-[var(--yambi-error)] text-[var(--yambi-error)]"
+                onClick={() => {
+                  dispatch(setActiveModule('business'));
+                  dispatch(setActiveBusinessSection('subscriptions'));
+                }}
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>{t('upgrade')}</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSpModalOpen(true)}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{t('add')}</span>
+              </Button>
+            )}
           </div>
 
           {activeSellsPoints.length === 0 ? (
             <TextSmallYambi text={t('sells_points')} />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {activeSellsPoints.map((sp) => {
-                const selected = sp._id === activeSalesPointId;
-                return (
-                  <YambiCard
-                    key={sp._id}
-                    padding="sm"
-                    interactive
-                    onClick={() => dispatch(setActiveSalesPointId(sp._id))}
-                    style={{
-                      borderColor: selected
-                        ? 'var(--yambi-btn-bg)'
-                        : 'var(--yambi-border)',
-                    }}
-                  >
-                    <YambiText
-                      size="normal"
-                      bold
-                      text={sp.sells_point_name}
-                      numberLines={1}
-                    />
-                    {sp.sells_point_address && (
-                      <TextSmallYambi
-                        text={sp.sells_point_address}
-                        numberLines={1}
-                      />
-                    )}
-                  </YambiCard>
+              {(() => {
+                const unlockedSpIds = getUnlockedSalesPointIds(
+                  activeSellsPoints,
+                  planInfo.plan.maxPointsOfSale
                 );
-              })}
+                return activeSellsPoints.map((sp) => {
+                  const selected = sp._id === activeSalesPointId;
+                  const isLocked = !unlockedSpIds.has(sp._id);
+                  return (
+                    <YambiCard
+                      key={sp._id}
+                      padding="sm"
+                      interactive={!isLocked}
+                      onClick={() => {
+                        if (!isLocked) dispatch(setActiveSalesPointId(sp._id));
+                      }}
+                      className={isLocked ? 'opacity-55 cursor-not-allowed' : ''}
+                      style={{
+                        borderColor: selected
+                          ? 'var(--yambi-btn-bg)'
+                          : 'var(--yambi-border)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <YambiText
+                          size="normal"
+                          bold
+                          text={sp.sells_point_name}
+                          numberLines={1}
+                        />
+                        {isLocked && (
+                          <Lock
+                            className="w-3.5 h-3.5 shrink-0"
+                            style={{ color: 'var(--yambi-error)' }}
+                          />
+                        )}
+                      </div>
+                      {sp.sells_point_address && (
+                        <TextSmallYambi
+                          text={sp.sells_point_address}
+                          numberLines={1}
+                        />
+                      )}
+                    </YambiCard>
+                  );
+                });
+              })()}
             </div>
           )}
         </YambiCard>
@@ -289,6 +386,52 @@ export const BusinessesPage = () => {
               </div>
 
               <div className="flex flex-col gap-3">
+                {/* Business Logo Upload */}
+                <div className="flex items-center gap-3">
+                  <div
+                    className="w-14 h-14 rounded-2xl border overflow-hidden flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: 'var(--yambi-bg)',
+                      borderColor: 'var(--yambi-border)',
+                    }}
+                  >
+                    {bizLogoPreview ? (
+                      <img
+                        src={bizLogoPreview}
+                        alt=""
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Building2
+                        className="w-6 h-6"
+                        style={{ color: 'var(--yambi-gray)' }}
+                      />
+                    )}
+                  </div>
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      e.target.value = '';
+                      if (!file) return;
+                      setBizLogoFile(file);
+                      setBizLogoPreview(URL.createObjectURL(file));
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    <span>{t('upload_photo')}</span>
+                  </Button>
+                </div>
+
                 <div className="flex flex-col gap-1">
                   <TextSmallYambi uppercase weight="semibold" text={t('business_name')} />
                   <input
@@ -463,6 +606,32 @@ export const BusinessesPage = () => {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Business Share QR Modal */}
+      {activeBusinessId && (
+        <ShareBusinessModal
+          open={shareOpen}
+          shareKind="business"
+          targetId={activeBusinessId}
+          title={
+            businesses.find((b) => b._id === activeBusinessId)?.business_name ||
+            t('business')
+          }
+          subtitle={
+            businesses.find((b) => b._id === activeBusinessId)?.business_address
+          }
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
+      {/* Business Subscribers Modal */}
+      <BusinessSubscribersModal
+        open={subscribersOpen}
+        businessId={activeBusinessId}
+        businessName={
+          businesses.find((b) => b._id === activeBusinessId)?.business_name
+        }
+        onClose={() => setSubscribersOpen(false)}
+      />
     </div>
   );
 };

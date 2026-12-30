@@ -108,6 +108,27 @@ export const SalesHistoryPage = () => {
     void loadSales();
   }, [loadSales]);
 
+  useEffect(() => {
+    const onSyncUpdated = () => {
+      void (async () => {
+        const [localSales, localGrouped] = await Promise.all([
+          getSalesHistoryFromSqlite(activeBusinessId, activeSalesPointId),
+          getGroupedTransactionsFromSqlite(activeBusinessId, activeSalesPointId),
+        ]);
+        const localPayments = await getPaymentsBySaleIdsFromSqlite(
+          localSales.map((s) => s._id)
+        );
+        setSales(localSales);
+        setGroupedReceipts(localGrouped);
+        setPaymentsBySaleId(localPayments);
+      })();
+    };
+    window.addEventListener('yambi:sync-data-updated', onSyncUpdated);
+    return () => {
+      window.removeEventListener('yambi:sync-data-updated', onSyncUpdated);
+    };
+  }, [activeBusinessId, activeSalesPointId]);
+
   // Compute exact payment status ('paid' | 'partial' | 'debt') per sale:
   // - Fully paid (sale or its parent receipt) -> 'paid' (no badge)
   // - Single-transaction receipt (or standalone sale) with 0 paid -> 'debt'

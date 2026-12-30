@@ -9,6 +9,7 @@ import { BUSINESS_SECTIONS } from './modules/registry';
 import SignInPage from './pages/auth/SignInPage';
 import ArticlesPage from './pages/business/ArticlesPage';
 import BusinessesPage from './pages/business/BusinessesPage';
+import CatalogsPage from './pages/business/CatalogsPage';
 import ExpensesPage from './pages/business/ExpensesPage';
 import InventoryMovementsPage from './pages/business/InventoryMovementsPage';
 import PosCheckoutPage from './pages/business/PosCheckoutPage';
@@ -16,6 +17,7 @@ import ReportsPage from './pages/business/ReportsPage';
 import ReservationsPage from './pages/business/ReservationsPage';
 import SalesHistoryPage from './pages/business/SalesHistoryPage';
 import StaffPage from './pages/business/StaffPage';
+import SubscriptionsPage from './pages/business/SubscriptionsPage';
 import HomeDashboardPage from './pages/home/HomeDashboardPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import { useAppDispatch, useAppSelector } from './store/app/hooks';
@@ -93,10 +95,14 @@ const MainWorkspace = () => {
           return <InventoryMovementsPage />;
         case 'expenses':
           return <ExpensesPage />;
+        case 'catalogs':
+          return <CatalogsPage />;
         case 'staff':
           return <StaffPage />;
         case 'reports':
           return <ReportsPage />;
+        case 'subscriptions':
+          return <SubscriptionsPage />;
         case 'businesses':
           return <BusinessesPage />;
         default:

@@ -181,7 +181,7 @@ export const SignInPage = () => {
           setExistingUser(null);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // Dispatch SMS OTP
     void sendSmsOtpCode(targetFullPhone, generated, t('verification_code'));
@@ -691,11 +691,11 @@ export const SignInPage = () => {
                       backgroundColor: 'var(--yambi-bg)',
                       borderColor:
                         usernameStatus === 'taken' ||
-                        usernameStatus === 'invalid'
+                          usernameStatus === 'invalid'
                           ? 'var(--yambi-error)'
                           : usernameStatus === 'available'
-                          ? 'var(--yambi-success)'
-                          : 'var(--yambi-border)',
+                            ? 'var(--yambi-success)'
+                            : 'var(--yambi-border)',
                       color: 'var(--yambi-text)',
                     }}
                   />
