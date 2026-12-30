@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Crown,
   Image as ImageIcon,
+  Monitor,
   Package,
   RefreshCw,
   Store,
@@ -166,26 +167,31 @@ export const SubscriptionsPage = () => {
                 className="font-mono font-bold"
                 style={{
                   color:
+                    !resolved.plan.hideArticleLimitVisually &&
                     articlesCount >= resolved.plan.maxArticles
                       ? 'var(--yambi-error)'
                       : 'var(--yambi-text)',
                 }}
               >
-                {articlesCount} / {resolved.plan.maxArticles}
+                {resolved.plan.hideArticleLimitVisually
+                  ? `${articlesCount}`
+                  : `${articlesCount} / ${resolved.plan.maxArticles}`}
               </span>
             </div>
-            <div className="h-2 rounded-full overflow-hidden bg-black/10 dark:bg-white/10">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${articlePct}%`,
-                  backgroundColor:
-                    articlesCount >= resolved.plan.maxArticles
-                      ? 'var(--yambi-error)'
-                      : 'var(--yambi-accent)',
-                }}
-              />
-            </div>
+            {!resolved.plan.hideArticleLimitVisually && (
+              <div className="h-2 rounded-full overflow-hidden bg-black/10 dark:bg-white/10">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${articlePct}%`,
+                    backgroundColor:
+                      articlesCount >= resolved.plan.maxArticles
+                        ? 'var(--yambi-error)'
+                        : 'var(--yambi-accent)',
+                  }}
+                />
+              </div>
+            )}
           </div>
 
           <div
@@ -251,8 +257,8 @@ export const SubscriptionsPage = () => {
         </div>
       </YambiCard>
 
-      {/* 4 Plans Comparison Grid (Exact match with Yambi Mobile BusinessSubscriptionPlans) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {/* 5 Plans Comparison Grid (Free, Basic, Premium X, Ultimate, Ultimate Plus Desktop) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {SUBSCRIPTION_PLANS.map((plan) => {
           const isCurrent = resolved.plan.id === plan.id;
           return (
@@ -260,22 +266,29 @@ export const SubscriptionsPage = () => {
               key={plan.id}
               className="flex flex-col justify-between gap-4 relative"
               style={{
-                borderColor: plan.mostValuable
-                  ? 'var(--yambi-accent)'
-                  : isCurrent
+                borderColor: isCurrent
                   ? 'var(--yambi-success)'
+                  : plan.desktopAllowed || plan.mostValuable
+                  ? 'var(--yambi-accent)'
                   : 'var(--yambi-border)',
-                borderWidth: plan.mostValuable || isCurrent ? 2 : 1,
+                borderWidth: plan.desktopAllowed || plan.mostValuable || isCurrent ? 2 : 1,
                 opacity: plan.id === 0 && !isCurrent ? 0.72 : 1,
               }}
             >
               <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <TextBigYambi bold text={plan.name} />
-                  {plan.mostValuable ? (
-                    <YambiBadge tone="primary">{t('most_valuable_badge')}</YambiBadge>
-                  ) : isCurrent ? (
+                  {isCurrent ? (
                     <YambiBadge tone="success">{t('active')}</YambiBadge>
+                  ) : plan.desktopAllowed ? (
+                    <YambiBadge tone="primary">
+                      <span className="inline-flex items-center gap-1">
+                        <Monitor className="w-3 h-3" />
+                        {t('desktop_badge')}
+                      </span>
+                    </YambiBadge>
+                  ) : plan.mostValuable ? (
+                    <YambiBadge tone="primary">{t('most_valuable_badge')}</YambiBadge>
                   ) : null}
                 </div>
 
@@ -294,10 +307,30 @@ export const SubscriptionsPage = () => {
                   )}
                 </div>
 
+                {plan.includesUltimate && (
+                  <TextSmallYambi
+                    text={t('includes_ultimate_plus_desktop')}
+                    color="high"
+                  />
+                )}
+
                 <div
                   className="pt-3 border-t flex flex-col gap-2.5 text-sm"
                   style={{ borderColor: 'var(--yambi-border)' }}
                 >
+                  {plan.desktopAllowed && (
+                    <div className="flex items-center gap-2">
+                      <Monitor
+                        className="w-4 h-4 shrink-0"
+                        style={{ color: 'var(--yambi-accent)' }}
+                      />
+                      <YambiText
+                        size="small"
+                        weight="semibold"
+                        text={t('desktop_multi_post_support')}
+                      />
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     {plan.id === 0 ? (
                       <XCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--yambi-gray)' }} />
@@ -330,20 +363,22 @@ export const SubscriptionsPage = () => {
                       }
                     />
                   </div>
-                  <div className="flex items-center gap-2">
-                    {plan.id === 0 ? (
-                      <XCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--yambi-gray)' }} />
-                    ) : (
-                      <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--yambi-accent)' }} />
-                    )}
-                    <YambiText
-                      size="small"
-                      color={plan.id === 0 ? 'gray' : 'default'}
-                      text={t('max_articles')
-                        .replace('{count}', String(plan.maxArticles))
-                        .replace('{plural}', plan.maxArticles > 1 ? 's' : '')}
-                    />
-                  </div>
+                  {!plan.hideArticleLimitVisually && (
+                    <div className="flex items-center gap-2">
+                      {plan.id === 0 ? (
+                        <XCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--yambi-gray)' }} />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--yambi-accent)' }} />
+                      )}
+                      <YambiText
+                        size="small"
+                        color={plan.id === 0 ? 'gray' : 'default'}
+                        text={t('max_articles')
+                          .replace('{count}', String(plan.maxArticles))
+                          .replace('{plural}', plan.maxArticles > 1 ? 's' : '')}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </YambiCard>

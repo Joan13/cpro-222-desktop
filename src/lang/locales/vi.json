@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "Bạn có thực sự muốn xóa danh mục này không? Các mặt hàng tồn kho của bạn sẽ không bị xóa.",
   "export_pdf": "Xuất / In PDF",
   "catalog_style_label": "Phong cách",
-  "catalog_export_photo_error": "Không thể xuất hình ảnh danh mục. Vui lòng thử lại."
+  "catalog_export_photo_error": "Không thể xuất hình ảnh danh mục. Vui lòng thử lại.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

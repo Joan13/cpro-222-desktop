@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "क्या आप वाकई इस कैटलॉग को हटाना चाहते हैं? आपकी इन्वेंट्री के आइटम हटाए नहीं जाएंगे।",
   "export_pdf": "PDF निर्यात / प्रिंट",
   "catalog_style_label": "स्टाइल",
-  "catalog_export_photo_error": "कैटलॉग छवि निर्यात नहीं की जा सकी। कृपया पुनः प्रयास करें।"
+  "catalog_export_photo_error": "कैटलॉग छवि निर्यात नहीं की जा सकी। कृपया पुनः प्रयास करें।",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

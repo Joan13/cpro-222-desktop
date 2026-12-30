@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "இந்த பட்டியலை நிச்சயமாக நீக்க விரும்புகிறீர்களா? உங்கள் சரக்குப் பொருட்கள் நீக்கப்படாது.",
   "export_pdf": "PDF ஏற்றுமதி / அச்சிடு",
   "catalog_style_label": "பாணி",
-  "catalog_export_photo_error": "பட்டியல் படத்தை ஏற்றுமதி செய்ய முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+  "catalog_export_photo_error": "பட்டியல் படத்தை ஏற்றுமதி செய்ய முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

@@ -12,6 +12,12 @@ export interface SubscriptionPlanDefinition {
   imagesAllowed: boolean;
   maxImagesPerArticle: number;
   mostValuable?: boolean;
+  /** Plan unlocks Yambi Desktop usage & multi-station support for a business. */
+  desktopAllowed?: boolean;
+  /** Includes Ultimate features plus desktop multi-station support. */
+  includesUltimate?: boolean;
+  /** Hide article limit visually in UI while keeping `maxArticles` enforced in the background. */
+  hideArticleLimitVisually?: boolean;
 }
 
 /**
@@ -55,6 +61,18 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlanDefinition[] = [
     imagesAllowed: true,
     maxImagesPerArticle: 5,
   },
+  {
+    id: 4,
+    name: 'Ultimate Plus',
+    priceMonthly: 50,
+    maxPointsOfSale: 10,
+    maxArticles: 3000,
+    imagesAllowed: true,
+    maxImagesPerArticle: 5,
+    desktopAllowed: true,
+    includesUltimate: true,
+    hideArticleLimitVisually: true,
+  },
 ];
 
 export const getPlanDefinition = (planId: number): SubscriptionPlanDefinition => {
@@ -66,6 +84,8 @@ export interface ResolvedBusinessPlan {
   activeSubscription: TBusinessSubscription | null;
   latestSubscription: TBusinessSubscription | null;
   isPaidActive: boolean;
+  /** True only when the business has an active paid plan with Desktop support (Ultimate Plus). */
+  hasDesktopAccess: boolean;
   isExpired: boolean;
   daysRemaining: number;
   endDateIso: string;
@@ -88,6 +108,7 @@ export const getBusinessPlanLimits = (
       activeSubscription: null,
       latestSubscription: null,
       isPaidActive: false,
+      hasDesktopAccess: false,
       isExpired: false,
       daysRemaining: 0,
       endDateIso: '',
@@ -124,11 +145,13 @@ export const getBusinessPlanLimits = (
       ? 0
       : Math.max(0, Math.ceil((endMs - now) / (1000 * 60 * 60 * 24)));
 
+    const isPaidActive = plan.id > 0;
     return {
       plan,
       activeSubscription: activeSub,
       latestSubscription: activeSub,
-      isPaidActive: plan.id > 0,
+      isPaidActive,
+      hasDesktopAccess: isPaidActive && Boolean(plan.desktopAllowed),
       isExpired: false,
       daysRemaining,
       endDateIso: endStr,
@@ -147,6 +170,7 @@ export const getBusinessPlanLimits = (
     activeSubscription: null,
     latestSubscription: latestPaidSub,
     isPaidActive: false,
+    hasDesktopAccess: false,
     isExpired: hadExpiredPaid,
     daysRemaining: 0,
     endDateIso: latestPaidSub?.subscription_end_date || '',

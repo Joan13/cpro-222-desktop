@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "이 카탈로그를 정말 삭제하시겠습니까? 재고 항목은 삭제되지 않습니다.",
   "export_pdf": "PDF 내보내기 / 인쇄",
   "catalog_style_label": "스타일",
-  "catalog_export_photo_error": "카탈로그 이미지를 내보낼 수 없습니다. 다시 시도해 주세요."
+  "catalog_export_photo_error": "카탈로그 이미지를 내보낼 수 없습니다. 다시 시도해 주세요.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

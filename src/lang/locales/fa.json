@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "آیا واقعاً می‌خواهید این کاتالوگ را حذف کنید؟ اقلام موجودی شما حذف نخواهند شد.",
   "export_pdf": "خروجی / چاپ PDF",
   "catalog_style_label": "سبک",
-  "catalog_export_photo_error": "امکان خروجی گرفتن از تصویر کاتالوگ وجود نداشت. لطفاً دوباره تلاش کنید."
+  "catalog_export_photo_error": "امکان خروجی گرفتن از تصویر کاتالوگ وجود نداشت. لطفاً دوباره تلاش کنید.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

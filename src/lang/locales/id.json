@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "Apakah Anda benar-benar ingin menghapus katalog ini? Item inventaris Anda tidak akan dihapus.",
   "export_pdf": "Ekspor / Cetak PDF",
   "catalog_style_label": "Gaya",
-  "catalog_export_photo_error": "Tidak dapat mengekspor gambar katalog. Silakan coba lagi."
+  "catalog_export_photo_error": "Tidak dapat mengekspor gambar katalog. Silakan coba lagi.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

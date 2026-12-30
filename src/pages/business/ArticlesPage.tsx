@@ -264,7 +264,9 @@ export const ArticlesPage = () => {
               </DropdownMenu>
             )}
             <YambiBadge tone={atArticleLimit ? 'error' : 'default'}>
-              {articles.length}/{planInfo.plan.maxArticles} {t('articles')}
+              {planInfo.plan.hideArticleLimitVisually
+                ? `${articles.length} ${t('articles')}`
+                : `${articles.length}/${planInfo.plan.maxArticles} ${t('articles')}`}
             </YambiBadge>
             <Button
               type="button"
@@ -329,7 +331,9 @@ export const ArticlesPage = () => {
           <span className="flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {`${t('plan_limit_reached')} (${planInfo.plan.name}: ${articles.length}/${planInfo.plan.maxArticles})`}
+              {planInfo.plan.hideArticleLimitVisually
+                ? `${t('plan_limit_reached')} (${planInfo.plan.name})`
+                : `${t('plan_limit_reached')} (${planInfo.plan.name}: ${articles.length}/${planInfo.plan.maxArticles})`}
             </span>
           </span>
           <Button

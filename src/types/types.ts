@@ -106,7 +106,7 @@ export interface TBusinessSubscription {
   phone_number?: string;
   amount?: number;
   currency?: string;
-  subscription_plan: number; // 0=Free, 1=Basic, 2=Premium X, 3=Ultimate
+  subscription_plan: number; // 0=Free, 1=Basic, 2=Premium X, 3=Ultimate, 4=Ultimate Plus (Desktop)
   subscription_type?: number;
   payment_type?: number;
   payment_status: number; // 1=success, 0=pending, 2=failed

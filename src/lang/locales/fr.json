@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "Voulez-vous vraiment supprimer ce catalogue ? Vos articles d’inventaire ne seront pas supprimés.",
   "export_pdf": "Imprimer / Exporter PDF",
   "catalog_style_label": "Style",
-  "catalog_export_photo_error": "Impossible d’exporter l’image du catalogue. Veuillez réessayer."
+  "catalog_export_photo_error": "Impossible d’exporter l’image du catalogue. Veuillez réessayer.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Inclut le plan Ultimate et le support Desktop",
+  "desktop_multi_post_support": "Support multi-postes Desktop",
+  "desktop_ultimate_plus_required_title": "Plan Ultimate Plus requis pour Desktop",
+  "desktop_ultimate_plus_required_desc": "Ce business nécessite un abonnement Ultimate Plus actif (50$/mois) pour utiliser Yambi Desktop. Activez-le sur mobile ou basculez vers un business éligible.",
+  "verify_subscription": "Vérifier l’abonnement"
 }

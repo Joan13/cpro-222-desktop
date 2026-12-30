@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "Вы действительно хотите удалить этот каталог? Ваши товары на складе не будут удалены.",
   "export_pdf": "Экспорт / Печать PDF",
   "catalog_style_label": "Стиль",
-  "catalog_export_photo_error": "Не удалось экспортировать изображение каталога. Пожалуйста, попробуйте снова."
+  "catalog_export_photo_error": "Не удалось экспортировать изображение каталога. Пожалуйста, попробуйте снова.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

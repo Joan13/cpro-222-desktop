@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "మీరు నిజంగా ఈ కేటలాగ్‌ను తొలగించాలనుకుంటున్నారా? మీ ఇన్వెంటరీ అంశాలు తొలగించబడవు.",
   "export_pdf": "PDF ఎగుమతి / ప్రింట్",
   "catalog_style_label": "శైలి",
-  "catalog_export_photo_error": "కేటలాగ్ చిత్రాన్ని ఎగుమతి చేయలేకపోయింది. దయచేసి మళ్లీ ప్రయత్నించండి."
+  "catalog_export_photo_error": "కేటలాగ్ చిత్రాన్ని ఎగుమతి చేయలేకపోయింది. దయచేసి మళ్లీ ప్రయత్నించండి.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

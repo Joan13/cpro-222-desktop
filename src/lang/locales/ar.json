@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "هل تريد حقًا حذف هذا الكتالوج؟ لن يتم حذف عناصر المخزون الخاصة بك.",
   "export_pdf": "تصدير / طباعة PDF",
   "catalog_style_label": "النمط",
-  "catalog_export_photo_error": "تعذر تصدير صورة الكتالوج. يرجى المحاولة مرة أخرى."
+  "catalog_export_photo_error": "تعذر تصدير صورة الكتالوج. يرجى المحاولة مرة أخرى.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

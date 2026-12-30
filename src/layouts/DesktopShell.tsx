@@ -22,6 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import yambiLogo from '../assets/logo_icon.png';
 import LogoutConfirmModal from '../components/auth/LogoutConfirmModal';
+import DesktopAccessGate from '../components/business/DesktopAccessGate';
 import { Button } from '../components/ui/button';
 import {
   DropdownMenu,
@@ -70,6 +71,7 @@ import { darkTheme, whiteTheme } from '../theme/themes';
 import type { TBusiness, TBusinessUser, TDesktopModuleId, TSellsPoint } from '../types/types';
 import { resolveBusinessPermissions } from '../utils/businessPermissions';
 import {
+  fetchBusinessSubscriptionHistory,
   getBusinessPlanLimits,
   getUnlockedSalesPointIds,
 } from '../utils/subscriptionRules';
@@ -167,6 +169,12 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
     };
   }, [activeBusinessId, activeSalesPointId, dispatch]);
 
+  // Refresh live subscription history when active business changes or reconnects
+  useEffect(() => {
+    if (!activeBusinessId || !connected) return;
+    void fetchBusinessSubscriptionHistory(activeBusinessId);
+  }, [activeBusinessId, connected]);
+
   const activeBusiness = useMemo(
     () => businesses.find((b) => b._id === activeBusinessId) || null,
     [businesses, activeBusinessId]
@@ -181,6 +189,17 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
     () => getBusinessPlanLimits(activeBusinessId, business_subscriptions || []),
     [activeBusinessId, business_subscriptions]
   );
+
+  const businessNeedsDesktopUpgrade =
+    Boolean(activeBusinessId) && !planLimits.hasDesktopAccess;
+
+  const isAlwaysAllowedSection =
+    activeModule === 'settings' ||
+    (activeModule === 'business' &&
+      (activeBusinessSection === 'subscriptions' ||
+        activeBusinessSection === 'businesses'));
+
+  const isDesktopLocked = businessNeedsDesktopUpgrade && !isAlwaysAllowedSection;
 
   const accessibleSellsPoints = useMemo(() => {
     const unlockedIds = getUnlockedSalesPointIds(
@@ -686,6 +705,10 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                           ) : (
                             businesses.map((biz) => {
                               const isSelected = biz._id === activeBusinessId;
+                              const bizHasDesktop = getBusinessPlanLimits(
+                                biz._id,
+                                business_subscriptions || []
+                              ).hasDesktopAccess;
                               return (
                                 <DropdownMenuItem
                                   key={biz._id}
@@ -698,12 +721,20 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                                     text={biz.business_name}
                                     numberLines={1}
                                   />
-                                  {isSelected && (
-                                    <Check
-                                      className="w-4 h-4 shrink-0"
-                                      style={{ color: 'var(--yambi-btn-bg)' }}
-                                    />
-                                  )}
+                                  <span className="flex items-center gap-1.5 shrink-0">
+                                    {!bizHasDesktop && (
+                                      <Lock
+                                        className="w-3.5 h-3.5 opacity-60"
+                                        style={{ color: 'var(--yambi-gray)' }}
+                                      />
+                                    )}
+                                    {isSelected && (
+                                      <Check
+                                        className="w-4 h-4 shrink-0"
+                                        style={{ color: 'var(--yambi-btn-bg)' }}
+                                      />
+                                    )}
+                                  </span>
                                 </DropdownMenuItem>
                               );
                             })
@@ -814,12 +845,18 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                         businesses: sectionCounts.businesses,
                       };
                       const countVal = countMap[sec.id];
+                      const isSectionLocked =
+                        businessNeedsDesktopUpgrade &&
+                        sec.id !== 'subscriptions' &&
+                        sec.id !== 'businesses';
                       return (
                         <button
                           key={sec.id}
                           type="button"
                           onClick={() => handleSelectBusinessSection(sec.id)}
-                          className="relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer"
+                          className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                            isSectionLocked && !isSelected ? 'opacity-65' : ''
+                          }`}
                           style={{
                             color: isSelected
                               ? 'var(--yambi-btn-fg)'
@@ -849,36 +886,49 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                             />
                           </span>
                           <span className="relative z-10 flex items-center gap-1.5 shrink-0">
-                            {countVal !== undefined && countVal > 0 && (
-                              <span
-                                className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono font-semibold flex items-center justify-center"
+                            {isSectionLocked ? (
+                              <Lock
+                                className="w-3.5 h-3.5 opacity-75"
                                 style={{
-                                  backgroundColor: isSelected
-                                    ? 'rgba(255,255,255,0.22)'
-                                    : sec.id === 'inventory'
-                                      ? 'rgba(245, 158, 11, 0.16)'
-                                      : 'var(--yambi-like-border)',
                                   color: isSelected
                                     ? 'var(--yambi-btn-fg)'
-                                    : sec.id === 'inventory'
-                                      ? '#d97706'
-                                      : 'var(--yambi-gray)',
+                                    : 'var(--yambi-gray)',
                                 }}
-                              >
-                                {countVal > 999 ? '999+' : countVal}
-                              </span>
-                            )}
-                            {sec.shortcut && (
-                              <span
-                                className="text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
-                                style={{
-                                  backgroundColor: isSelected
-                                    ? 'rgba(255,255,255,0.2)'
-                                    : 'var(--yambi-like-border)',
-                                }}
-                              >
-                                {sec.shortcut}
-                              </span>
+                              />
+                            ) : (
+                              <>
+                                {countVal !== undefined && countVal > 0 && (
+                                  <span
+                                    className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-mono font-semibold flex items-center justify-center"
+                                    style={{
+                                      backgroundColor: isSelected
+                                        ? 'rgba(255,255,255,0.22)'
+                                        : sec.id === 'inventory'
+                                          ? 'rgba(245, 158, 11, 0.16)'
+                                          : 'var(--yambi-like-border)',
+                                      color: isSelected
+                                        ? 'var(--yambi-btn-fg)'
+                                        : sec.id === 'inventory'
+                                          ? '#d97706'
+                                          : 'var(--yambi-gray)',
+                                    }}
+                                  >
+                                    {countVal > 999 ? '999+' : countVal}
+                                  </span>
+                                )}
+                                {sec.shortcut && (
+                                  <span
+                                    className="text-[10px] font-mono px-1.5 py-0.5 rounded-md opacity-75"
+                                    style={{
+                                      backgroundColor: isSelected
+                                        ? 'rgba(255,255,255,0.2)'
+                                        : 'var(--yambi-like-border)',
+                                    }}
+                                  >
+                                    {sec.shortcut}
+                                  </span>
+                                )}
+                              </>
                             )}
                           </span>
                         </button>
@@ -960,7 +1010,7 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
               {connected ? t('online') : t('waiting_for_network')}
             </YambiBadge>
 
-            {activeModule !== 'settings' && (
+            {activeModule !== 'settings' && !businessNeedsDesktopUpgrade && (
               <Button
                 size="sm"
                 onClick={() => handleSelectBusinessSection('pos')}
@@ -996,6 +1046,14 @@ export const DesktopShell = ({ children }: DesktopShellProps) => {
                   <Lock className="w-10 h-10" style={{ color: 'var(--yambi-error)' }} />
                   <YambiText size="big" bold color="error" text={t('access_revoked')} />
                 </div>
+              ) : isDesktopLocked && activeBusinessId ? (
+                <DesktopAccessGate
+                  businessId={activeBusinessId}
+                  businessName={activeBusiness?.business_name}
+                  planInfo={planLimits}
+                  onViewSubscriptions={() => handleSelectBusinessSection('subscriptions')}
+                  onSwitchBusiness={() => handleSelectBusinessSection('businesses')}
+                />
               ) : (
                 children
               )}

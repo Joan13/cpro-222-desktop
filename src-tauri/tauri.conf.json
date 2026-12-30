@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Yambi",
   "version": "0.1.0",
-  "identifier": "net.yambi.desktop",
+  "identifier": "com.yambi.app.desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -46,7 +46,13 @@
     },
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": [
+          "French",
+          "English"
+        ],
+        "compression": "lzma"
       }
     },
     "android": {

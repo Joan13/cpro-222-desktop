@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "Je, una uhakika unataka kufuta katalogi hii? Bidhaa zako za hesabu hazitafutwa.",
   "export_pdf": "Hamisha / Chapisha PDF",
   "catalog_style_label": "Mtindo",
-  "catalog_export_photo_error": "Imeshindwa kuhamisha picha ya katalogi. Tafadhali jaribu tena."
+  "catalog_export_photo_error": "Imeshindwa kuhamisha picha ya katalogi. Tafadhali jaribu tena.",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Inajumuisha mpango wa Ultimate pamoja na msaada wa Desktop",
+  "desktop_multi_post_support": "Msaada wa kompyuta nyingi (Desktop)",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus inahitajika kwa Desktop",
+  "desktop_ultimate_plus_required_desc": "Biashara hii inahitaji usajili hai wa Ultimate Plus ($50/mwezi) ili kutumia Yambi Desktop. Iwashe kwenye simu au badilisha biashara.",
+  "verify_subscription": "Hakiki usajili"
 }

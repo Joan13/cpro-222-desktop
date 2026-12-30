@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "کیا آپ واقعی یہ کیٹلاگ حذف کرنا چاہتے ہیں؟ آپ کی انوینٹری آئٹمز حذف نہیں ہوں گی۔",
   "export_pdf": "PDF برآمد / پرنٹ",
   "catalog_style_label": "انداز",
-  "catalog_export_photo_error": "کیٹلاگ کی تصویر برآمد نہیں کی جا سکی۔ براہ کرم دوبارہ کوشش کریں۔"
+  "catalog_export_photo_error": "کیٹلاگ کی تصویر برآمد نہیں کی جا سکی۔ براہ کرم دوبارہ کوشش کریں۔",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

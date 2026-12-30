@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "您确定要删除此目录吗？您的库存商品不会被删除。",
   "export_pdf": "导出 / 打印 PDF",
   "catalog_style_label": "样式",
-  "catalog_export_photo_error": "无法导出目录图片，请重试。"
+  "catalog_export_photo_error": "无法导出目录图片，请重试。",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }

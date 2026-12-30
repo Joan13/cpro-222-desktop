@@ -3508,5 +3508,11 @@
   "catalog_delete_confirm": "このカタログを本当に削除しますか？在庫アイテムは削除されません。",
   "export_pdf": "PDF書き出し / 印刷",
   "catalog_style_label": "スタイル",
-  "catalog_export_photo_error": "カタログ画像を書き出せませんでした。もう一度お試しください。"
+  "catalog_export_photo_error": "カタログ画像を書き出せませんでした。もう一度お試しください。",
+  "desktop_badge": "Desktop",
+  "includes_ultimate_plus_desktop": "Includes Ultimate plan plus desktop support",
+  "desktop_multi_post_support": "Multi-station desktop support",
+  "desktop_ultimate_plus_required_title": "Ultimate Plus required for Desktop",
+  "desktop_ultimate_plus_required_desc": "This business requires an active Ultimate Plus ($50/month) subscription to use Yambi Desktop. Activate it on mobile or switch to an eligible business.",
+  "verify_subscription": "Verify subscription"
 }
